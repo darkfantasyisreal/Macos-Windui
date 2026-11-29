@@ -1,0 +1,1550 @@
+local cloneref = (cloneref or clonereference or function(instance)
+	return instance
+end)
+
+local RunService = cloneref(game:GetService("RunService"))
+local UserInputService = cloneref(game:GetService("UserInputService"))
+
+local Creator = require("../modules/Creator")
+local New = Creator.New
+local Tween = Creator.Tween
+
+local NotificationModule = {
+	Width = 286,
+	TopOffset = 46,
+	TopOffsetLower = 14,
+	SideMargin = 14,
+	BottomMargin = 16,
+	UICorner = 12,
+	UIPadding = 9,
+	Holder = nil,
+	NotificationIndex = 0,
+	Notifications = {},
+}
+
+local NOTIFICATION_TYPES = {
+	Success = { Icon = "check", Color = Color3.fromHex("#30D158") },
+	Warning = { Icon = "alert-triangle", Color = Color3.fromHex("#FF9F0A") },
+	Error = { Icon = "x", Color = Color3.fromHex("#FF453A") },
+	Info = { Icon = "info", Color = Color3.fromHex("#0A84FF") },
+}
+
+local POSITION_ALIASES = {
+	Top = "TopRight",
+	MacOS = "TopRight",
+	Default = "TopRight",
+	Bottom = "BottomCenter",
+	Bottoms = "BottomCenter",
+	DynamicIsland = "BottomCenter",
+	Island = "BottomCenter",
+}
+
+local POSITION_PRESETS = {
+	TopRight = {
+		Pos = UDim2.new(1, -16, 0, 50),
+		PosLower = UDim2.new(1, -16, 0, 16),
+		Anchor = Vector2.new(1, 0),
+		HAlign = "Right",
+		VAlign = "Top",
+		IsBottom = false,
+		SlideDir = 1,
+		IslandAnchorX = 1,
+	},
+	TopCenter = {
+		Pos = UDim2.new(0.5, 0, 0, 50),
+		PosLower = UDim2.new(0.5, 0, 0, 16),
+		Anchor = Vector2.new(0.5, 0),
+		HAlign = "Center",
+		VAlign = "Top",
+		IsBottom = false,
+		SlideDir = 0,
+		IslandAnchorX = 0.5,
+	},
+	TopLeft = {
+		Pos = UDim2.new(0, 16, 0, 50),
+		PosLower = UDim2.new(0, 16, 0, 16),
+		Anchor = Vector2.new(0, 0),
+		HAlign = "Left",
+		VAlign = "Top",
+		IsBottom = false,
+		SlideDir = -1,
+		IslandAnchorX = 0,
+	},
+	BottomRight = {
+		Pos = UDim2.new(1, -16, 1, -18),
+		PosLower = UDim2.new(1, -16, 1, -12),
+		Anchor = Vector2.new(1, 1),
+		HAlign = "Right",
+		VAlign = "Bottom",
+		IsBottom = true,
+		SlideDir = 1,
+		IslandAnchorX = 1,
+	},
+	BottomCenter = {
+		Pos = UDim2.new(0.5, 0, 1, -18),
+		PosLower = UDim2.new(0.5, 0, 1, -12),
+		Anchor = Vector2.new(0.5, 1),
+		HAlign = "Center",
+		VAlign = "Bottom",
+		IsBottom = true,
+		SlideDir = 0,
+		IslandAnchorX = 0.5,
+	},
+	BottomLeft = {
+		Pos = UDim2.new(0, 16, 1, -18),
+		PosLower = UDim2.new(0, 16, 1, -12),
+		Anchor = Vector2.new(0, 1),
+		HAlign = "Left",
+		VAlign = "Bottom",
+		IsBottom = true,
+		SlideDir = -1,
+		IslandAnchorX = 0,
+	},
+}
+
+local function isRawImageAsset(icon)
+	if type(icon) ~= "string" then
+		return false
+	end
+	return string.find(icon, "^rbxassetid://") ~= nil
+		or string.find(icon, "^rbxthumb://") ~= nil
+		or string.find(icon, "^https?://") ~= nil
+end
+
+local function resolvePositionName(positionName)
+	if type(positionName) ~= "string" then
+		return "TopRight"
+	end
+	local canonical = POSITION_ALIASES[positionName] or positionName
+	if POSITION_PRESETS[canonical] then
+		return canonical
+	end
+	return nil
+end
+
+local function resolveStyleName(styleName)
+	if type(styleName) ~= "string" then
+		return nil
+	end
+	local lowered = string.lower(styleName)
+	if lowered == "macos" or lowered == "banner" or lowered == "card" or lowered == "default" then
+		return "MacOS"
+	elseif lowered == "dynamicisland" or lowered == "island" then
+		return "DynamicIsland"
+	end
+	return nil
+end
+
+function NotificationModule.Init(Parent)
+	local NotModule = {
+		Lower = false,
+		PositionName = "TopRight",
+		StyleName = "MacOS",
+	}
+
+	local ListLayout = New("UIListLayout", {
+		HorizontalAlignment = "Right",
+		SortOrder = "LayoutOrder",
+		VerticalAlignment = "Top",
+		Padding = UDim.new(0, 8),
+	})
+
+	local HolderPadding = New("UIPadding", {
+		PaddingTop = UDim.new(0, 6),
+		PaddingLeft = UDim.new(0, 6),
+		PaddingRight = UDim.new(0, 2),
+		PaddingBottom = UDim.new(0, 6),
+	})
+
+	NotModule.Frame = New("Frame", {
+		Name = "NotificationHolder",
+		Position = POSITION_PRESETS.TopRight.Pos,
+		AnchorPoint = POSITION_PRESETS.TopRight.Anchor,
+		Size = UDim2.new(0, NotificationModule.Width + 8, 1, -72),
+		Parent = Parent,
+		BackgroundTransparency = 1,
+		ClipsDescendants = false,
+	}, {
+		ListLayout,
+		HolderPadding,
+	})
+
+	local function applyHolderLayout()
+		local preset = POSITION_PRESETS[NotModule.PositionName] or POSITION_PRESETS.TopRight
+		NotModule.Frame.Position = NotModule.Lower and preset.PosLower or preset.Pos
+		NotModule.Frame.AnchorPoint = preset.Anchor
+		ListLayout.HorizontalAlignment = preset.HAlign
+		ListLayout.VerticalAlignment = preset.VAlign
+
+		local holderWidth = (NotModule.StyleName == "DynamicIsland") and 360 or (NotificationModule.Width + 8)
+		local verticalInset = NotModule.Lower and 28 or 72
+		NotModule.Frame.Size = UDim2.new(0, holderWidth, 1, -verticalInset)
+	end
+
+	function NotModule.SetLower(val)
+		NotModule.Lower = val and true or false
+		applyHolderLayout()
+	end
+
+	function NotModule.SetPosition(positionName)
+		local canonical = resolvePositionName(positionName)
+		if not canonical then
+			return false
+		end
+		NotModule.PositionName = canonical
+		applyHolderLayout()
+		return true
+	end
+
+	function NotModule.GetPosition()
+		return NotModule.PositionName
+	end
+
+	function NotModule.SetStyle(styleName)
+		local canonical = resolveStyleName(styleName)
+		if not canonical then
+			return false
+		end
+		NotModule.StyleName = canonical
+		applyHolderLayout()
+		return true
+	end
+
+	function NotModule.GetStyle()
+		return NotModule.StyleName
+	end
+
+	applyHolderLayout()
+	NotificationModule.Holder = NotModule
+	return NotModule
+end
+
+function NotificationModule.ClearAll()
+	local snapshot = {}
+	for _, notif in pairs(NotificationModule.Notifications) do
+		table.insert(snapshot, notif)
+	end
+	for _, notif in ipairs(snapshot) do
+		if notif and notif.Close then
+			notif:Close()
+		end
+	end
+end
+
+local function formatElapsed(seconds)
+	if seconds < 45 then
+		return "now"
+	elseif seconds < 3600 then
+		return tostring(math.max(1, math.floor(seconds / 60))) .. "m ago"
+	else
+		return tostring(math.max(1, math.floor(seconds / 3600))) .. "h ago"
+	end
+end
+
+-- Authentic macOS Right-Side Action Column (for 1-2 actions, separated by 1px hairline dividers)
+-- With individual right-corner clipping (TR for top button, BR for bottom button, TR+BR for single button)
+local function buildMacRightActionColumn(Notification, cornerRadius, accentColor, isDark, track)
+	local buttons = Notification.Buttons
+	local count = #buttons
+	local colWidth = 82
+	local overshoot = cornerRadius * 2
+
+	local ActionColumn = New("Frame", {
+		Name = "RightActions",
+		Size = UDim2.new(0, colWidth, 1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, {
+		-- Full-height 1px vertical hairline divider separating content and action column
+		New("Frame", {
+			Name = "VerticalDivider",
+			Size = UDim2.new(0, 1, 1, 0),
+			Position = UDim2.new(0, 0, 0, 0),
+			BorderSizePixel = 0,
+			BackgroundTransparency = 0.85,
+			ZIndex = 6,
+			ThemeTag = {
+				BackgroundColor3 = "NotificationBorder",
+			},
+		}),
+	})
+
+	for idx, btnCfg in ipairs(buttons) do
+		local variant = btnCfg.Variant or (idx == 1 and count > 1 and "Primary" or "Secondary")
+		local isPrimary = variant == "Primary"
+		local isDestructive = variant == "Destructive"
+
+		local slotSize = count == 1 and UDim2.new(1, -1, 1, 0)
+			or (idx == 1 and UDim2.new(1, -1, 0.5, 0) or UDim2.new(1, -1, 0.5, -1))
+		local slotPos = count == 1 and UDim2.new(0, 1, 0, 0)
+			or (idx == 1 and UDim2.new(0, 1, 0, 0) or UDim2.new(0, 1, 0.5, 1))
+
+		-- Individual corner hover fill:
+		-- Shifts left by -overshoot so TL & BL are clipped straight at the vertical divider.
+		-- For 2 buttons: top button extends down by +overshoot (clipping BR straight, leaving ONLY TR rounded);
+		-- bottom button extends up by -overshoot (clipping TR straight, leaving ONLY BR rounded).
+		local hoverFillSize = count == 1 and UDim2.new(1, overshoot, 1, 0)
+			or UDim2.new(1, overshoot, 1, overshoot)
+		local hoverFillPos = count == 1 and UDim2.new(0, -overshoot, 0, 0)
+			or (idx == 1 and UDim2.new(0, -overshoot, 0, 0) or UDim2.new(0, -overshoot, 0, -overshoot))
+
+		local hoverFill = New("Frame", {
+			Name = "HoverFill",
+			Size = hoverFillSize,
+			Position = hoverFillPos,
+			BackgroundColor3 = isDark and Color3.new(1, 1, 1) or Color3.new(0, 0, 0),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+		}, {
+			New("UICorner", {
+				CornerRadius = UDim.new(0, cornerRadius),
+			}),
+		})
+
+		local textColor = isDestructive and Color3.fromHex("#FF453A")
+			or (isPrimary and (accentColor or Color3.fromHex("#0A84FF")) or nil)
+
+		local slotBtn = New("TextButton", {
+			Name = "ActionSlot_" .. tostring(idx),
+			Size = slotSize,
+			Position = slotPos,
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			AutoButtonColor = false,
+			Text = "",
+			ZIndex = 6,
+			Parent = ActionColumn,
+		}, {
+			hoverFill,
+			New("TextLabel", {
+				Name = "Label",
+				Size = UDim2.new(1, -10, 1, 0),
+				Position = UDim2.new(0.5, 0, 0.5, 0),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundTransparency = 1,
+				Text = tostring(btnCfg.Title or "OK"),
+				TextSize = 12,
+				TextTruncate = "AtEnd",
+				FontFace = Font.new(
+					Creator.Font,
+					(isPrimary or isDestructive) and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium
+				),
+				TextColor3 = textColor,
+				TextTransparency = (isPrimary or isDestructive) and 0 or 0.18,
+				ThemeTag = not textColor and {
+					TextColor3 = "NotificationTitle",
+				} or nil,
+				ZIndex = 7,
+			}),
+		})
+
+		track(slotBtn.MouseEnter:Connect(function()
+			Tween(hoverFill, 0.12, {
+				BackgroundTransparency = isDark and 0.91 or 0.93,
+			}):Play()
+		end))
+		track(slotBtn.MouseLeave:Connect(function()
+			Tween(hoverFill, 0.14, {
+				BackgroundTransparency = 1,
+			}):Play()
+		end))
+		track(slotBtn.MouseButton1Click:Connect(function()
+			if btnCfg.Callback then
+				Creator.SafeCallback(btnCfg.Callback)
+			end
+			if btnCfg.CloseOnClick ~= false and Notification.Close then
+				Notification:Close()
+			end
+		end))
+	end
+
+	if count == 2 then
+		New("Frame", {
+			Name = "HorizontalDivider",
+			Size = UDim2.new(1, -1, 0, 1),
+			Position = UDim2.new(0, 1, 0.5, 0),
+			BorderSizePixel = 0,
+			BackgroundTransparency = 0.85,
+			ZIndex = 7,
+			ThemeTag = {
+				BackgroundColor3 = "NotificationBorder",
+			},
+			Parent = ActionColumn,
+		})
+	end
+
+	return ActionColumn, colWidth
+end
+
+-- Fallback inline buttons when 3+ buttons are passed
+local function buildInlineActionRow(Notification, parent, accentColor, isDark, track)
+	local ButtonsRow = New("Frame", {
+		Name = "Buttons",
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundTransparency = 1,
+		LayoutOrder = 5,
+		Parent = parent,
+	}, {
+		New("UIPadding", {
+			PaddingTop = UDim.new(0, 2),
+		}),
+		New("UIListLayout", {
+			FillDirection = "Horizontal",
+			Padding = UDim.new(0, 6),
+			VerticalAlignment = "Center",
+			HorizontalAlignment = "Left",
+		}),
+	})
+
+	for _, btnCfg in ipairs(Notification.Buttons) do
+		local variant = btnCfg.Variant or "Secondary"
+		local isPrimary = variant == "Primary"
+		local isDestructive = variant == "Destructive"
+		local baseBgColor = isPrimary and (accentColor or Color3.fromHex("#0A84FF"))
+			or (isDestructive and Color3.fromHex("#FF453A") or (isDark and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)))
+		local baseBgTrans = (isPrimary or isDestructive) and 0.12 or (isDark and 0.89 or 0.92)
+		local textColor = (isPrimary or isDestructive) and Color3.new(1, 1, 1)
+			or (isDark and Color3.fromHex("#F5F5F7") or Color3.fromHex("#1D1D1F"))
+
+		local actionBtn = New("TextButton", {
+			Size = UDim2.new(0, 0, 1, 0),
+			AutomaticSize = "X",
+			BackgroundColor3 = baseBgColor,
+			BackgroundTransparency = baseBgTrans,
+			AutoButtonColor = false,
+			Text = tostring(btnCfg.Title or "OK"),
+			TextSize = 11,
+			TextColor3 = textColor,
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+			Parent = ButtonsRow,
+		}, {
+			New("UICorner", {
+				CornerRadius = UDim.new(0, 6),
+			}),
+			New("UIPadding", {
+				PaddingLeft = UDim.new(0, 9),
+				PaddingRight = UDim.new(0, 9),
+			}),
+		})
+
+		track(actionBtn.MouseEnter:Connect(function()
+			Tween(actionBtn, 0.12, {
+				BackgroundTransparency = (isPrimary or isDestructive) and 0.02 or (isDark and 0.82 or 0.86),
+			}):Play()
+		end))
+		track(actionBtn.MouseLeave:Connect(function()
+			Tween(actionBtn, 0.12, {
+				BackgroundTransparency = baseBgTrans,
+			}):Play()
+		end))
+		track(actionBtn.MouseButton1Click:Connect(function()
+			if btnCfg.Callback then
+				Creator.SafeCallback(btnCfg.Callback)
+			end
+			if btnCfg.CloseOnClick ~= false and Notification.Close then
+				Notification:Close()
+			end
+		end))
+	end
+
+	return ButtonsRow
+end
+
+local function buildMacOSBannerNotification(Notification, Config, preset, notifIndex)
+	local isDark = Creator.IsThemeDark()
+	local accentColor = Notification.IconColor
+		or Creator.GetThemeProperty("Primary", Creator.Theme)
+		or Color3.fromHex("#0A84FF")
+	local hasSubtitle = Notification.Subtitle ~= nil and tostring(Notification.Subtitle) ~= ""
+	local hasContent = Notification.Content ~= nil and tostring(Notification.Content) ~= ""
+	local buttonCount = typeof(Notification.Buttons) == "table" and #Notification.Buttons or 0
+	local useRightActionColumn = buttonCount == 1 or buttonCount == 2
+	local showIcon = Config.HideIcon ~= true
+	local folderName = (Config.Window and Config.Window.Folder) or "Temp"
+	local cornerRadius = NotificationModule.UICorner
+
+	local conns = {}
+	local function track(conn)
+		if conn then
+			table.insert(conns, conn)
+		end
+		return conn
+	end
+
+	-- Leading 24x24 macOS Notification Icon (invisible background, zero colored box/border!)
+	local appIconFrame = nil
+	if showIcon then
+		local iconSource = Notification.Icon
+			or (Config.Window and Config.Window.Icon)
+			or "bell"
+		local isRawImage = isRawImageAsset(iconSource)
+
+		local iconNode = Creator.Image(
+			iconSource,
+			tostring(Notification.Title) .. ":" .. tostring(iconSource),
+			isRawImage and 6 or 0,
+			folderName,
+			"Notification",
+			not isRawImage and Notification.IconColor == nil,
+			not isRawImage and Notification.IconColor == nil,
+			"NotificationTitle"
+		)
+		if isRawImage then
+			iconNode.Size = UDim2.new(0, 24, 0, 24)
+			iconNode.Position = UDim2.new(0.5, 0, 0.5, 0)
+			iconNode.AnchorPoint = Vector2.new(0.5, 0.5)
+		else
+			iconNode.Size = UDim2.new(0, 20, 0, 20)
+			iconNode.Position = UDim2.new(0.5, 0, 0.5, 0)
+			iconNode.AnchorPoint = Vector2.new(0.5, 0.5)
+			if Notification.IconColor and iconNode:FindFirstChild("ImageLabel") then
+				iconNode.ImageLabel.ImageColor3 = Notification.IconColor
+			end
+		end
+
+		appIconFrame = New("Frame", {
+			Name = "AppIcon",
+			Size = UDim2.new(0, 24, 0, 24),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			LayoutOrder = 1,
+		}, {
+			iconNode,
+		})
+	end
+
+	local initialTimeText = Notification.Time and tostring(Notification.Time) or "now"
+	local timeLabel = New("TextLabel", {
+		Name = "Timestamp",
+		AutomaticSize = "X",
+		Size = UDim2.new(0, 0, 1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
+		Text = initialTimeText,
+		TextSize = 11,
+		TextXAlignment = "Right",
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.Regular),
+		ThemeTag = {
+			TextColor3 = "NotificationTime",
+			TextTransparency = "NotificationTimeTransparency",
+		},
+	})
+
+	local titleLabel = New("TextLabel", {
+		Name = "Title",
+		Size = UDim2.new(1, -34, 1, 0),
+		Position = UDim2.new(0, 0, 0, 0),
+		BackgroundTransparency = 1,
+		Text = tostring(Notification.Title),
+		TextSize = 13,
+		TextXAlignment = "Left",
+		TextTruncate = "AtEnd",
+		RichText = true,
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		ThemeTag = {
+			TextColor3 = "NotificationTitle",
+		},
+	})
+
+	local headerRow = New("Frame", {
+		Name = "HeaderRow",
+		Size = UDim2.new(1, 0, 0, 15),
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+	}, {
+		titleLabel,
+		timeLabel,
+	})
+
+	local iconOffset = showIcon and 33 or 0
+	local textStack = New("Frame", {
+		Name = "TextStack",
+		Size = UDim2.new(1, -iconOffset, 0, 0),
+		AutomaticSize = "Y",
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+	}, {
+		New("UIListLayout", {
+			SortOrder = "LayoutOrder",
+			Padding = UDim.new(0, 2),
+		}),
+		headerRow,
+	})
+
+	if hasSubtitle then
+		New("TextLabel", {
+			Name = "Subtitle",
+			AutomaticSize = "Y",
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			Text = tostring(Notification.Subtitle),
+			TextSize = 11,
+			TextXAlignment = "Left",
+			TextWrapped = true,
+			RichText = true,
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
+			LayoutOrder = 2,
+			ThemeTag = {
+				TextColor3 = "NotificationSubtitle",
+				TextTransparency = "NotificationSubtitleTransparency",
+			},
+			Parent = textStack,
+		})
+	end
+
+	if hasContent then
+		New("TextLabel", {
+			Name = "Content",
+			AutomaticSize = "Y",
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			Text = tostring(Notification.Content),
+			TextSize = 12,
+			LineHeight = 1.08,
+			TextXAlignment = "Left",
+			TextWrapped = true,
+			RichText = true,
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.Regular),
+			LayoutOrder = 3,
+			ThemeTag = {
+				TextColor3 = "NotificationContent",
+				TextTransparency = "NotificationContentTransparency",
+			},
+			Parent = textStack,
+		})
+	end
+
+	local hasExplicitProgress = typeof(Config.Progress) == "number"
+	local initialProgress = hasExplicitProgress and math.clamp(Config.Progress, 0, 1) or 0
+	local progressFill = New("Frame", {
+		Name = "ProgressFill",
+		Size = UDim2.new(initialProgress, 0, 1, 0),
+		BackgroundColor3 = accentColor,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+	}, {
+		New("UICorner", {
+			CornerRadius = UDim.new(1, 0),
+		}),
+	})
+
+	local progressTrack = New("Frame", {
+		Name = "ProgressTrack",
+		Size = UDim2.new(1, 0, 0, 3),
+		BackgroundColor3 = isDark and Color3.new(1, 1, 1) or Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		LayoutOrder = 4,
+		Visible = hasExplicitProgress,
+		Parent = textStack,
+	}, {
+		New("UICorner", {
+			CornerRadius = UDim.new(1, 0),
+		}),
+		progressFill,
+	})
+
+	if buttonCount > 2 then
+		buildInlineActionRow(Notification, textStack, accentColor, isDark, track)
+	end
+
+	local rightActionColumn, rightColWidth = nil, 0
+	if useRightActionColumn then
+		rightActionColumn, rightColWidth = buildMacRightActionColumn(Notification, cornerRadius, accentColor, isDark, track)
+	end
+
+	local bodyRow = New("Frame", {
+		Name = "Body",
+		Size = UDim2.new(1, -rightColWidth, 0, 0),
+		AutomaticSize = "Y",
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, {
+		New("UIPadding", {
+			PaddingTop = UDim.new(0, 9),
+			PaddingBottom = UDim.new(0, 9),
+			PaddingLeft = UDim.new(0, 10),
+			PaddingRight = UDim.new(0, 10),
+		}),
+		New("UIListLayout", {
+			FillDirection = "Horizontal",
+			VerticalAlignment = "Center",
+			HorizontalAlignment = "Left",
+			SortOrder = "LayoutOrder",
+			Padding = UDim.new(0, 9),
+		}),
+		appIconFrame,
+		textStack,
+	})
+
+	local cardStroke = New("UIStroke", {
+		Thickness = 1,
+		ThemeTag = {
+			Color = "NotificationBorder",
+			Transparency = "NotificationBorderTransparency",
+		},
+	}, {
+		New("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.5, 0.32),
+				NumberSequenceKeypoint.new(1, 0.55),
+			}),
+		}),
+	})
+
+	local backgroundImg = Notification.Background and New("ImageLabel", {
+		Name = "Background",
+		Image = Notification.Background,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 1, 0),
+		ScaleType = "Crop",
+		ImageTransparency = Notification.BackgroundImageTransparency or 0.35,
+		ZIndex = 1,
+	}, {
+		New("UICorner", {
+			CornerRadius = UDim.new(0, cornerRadius),
+		}),
+	}) or nil
+
+	local Card = New("CanvasGroup", {
+		Name = "MacOSNotificationCard",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = "Y",
+		GroupColor3 = Color3.new(1, 1, 1),
+		GroupTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 2,
+		ThemeTag = {
+			BackgroundColor3 = "Notification",
+			BackgroundTransparency = "NotificationTransparency",
+		},
+	}, {
+		New("UICorner", {
+			CornerRadius = UDim.new(0, cornerRadius),
+		}),
+		New("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(232, 232, 238)),
+			}),
+		}),
+		cardStroke,
+		backgroundImg,
+		bodyRow,
+		rightActionColumn,
+	})
+
+	local slideOffsetX = preset.SlideDir == 1 and 1.12 or (preset.SlideDir == -1 and -1.12 or 0)
+	local slideOffsetY = preset.SlideDir == 0 and (preset.IsBottom and 24 or -24) or 0
+
+	local BannerScale = New("UIScale", {
+		Scale = 0.96,
+	})
+
+	local BannerWrapper = New("Frame", {
+		Name = "MacOSBannerWrapper",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = "Y",
+		Position = UDim2.new(slideOffsetX, 0, 0, slideOffsetY),
+		BackgroundTransparency = 1,
+		ClipsDescendants = false,
+		Active = true,
+	}, {
+		BannerScale,
+		Card,
+	})
+
+	local MainContainer = New("Frame", {
+		Name = "NotificationContainer",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		ClipsDescendants = false,
+		Parent = Config.Holder,
+	}, {
+		BannerWrapper,
+	})
+
+	Notification.UIElements.Container = MainContainer
+	Notification.UIElements.CanvasGroup = Card
+	Notification.UIElements.Main = Card
+	Notification.UIElements.Wrapper = BannerWrapper
+
+	local opened = false
+	local isHovered = false
+	local isDragging = false
+
+	local function disconnectAll()
+		for i = #conns, 1, -1 do
+			local c = table.remove(conns, i)
+			if c then
+				pcall(function()
+					c:Disconnect()
+				end)
+			end
+		end
+	end
+
+	track(BannerWrapper.MouseEnter:Connect(function()
+		isHovered = true
+	end))
+	track(BannerWrapper.MouseLeave:Connect(function()
+		isHovered = false
+	end))
+
+	-- Horizontal swipe-to-dismiss & click-to-dismiss (no close button clutter)
+	local dragStartX = nil
+	local activeDragInput = nil
+	track(Card.InputBegan:Connect(function(input)
+		if Notification.Closed then
+			return
+		end
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			dragStartX = input.Position.X
+			activeDragInput = input
+			isDragging = false
+		end
+	end))
+
+	track(UserInputService.InputChanged:Connect(function(input)
+		if not activeDragInput or Notification.Closed then
+			return
+		end
+		if
+			input == activeDragInput
+			or input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			local dx = input.Position.X - (dragStartX or input.Position.X)
+			if math.abs(dx) > 6 then
+				isDragging = true
+				local allowedDx = preset.SlideDir == 1 and math.max(-14, dx)
+					or (preset.SlideDir == -1 and math.min(14, dx) or dx)
+				BannerWrapper.Position = UDim2.new(0, allowedDx, 0, 0)
+			end
+		end
+	end))
+
+	track(UserInputService.InputEnded:Connect(function(input)
+		if not activeDragInput or input ~= activeDragInput then
+			return
+		end
+		local dx = input.Position.X - (dragStartX or input.Position.X)
+		activeDragInput = nil
+		dragStartX = nil
+
+		if isDragging then
+			isDragging = false
+			local shouldDismiss = (preset.SlideDir == 1 and dx > 48)
+				or (preset.SlideDir == -1 and dx < -48)
+				or (preset.SlideDir == 0 and math.abs(dx) > 55)
+			if shouldDismiss and Notification.CanClose then
+				Notification:Close()
+			else
+				Tween(BannerWrapper, 0.22, {
+					Position = UDim2.new(0, 0, 0, 0),
+				}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+			end
+		else
+			if Notification.Callback then
+				Creator.SafeCallback(Notification.Callback, Notification)
+			end
+			if Config.CloseOnClick ~= false and buttonCount == 0 and Notification.CanClose then
+				Notification:Close()
+			end
+		end
+	end))
+
+	local function measureHeight()
+		local measured = bodyRow.AbsoluteSize.Y
+		if measured and measured > 10 then
+			return math.max(measured, 44)
+		end
+		return 48
+	end
+
+	track(bodyRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if opened and not Notification.Closed then
+			local h = measureHeight()
+			MainContainer.Size = UDim2.new(1, 0, 0, h)
+		end
+	end))
+
+	function Notification:Close()
+		if Notification.Closed then
+			return
+		end
+		Notification.Closed = true
+		opened = false
+		disconnectAll()
+		NotificationModule.Notifications[notifIndex] = nil
+
+		Tween(BannerScale, 0.2, { Scale = 0.96 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+		Tween(Card, 0.2, { GroupTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(BannerWrapper, 0.24, {
+			Position = UDim2.new(slideOffsetX, 0, 0, slideOffsetY),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+		Tween(MainContainer, 0.26, {
+			Size = UDim2.new(1, 0, 0, 0),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+		task.spawn(function()
+			task.wait(0.28)
+			if MainContainer and MainContainer.Parent then
+				MainContainer:Destroy()
+			end
+		end)
+	end
+
+	function Notification:SetTitle(newTitle)
+		Notification.Title = tostring(newTitle or "")
+		titleLabel.Text = Notification.Title
+	end
+
+	function Notification:SetSubtitle(newSubtitle)
+		Notification.Subtitle = tostring(newSubtitle or "")
+		local lbl = textStack:FindFirstChild("Subtitle")
+		if lbl then
+			lbl.Text = Notification.Subtitle
+		end
+	end
+	Notification.SetSubTitle = Notification.SetSubtitle
+
+	function Notification:SetContent(newContent)
+		Notification.Content = tostring(newContent or "")
+		local lbl = textStack:FindFirstChild("Content")
+		if lbl then
+			lbl.Text = Notification.Content
+		end
+	end
+
+	function Notification:SetProgress(ratio)
+		local r = math.clamp(tonumber(ratio) or 0, 0, 1)
+		progressTrack.Visible = true
+		Tween(progressFill, 0.14, {
+			Size = UDim2.new(r, 0, 1, 0),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+	end
+
+	task.spawn(function()
+		task.wait()
+		if Notification.Closed then
+			return
+		end
+
+		local targetH = measureHeight()
+		Tween(MainContainer, 0.28, {
+			Size = UDim2.new(1, 0, 0, targetH),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(BannerWrapper, 0.32, {
+			Position = UDim2.new(0, 0, 0, 0),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(BannerScale, 0.3, {
+			Scale = 1,
+		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+		Tween(Card, 0.2, {
+			GroupTransparency = 0,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		opened = true
+
+		local startClock = os.clock()
+		local useAutoTimestamp = (Notification.Time == nil)
+
+		if Notification.Duration and Notification.Duration > 0 then
+			local remaining = Notification.Duration
+			local lastTick = os.clock()
+
+			local hbConn
+			hbConn = RunService.Heartbeat:Connect(function()
+				if Notification.Closed then
+					if hbConn then
+						hbConn:Disconnect()
+					end
+					return
+				end
+
+				local now = os.clock()
+				local dt = now - lastTick
+				lastTick = now
+
+				if useAutoTimestamp then
+					local elapsed = now - startClock
+					if elapsed >= 45 then
+						timeLabel.Text = formatElapsed(elapsed)
+					end
+				end
+
+				local paused = (Notification.PauseOnHover and isHovered) or isDragging
+				if not paused then
+					remaining = math.max(0, remaining - dt)
+					if remaining <= 0 then
+						if hbConn then
+							hbConn:Disconnect()
+						end
+						Notification:Close()
+					end
+				end
+			end)
+			track(hbConn)
+		elseif useAutoTimestamp then
+			task.spawn(function()
+				while not Notification.Closed do
+					task.wait(15)
+					if Notification.Closed or not timeLabel or not timeLabel.Parent then
+						break
+					end
+					timeLabel.Text = formatElapsed(os.clock() - startClock)
+				end
+			end)
+		end
+	end)
+
+	return Notification
+end
+
+-- Authentic Apple Dynamic Island Capsule (OLED pitch-black #08080A directly on CanvasGroup, zero corner leak!)
+local function buildDynamicIslandNotification(Notification, Config, preset, notifIndex)
+	local accentColor = Notification.IconColor
+		or Creator.GetThemeProperty("Primary", Creator.Theme)
+		or Color3.fromHex("#0A84FF")
+	local hasSubtitle = Notification.Subtitle ~= nil and tostring(Notification.Subtitle) ~= ""
+	local hasContent = Notification.Content ~= nil and tostring(Notification.Content) ~= ""
+	local hasButtons = typeof(Notification.Buttons) == "table" and #Notification.Buttons > 0
+	local isExpanded = hasButtons or hasSubtitle or (hasContent and #tostring(Notification.Content) > 36)
+
+	local conns = {}
+	local function track(conn)
+		if conn then
+			table.insert(conns, conn)
+		end
+		return conn
+	end
+
+	local titleLen = #tostring(Notification.Title or "")
+	local contentLen = hasContent and #tostring(Notification.Content) or 0
+	local compactWidth = math.clamp(104 + math.max(titleLen, contentLen) * 6.5, 195, 290)
+	local targetWidth = isExpanded and 296 or compactWidth
+	local cornerRadius = isExpanded and 20 or 999
+
+	local iconSource = Notification.Icon
+		or (Config.Window and Config.Window.Icon)
+		or "sparkles"
+	local isRawImage = isRawImageAsset(iconSource)
+	local iconNode = Creator.Image(
+		iconSource,
+		tostring(Notification.Title) .. ":" .. tostring(iconSource),
+		isRawImage and 99 or 0,
+		(Config.Window and Config.Window.Folder) or "Temp",
+		"Notification",
+		false,
+		false
+	)
+	local badgeSize = isExpanded and 22 or 18
+	local iconSize = isExpanded and 18 or 15
+	iconNode.Size = isRawImage and UDim2.new(1, 0, 1, 0) or UDim2.new(0, iconSize, 0, iconSize)
+	iconNode.Position = UDim2.new(0.5, 0, 0.5, 0)
+	iconNode.AnchorPoint = Vector2.new(0.5, 0.5)
+	if not isRawImage and iconNode:FindFirstChild("ImageLabel") then
+		iconNode.ImageLabel.ImageColor3 = Notification.IconColor or Color3.fromHex("#F5F5F7")
+	end
+
+	local leftBadge = New("Frame", {
+		Name = "IconBadge",
+		Size = UDim2.new(0, badgeSize, 0, badgeSize),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+	}, {
+		iconNode,
+	})
+
+	-- Sleek right live-activity indicator pill on compact Dynamic Island
+	local rightIndicatorWidth = (not isExpanded) and 22 or 0
+	local rightIndicator = not isExpanded and New("Frame", {
+		Name = "ActivityIndicator",
+		Size = UDim2.new(0, 18, 0, 18),
+		BackgroundTransparency = 1,
+		LayoutOrder = 3,
+	}, {
+		New("Frame", {
+			Size = UDim2.new(0, 14, 0, 14),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = accentColor,
+			BackgroundTransparency = 0.82,
+		}, {
+			New("UICorner", {
+				CornerRadius = UDim.new(1, 0),
+			}),
+			New("Frame", {
+				Size = UDim2.new(0, 6, 0, 6),
+				Position = UDim2.new(0.5, 0, 0.5, 0),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = accentColor,
+			}, {
+				New("UICorner", {
+					CornerRadius = UDim.new(1, 0),
+				}),
+			}),
+		}),
+	}) or nil
+
+	local textStack = New("Frame", {
+		Name = "TextStack",
+		Size = UDim2.new(1, -(badgeSize + rightIndicatorWidth + (isExpanded and 12 or 20)), 0, 0),
+		AutomaticSize = "Y",
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+	}, {
+		New("UIListLayout", {
+			SortOrder = "LayoutOrder",
+			Padding = UDim.new(0, isExpanded and 2 or 1),
+		}),
+		New("TextLabel", {
+			Name = "Title",
+			AutomaticSize = "Y",
+			Size = UDim2.new(1, 0, 0, 0),
+			TextWrapped = isExpanded,
+			TextTruncate = isExpanded and "None" or "AtEnd",
+			TextXAlignment = "Left",
+			RichText = true,
+			BackgroundTransparency = 1,
+			TextSize = 13,
+			LayoutOrder = 1,
+			TextColor3 = Color3.fromHex("#F5F5F7"),
+			Text = tostring(Notification.Title),
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		}),
+	})
+
+	if hasSubtitle then
+		New("TextLabel", {
+			Name = "Subtitle",
+			AutomaticSize = "Y",
+			Size = UDim2.new(1, 0, 0, 0),
+			TextWrapped = true,
+			TextXAlignment = "Left",
+			RichText = true,
+			BackgroundTransparency = 1,
+			TextSize = 11,
+			LayoutOrder = 2,
+			TextColor3 = accentColor,
+			Text = tostring(Notification.Subtitle),
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+			Parent = textStack,
+		})
+	end
+
+	if hasContent then
+		New("TextLabel", {
+			Name = "Content",
+			AutomaticSize = "Y",
+			Size = UDim2.new(1, 0, 0, 0),
+			TextWrapped = isExpanded,
+			TextTruncate = isExpanded and "None" or "AtEnd",
+			TextXAlignment = "Left",
+			RichText = true,
+			BackgroundTransparency = 1,
+			TextSize = 12,
+			LineHeight = 1.12,
+			LayoutOrder = 3,
+			TextColor3 = Color3.fromHex("#98989F"),
+			Text = tostring(Notification.Content),
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
+			Parent = textStack,
+		})
+	end
+
+	local hasExplicitProgress = typeof(Config.Progress) == "number"
+	local initialProgress = hasExplicitProgress and math.clamp(Config.Progress, 0, 1) or 0
+	local progressFill = New("Frame", {
+		Name = "ProgressFill",
+		Size = UDim2.new(initialProgress, 0, 1, 0),
+		BackgroundColor3 = accentColor,
+		BorderSizePixel = 0,
+	}, {
+		New("UICorner", {
+			CornerRadius = UDim.new(1, 0),
+		}),
+	})
+
+	local progressTrack = New("Frame", {
+		Name = "ProgressTrack",
+		Size = UDim2.new(1, 0, 0, 3),
+		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		LayoutOrder = 4,
+		Visible = hasExplicitProgress,
+		Parent = textStack,
+	}, {
+		New("UICorner", {
+			CornerRadius = UDim.new(1, 0),
+		}),
+		progressFill,
+	})
+
+	-- Sleek Dynamic Island capsule action pills
+	if hasButtons then
+		local ButtonsRow = New("Frame", {
+			Name = "Buttons",
+			Size = UDim2.new(1, 0, 0, 26),
+			BackgroundTransparency = 1,
+			LayoutOrder = 5,
+			Parent = textStack,
+		}, {
+			New("UIPadding", {
+				PaddingTop = UDim.new(0, 3),
+			}),
+			New("UIListLayout", {
+				FillDirection = "Horizontal",
+				Padding = UDim.new(0, 6),
+				VerticalAlignment = "Center",
+				HorizontalAlignment = "Left",
+			}),
+		})
+
+		for _, btnCfg in ipairs(Notification.Buttons) do
+			local variant = btnCfg.Variant or "Secondary"
+			local isPrimary = variant == "Primary"
+			local isDestructive = variant == "Destructive"
+			local pillColor = isPrimary and accentColor
+				or (isDestructive and Color3.fromHex("#FF453A") or Color3.fromHex("#FFFFFF"))
+			local pillTrans = (isPrimary or isDestructive) and 0.14 or 0.9
+
+			local pillBtn = New("TextButton", {
+				Size = UDim2.new(0, 0, 1, 0),
+				AutomaticSize = "X",
+				BackgroundColor3 = pillColor,
+				BackgroundTransparency = pillTrans,
+				AutoButtonColor = false,
+				Text = tostring(btnCfg.Title or "OK"),
+				TextSize = 11,
+				TextColor3 = Color3.fromHex("#F5F5F7"),
+				FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+				Parent = ButtonsRow,
+			}, {
+				New("UICorner", {
+					CornerRadius = UDim.new(1, 0),
+				}),
+				New("UIPadding", {
+					PaddingLeft = UDim.new(0, 11),
+					PaddingRight = UDim.new(0, 11),
+				}),
+			})
+
+			track(pillBtn.MouseEnter:Connect(function()
+				Tween(pillBtn, 0.12, {
+					BackgroundTransparency = (isPrimary or isDestructive) and 0.02 or 0.82,
+				}):Play()
+			end))
+			track(pillBtn.MouseLeave:Connect(function()
+				Tween(pillBtn, 0.12, {
+					BackgroundTransparency = pillTrans,
+				}):Play()
+			end))
+			track(pillBtn.MouseButton1Click:Connect(function()
+				if btnCfg.Callback then
+					Creator.SafeCallback(btnCfg.Callback)
+				end
+				if btnCfg.CloseOnClick ~= false and Notification.Close then
+					Notification:Close()
+				end
+			end))
+		end
+	end
+
+	local bodyRow = New("Frame", {
+		Name = "Body",
+		Size = UDim2.new(0, targetWidth, 0, 0),
+		AutomaticSize = "Y",
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, {
+		New("UIPadding", {
+			PaddingTop = UDim.new(0, isExpanded and 11 or 7),
+			PaddingBottom = UDim.new(0, isExpanded and 11 or 7),
+			PaddingLeft = UDim.new(0, isExpanded and 12 or 8),
+			PaddingRight = UDim.new(0, isExpanded and 12 or 10),
+		}),
+		New("UIListLayout", {
+			FillDirection = "Horizontal",
+			VerticalAlignment = "Center",
+			HorizontalAlignment = "Left",
+			SortOrder = "LayoutOrder",
+			Padding = UDim.new(0, 10),
+		}),
+		leftBadge,
+		textStack,
+		rightIndicator,
+	})
+
+	local islandScale = New("UIScale", {
+		Scale = 0.88,
+	})
+
+	local islandStroke = New("UIStroke", {
+		Color = Color3.fromHex("#FFFFFF"),
+		Transparency = 0.86,
+		Thickness = 1,
+	})
+
+	local islandCorner = New("UICorner", {
+		CornerRadius = UDim.new(0, 999),
+	})
+
+	local anchorX = preset.IslandAnchorX or 0.5
+	local anchorY = preset.IsBottom and 1 or 0
+	local startYOffset = preset.IsBottom and 12 or -12
+
+	-- Pure pitch-black #08080A directly on Main (NO inner un-rounded Frame that could leak corners!)
+	local Main = New("CanvasGroup", {
+		Name = "DynamicIslandNotification",
+		Size = UDim2.new(0, 88, 0, 30),
+		Position = UDim2.new(anchorX, 0, anchorY, startYOffset),
+		AnchorPoint = Vector2.new(anchorX, anchorY),
+		BackgroundColor3 = Color3.fromHex("#08080A"),
+		BackgroundTransparency = 0.02,
+		GroupColor3 = Color3.new(1, 1, 1),
+		GroupTransparency = 1,
+		ClipsDescendants = true,
+		Active = true,
+	}, {
+		islandCorner,
+		islandStroke,
+		islandScale,
+		bodyRow,
+	})
+
+	local MainContainer = New("Frame", {
+		Name = "NotificationContainer",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		ClipsDescendants = false,
+		Parent = Config.Holder,
+	}, {
+		Main,
+	})
+
+	Notification.UIElements.Container = MainContainer
+	Notification.UIElements.CanvasGroup = Main
+	Notification.UIElements.Main = Main
+
+	local opened = false
+	local isHovered = false
+
+	track(Main.MouseEnter:Connect(function()
+		isHovered = true
+		if not Notification.Closed and opened then
+			Tween(islandScale, 0.16, { Scale = 1.02 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		end
+	end))
+	track(Main.MouseLeave:Connect(function()
+		isHovered = false
+		if not Notification.Closed and opened then
+			Tween(islandScale, 0.16, { Scale = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		end
+	end))
+
+	track(Main.InputBegan:Connect(function(input)
+		if Notification.Closed then
+			return
+		end
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			if Notification.Callback then
+				Creator.SafeCallback(Notification.Callback, Notification)
+			end
+			if not hasButtons and Notification.CanClose then
+				Notification:Close()
+			end
+		end
+	end))
+
+	local function measureTargetHeight()
+		local measured = bodyRow.AbsoluteSize.Y
+		if measured and measured > 10 then
+			return math.max(measured, isExpanded and 54 or 40)
+		end
+		return isExpanded and 60 or 40
+	end
+
+	track(bodyRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if opened and not Notification.Closed then
+			local h = measureTargetHeight()
+			MainContainer.Size = UDim2.new(1, 0, 0, h)
+			Main.Size = UDim2.new(0, targetWidth, 0, h)
+		end
+	end))
+
+	function Notification:Close()
+		if Notification.Closed then
+			return
+		end
+		Notification.Closed = true
+		opened = false
+		NotificationModule.Notifications[notifIndex] = nil
+		for i = #conns, 1, -1 do
+			local c = table.remove(conns, i)
+			if c then
+				pcall(function()
+					c:Disconnect()
+				end)
+			end
+		end
+
+		Tween(islandScale, 0.22, { Scale = 0.86 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+		Tween(islandCorner, 0.22, { CornerRadius = UDim.new(0, 999) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+		Tween(Main, 0.24, {
+			Size = UDim2.new(0, 82, 0, 28),
+			Position = UDim2.new(anchorX, 0, anchorY, startYOffset),
+			GroupTransparency = 1,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+		Tween(MainContainer, 0.26, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		task.spawn(function()
+			task.wait(0.28)
+			if MainContainer and MainContainer.Parent then
+				MainContainer:Destroy()
+			end
+		end)
+	end
+
+	function Notification:SetTitle(newTitle)
+		Notification.Title = tostring(newTitle or "")
+		local lbl = textStack:FindFirstChild("Title")
+		if lbl then
+			lbl.Text = Notification.Title
+		end
+	end
+
+	function Notification:SetSubtitle(newSubtitle)
+		Notification.Subtitle = tostring(newSubtitle or "")
+		local lbl = textStack:FindFirstChild("Subtitle")
+		if lbl then
+			lbl.Text = Notification.Subtitle
+		end
+	end
+	Notification.SetSubTitle = Notification.SetSubtitle
+
+	function Notification:SetContent(newContent)
+		Notification.Content = tostring(newContent or "")
+		local lbl = textStack:FindFirstChild("Content")
+		if lbl then
+			lbl.Text = Notification.Content
+		end
+	end
+
+	function Notification:SetProgress(ratio)
+		local r = math.clamp(tonumber(ratio) or 0, 0, 1)
+		progressTrack.Visible = true
+		Tween(progressFill, 0.14, {
+			Size = UDim2.new(r, 0, 1, 0),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+	end
+
+	task.spawn(function()
+		task.wait()
+		if Notification.Closed then
+			return
+		end
+		local targetHeight = measureTargetHeight()
+
+		Tween(MainContainer, 0.34, { Size = UDim2.new(1, 0, 0, targetHeight) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(islandCorner, 0.34, { CornerRadius = UDim.new(0, cornerRadius) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(Main, 0.38, {
+			Size = UDim2.new(0, targetWidth, 0, targetHeight),
+			Position = UDim2.new(anchorX, 0, anchorY, 0),
+		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+		Tween(Main, 0.22, { GroupTransparency = 0 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(islandScale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+		opened = true
+
+		if Notification.Duration and Notification.Duration > 0 then
+			local remaining = Notification.Duration
+			local lastTick = os.clock()
+			local hbConn
+			hbConn = RunService.Heartbeat:Connect(function()
+				if Notification.Closed then
+					if hbConn then
+						hbConn:Disconnect()
+					end
+					return
+				end
+				local now = os.clock()
+				local dt = now - lastTick
+				lastTick = now
+				if not (Notification.PauseOnHover and isHovered) then
+					remaining = math.max(0, remaining - dt)
+					if remaining <= 0 then
+						if hbConn then
+							hbConn:Disconnect()
+						end
+						Notification:Close()
+					end
+				end
+			end)
+			track(hbConn)
+		end
+	end)
+
+	return Notification
+end
+
+function NotificationModule.New(Config)
+	Config = Config or {}
+	local typePreset = Config.Type and NOTIFICATION_TYPES[Config.Type] or nil
+	local rawPos = Config.Position or (NotificationModule.Holder and NotificationModule.Holder.PositionName) or "TopRight"
+	local posName = resolvePositionName(rawPos) or "TopRight"
+	local preset = POSITION_PRESETS[posName] or POSITION_PRESETS.TopRight
+
+	local holderStyle = NotificationModule.Holder and NotificationModule.Holder.StyleName or "MacOS"
+	local requestedStyle = resolveStyleName(Config.Style)
+	local useDynamicIsland = Config.DynamicIsland == true
+		or requestedStyle == "DynamicIsland"
+		or (Config.DynamicIsland ~= false and requestedStyle == nil and holderStyle == "DynamicIsland")
+
+	local Notification = {
+		Title = Config.Title or (Config.AppName or "Notification"),
+		Subtitle = Config.Subtitle or Config.SubTitle or nil,
+		Content = Config.Content or Config.Desc or nil,
+		Time = Config.Time or nil,
+		Type = Config.Type,
+		Position = posName,
+		Style = useDynamicIsland and "DynamicIsland" or "MacOS",
+		IsDynamicIsland = useDynamicIsland,
+		Icon = Config.Icon or (typePreset and typePreset.Icon) or nil,
+		IconColor = Config.IconColor or (typePreset and typePreset.Color) or nil,
+		IconThemed = Config.IconThemed,
+		Background = Config.Background,
+		BackgroundImageTransparency = Config.BackgroundImageTransparency,
+		Duration = Config.Duration ~= nil and Config.Duration or 5,
+		Buttons = Config.Buttons or {},
+		CanClose = Config.CanClose ~= false,
+		PauseOnHover = Config.PauseOnHover ~= false,
+		ShowProgress = typeof(Config.Progress) == "number",
+		Callback = Config.OnClick or Config.Callback,
+		UIElements = {},
+		Closed = false,
+	}
+
+	NotificationModule.NotificationIndex = NotificationModule.NotificationIndex + 1
+	local idx = NotificationModule.NotificationIndex
+	NotificationModule.Notifications[idx] = Notification
+
+	if useDynamicIsland then
+		return buildDynamicIslandNotification(Notification, Config, preset, idx)
+	end
+	return buildMacOSBannerNotification(Notification, Config, preset, idx)
+end
+
+return NotificationModule
