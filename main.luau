@@ -28,19 +28,18 @@ new(512,325,512,325),Radius=325},SquircleHGlass={Image=
 'rbxassetid://84819521201001',Rect=Rect.new(512,325,512,325),Radius=325},[
 'SquircleH-TL-TR']={Image='rbxassetid://90680657206619',Rect=Rect.new(807,512,
 807,512),Radius=325,AutoChange=false},['SquircleH-BL-BR']={Image=
-'rbxassetid://99216342056719',Rect=Rect.new(512,512,512,512),Radius=325,
+'rbxassetid://99216342056719',Rect=Rect.new(0,512,0,512),Radius=325,
 AutoChange=false},SquircleV={Image='rbxassetid://124965260437653',Rect=Rect.new(
-325,512,325,512),Radius=325},SquircleVOutline={Image=
-'rbxassetid://88808835404198',Rect=Rect.new(325,512,325,512),Radius=325},
-SquircleVGlass={Image='rbxassetid://124982801466667',Rect=Rect.new(325,512,325,
-512),Radius=325},Squircle={Image='rbxassetid://89641024074289',Rect=Rect.new(460
-,460,460,460),Radius=310},SquircleOutline={Image='rbxassetid://74029063732681',
-Rect=Rect.new(512,512,512,512),Radius=310},SquircleGlass={Image=
-'rbxassetid://131126436897551',Rect=Rect.new(512,512,512,512),Radius=310},[
-'Squircle-TL-TR']={Image='rbxassetid://75712142040725',Rect=Rect.new(512,512,512
-,512),Radius=310,AutoChange=false},['Squircle-BL-BR']={Image=
-'rbxassetid://83676684425544',Rect=Rect.new(512,512,512,512),Radius=310,
-AutoChange=false},Square={Image='rbxassetid://82909646051652',Rect=Rect.new(512,
+325,512,325,512),Radius=325},SquircleVOutline={Image='rbxassetid://88808835404198',
+Rect=Rect.new(325,512,325,512),Radius=325},SquircleVGlass={Image=
+'rbxassetid://124982801466667',Rect=Rect.new(325,512,325,512),Radius=325},
+Squircle={Image='rbxassetid://89641024074289',Rect=Rect.new(460,460,460,460),
+Radius=310},SquircleOutline={Image='rbxassetid://74029063732681',Rect=Rect.new(
+512,512,512,512),Radius=310},SquircleGlass={Image='rbxassetid://131126436897551'
+,Rect=Rect.new(512,512,512,512),Radius=310},['Squircle-TL-TR']={Image=
+'rbxassetid://75712142040725',Rect=Rect.new(512,512,512,512),Radius=310,
+AutoChange=false},['Squircle-BL-BR']={Image='rbxassetid://83676684425544',Rect=
+Rect.new(512,0,512,0),Radius=310,AutoChange=false},Square={Image='rbxassetid://82909646051652',Rect=Rect.new(512,
 512,512,512),Radius=512,AutoChange=false}}}local shapeAliases={['Glass-0.7']=
 'SquircleGlass',['Glass-1']='SquircleGlass',['Glass-1.4']='SquircleGlass',[
 'Squircle-Outline']='SquircleOutline'}local function GetShape(r)return d.Shapes[
