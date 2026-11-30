@@ -45,7 +45,7 @@ local DynamicShapeModule = {
 		},
 		["SquircleH-BL-BR"] = {
 			Image = "rbxassetid://99216342056719",
-			Rect = Rect.new(0, 1024 / 2, 0, 1024 / 2),
+			Rect = Rect.new(1024 / 2, 1024 / 2, 1024 / 2, 1024 / 2),
 			Radius = 650 / 2,
 			AutoChange = false,
 		},
@@ -90,7 +90,7 @@ local DynamicShapeModule = {
 		},
 		["Squircle-BL-BR"] = {
 			Image = "rbxassetid://83676684425544",
-			Rect = Rect.new(1024 / 2, 0, 1024 / 2, 0),
+			Rect = Rect.new(1024 / 2, 1024 / 2, 1024 / 2, 1024 / 2),
 			Radius = 620 / 2,
 			AutoChange = false,
 		},

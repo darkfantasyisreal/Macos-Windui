@@ -89,7 +89,7 @@ local function iconImageProps(iconData)
 		rect and rect.ImageRectPosition or Vector2.zero
 end
 
-local function createHeaderIconButton(name, iconData, iconPx, layoutOrder, initialRotation)
+local function createHeaderIconButton(name, iconData, iconPx, layoutOrder, initialRotation, btnSize)
 	local img, rectSize, rectOffset = iconImageProps(iconData)
 	local icon = New("ImageLabel", {
 		Name = "Icon",
@@ -100,13 +100,14 @@ local function createHeaderIconButton(name, iconData, iconPx, layoutOrder, initi
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
-		ImageTransparency = 0.28,
+		ImageTransparency = 0.12,
 		Rotation = initialRotation or 0,
 	})
 
+	local side = btnSize or 18
 	local btn = New("TextButton", {
 		Name = name,
-		Size = UDim2.fromOffset(18, 18),
+		Size = UDim2.fromOffset(side, side),
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Text = "",
@@ -123,10 +124,15 @@ end
 
 function KeybindMenu.New(Window, WindUI, Config)
 	Config = typeof(Config) == "table" and Config or {}
+	local isMobileTouch = Window and Window.IsPC == false
+	local defaultVisible = Config.Visible ~= false and Config.Enabled ~= false
+	if isMobileTouch and Config.ShowOnMobile ~= true then
+		defaultVisible = false
+	end
 
 	local menu = {
 		Title = Config.Title or "Keybinds",
-		Visible = Config.Visible ~= false and Config.Enabled ~= false,
+		Visible = defaultVisible,
 		ShowOnlyActive = Config.ShowOnlyActive == true,
 		ShowToggleKey = Config.ShowToggleKey ~= false,
 		Collapsed = Config.Collapsed == true,
@@ -144,9 +150,9 @@ function KeybindMenu.New(Window, WindUI, Config)
 		return conn
 	end
 
-	local commandIcon = resolveIcon("sfsymbols:command", "keyboard")
-	local chevronIcon = resolveIcon("sfsymbols:chevronUp", "chevron-up")
-	local closeIcon = resolveIcon("sfsymbols:xmark", "x")
+	local commandIcon = Creator.Icon("command") or resolveIcon("sfsymbols:command", "keyboard")
+	local chevronIcon = Creator.Icon("chevron-up") or resolveIcon("sfsymbols:chevronUp", "chevron-up")
+	local closeIcon = Creator.Icon("x") or resolveIcon("sfsymbols:xmark", "x")
 
 	local cmdImg, cmdRectSize, cmdRectOff = iconImageProps(commandIcon)
 
@@ -155,9 +161,9 @@ function KeybindMenu.New(Window, WindUI, Config)
 		Image = cmdImg,
 		ImageRectSize = cmdRectSize,
 		ImageRectOffset = cmdRectOff,
-		Size = UDim2.fromOffset(11, 11),
+		Size = UDim2.fromOffset(13, 13),
 		BackgroundTransparency = 1,
-		ImageTransparency = 0.24,
+		ImageTransparency = 0.12,
 		LayoutOrder = 1,
 	})
 
@@ -207,14 +213,16 @@ function KeybindMenu.New(Window, WindUI, Config)
 		}),
 	})
 
+	local headerBtnSize = isMobileTouch and 24 or 18
 	local collapseBtn, collapseImg = createHeaderIconButton(
 		"CollapseBtn",
 		chevronIcon,
-		10,
+		12,
 		2,
-		menu.Collapsed and 180 or 0
+		menu.Collapsed and 180 or 0,
+		headerBtnSize
 	)
-	local closeBtn, closeImg = createHeaderIconButton("CloseBtn", closeIcon, 9, 3, 0)
+	local closeBtn, closeImg = createHeaderIconButton("CloseBtn", closeIcon, 11, 3, 0, headerBtnSize)
 
 	local headerLeft = New("Frame", {
 		Name = "Left",

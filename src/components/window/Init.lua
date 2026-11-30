@@ -7,6 +7,7 @@ end)
 local UserInputService = cloneref(game:GetService("UserInputService"))
 local RunService = cloneref(game:GetService("RunService"))
 local Players = cloneref(game:GetService("Players"))
+local GuiService = cloneref(game:GetService("GuiService"))
 
 local CurrentCamera = workspace.CurrentCamera
 
@@ -31,6 +32,7 @@ local WorkspaceManager = require("./WorkspaceManager")
 local Notified = false
 
 return function(Config)
+	local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local isMacDefault = Config.MacOS ~= false and Config.Style ~= "Default"
 
 	local function normalizeNavBarPosition(pos)
@@ -96,7 +98,11 @@ return function(Config)
 		ScrollBarEnabled = Config.ScrollBarEnabled or false,
 		SideBarWidth = Config.SideBarWidth or (isMacDefault and 212 or 200),
 		SidebarIconWidth = Config.SidebarIconWidth or (isMacDefault and 76 or 58),
-		SidebarMode = (Config.SidebarMode == "IconOnly" or Config.SidebarIconOnly == true) and "IconOnly" or "Full",
+		SidebarMode = (
+			Config.SidebarMode == "IconOnly"
+			or Config.SidebarIconOnly == true
+			or (Config.SidebarMode == nil and isTouchOnly)
+		) and "IconOnly" or "Full",
 		LayoutMode = initialIsNewForm and "NewForm" or "Classic",
 		NewFormScaleFactor = Config.NewFormScaleFactor or 0.85,
 		NavBarConfig = Config.NavBar,
@@ -315,6 +321,14 @@ return function(Config)
 		}, {
 			New("UIPadding", {
 				PaddingTop = UDim.new(0, Window.IsMacOS and 4 or 0),
+				PaddingLeft = UDim.new(
+					0,
+					Window.SidebarMode == "IconOnly" and 0 or (Window.IsMacOS and 8 or (Window.UIPadding / 2))
+				),
+				PaddingRight = UDim.new(
+					0,
+					Window.SidebarMode == "IconOnly" and 0 or (Window.IsMacOS and 8 or (Window.UIPadding / 2))
+				),
 				PaddingBottom = UDim.new(0, Window.UIPadding / 2),
 			}),
 			New("UIListLayout", {
@@ -323,8 +337,6 @@ return function(Config)
 			}),
 		}),
 		New("UIPadding", {
-			PaddingLeft = UDim.new(0, Window.IsMacOS and 8 or (Window.UIPadding / 2)),
-			PaddingRight = UDim.new(0, Window.IsMacOS and 6 or (Window.UIPadding / 2)),
 			PaddingBottom = UDim.new(0, Window.UIPadding / 2),
 		}),
 	})
@@ -1220,10 +1232,9 @@ return function(Config)
 		end
 	end
 
-	-- macOS Sidebar Toggle button positioned right after traffic lights (just like Finder / System Settings)
 	if Window.IsMacOS and Window.Topbar.SidebarToggle ~= false then
 		local panelIcon = Creator.Image(
-			resolveMacIcon("sfsymbols:sidebarLeft", "panel-left"),
+			"panel-left",
 			"SidebarToggle",
 			0,
 			Window.Folder,
@@ -1236,10 +1247,11 @@ return function(Config)
 		panelIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		panelIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
 
+		local toggleBtnSide = isTouchOnly and 30 or 26
 		SidebarToggleBtn = New("TextButton", {
 			Name = "SidebarToggle",
-			Size = UDim2.new(0, 26, 0, 26),
-			Position = UDim2.new(0, 68, 0.5, 0),
+			Size = UDim2.new(0, toggleBtnSide, 0, toggleBtnSide),
+			Position = UDim2.new(0, isTouchOnly and 82 or 68, 0.5, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundTransparency = 1,
 			AutoButtonColor = false,
@@ -2133,13 +2145,8 @@ return function(Config)
 			local sideInnerPad = sideInner and sideInner:FindFirstChildOfClass("UIPadding")
 
 			if sidePad then
-				if isIconOnly then
-					sidePad.PaddingLeft = UDim.new(0, 0)
-					sidePad.PaddingRight = UDim.new(0, 0)
-				else
-					sidePad.PaddingLeft = UDim.new(0, Window.IsMacOS and 8 or (Window.UIPadding / 2))
-					sidePad.PaddingRight = UDim.new(0, Window.IsMacOS and 6 or (Window.UIPadding / 2))
-				end
+				sidePad.PaddingLeft = UDim.new(0, 0)
+				sidePad.PaddingRight = UDim.new(0, 0)
 			end
 			if sideList then
 				sideList.HorizontalAlignment = isIconOnly and Enum.HorizontalAlignment.Center or Enum.HorizontalAlignment.Left
@@ -2147,6 +2154,8 @@ return function(Config)
 			end
 			if sideInnerPad then
 				sideInnerPad.PaddingTop = UDim.new(0, isIconOnly and 6 or (Window.IsMacOS and 4 or 0))
+				sideInnerPad.PaddingLeft = UDim.new(0, isIconOnly and 0 or (Window.IsMacOS and 8 or (Window.UIPadding / 2)))
+				sideInnerPad.PaddingRight = UDim.new(0, isIconOnly and 0 or (Window.IsMacOS and 8 or (Window.UIPadding / 2)))
 			end
 
 			local searchBtn = Window._SearchLabel
@@ -2495,7 +2504,7 @@ return function(Config)
 		ButtonConfig = ButtonConfig or {}
 		local actionsParent = Window.UIElements.Main.Main.Topbar:FindFirstChild("Actions")
 			or Window.UIElements.Main.Main.Topbar.Right
-		local iconSize = ButtonConfig.IconSize or 14
+		local iconSize = ButtonConfig.IconSize or 15
 
 		local iconFrame = Creator.Image(
 			ButtonConfig.Icon or "sparkles",
@@ -2520,9 +2529,10 @@ return function(Config)
 			},
 		})
 
+		local toolbarBtnSide = isTouchOnly and 30 or 26
 		local btn = New("TextButton", {
 			Name = ButtonConfig.Name or "ToolbarButton",
-			Size = UDim2.new(0, 26, 0, 26),
+			Size = UDim2.new(0, toolbarBtnSide, 0, toolbarBtnSide),
 			BackgroundTransparency = isNewFormInit and 1 or 0.94,
 			AutoButtonColor = false,
 			Text = "",
@@ -2585,22 +2595,25 @@ return function(Config)
 			IconThemed,
 			"WindowTopbarButtonIcon"
 		)
-		IconFrame.Size = isDefault and UDim2.new(0, resolvedIconSize, 0, resolvedIconSize) or UDim2.new(0, 0, 0, 0)
+		local showGlyphOnTouch = (not isDefault) and isTouchOnly
+		IconFrame.Size = (isDefault or showGlyphOnTouch) and UDim2.new(0, resolvedIconSize, 0, resolvedIconSize)
+			or UDim2.new(0, 0, 0, 0)
 		IconFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 		IconFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-		IconFrame.ImageLabel.ImageTransparency = isDefault and 0 or 1
+		IconFrame.ImageLabel.ImageTransparency = isDefault and 0 or (showGlyphOnTouch and 0.18 or 1)
 
 		if not isDefault then
 			IconFrame.ImageLabel.ImageColor3 = Color3.fromRGB(36, 18, 16)
 		end
 
+		local macDotSize = isTouchOnly and 15 or 12
 		local Button = Creator.NewRoundFrame(
 			isDefault and Window.UICorner - (Window.UIPadding / 2) or 999,
 			"Squircle",
 			{
 				Size = isDefault
 						and UDim2.new(0, Window.Topbar.Height - 16, 0, Window.Topbar.Height - 16)
-					or UDim2.new(0, 12, 0, 12),
+					or UDim2.new(0, macDotSize, 0, macDotSize),
 				LayoutOrder = order,
 				ZIndex = 9999,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2626,7 +2639,7 @@ return function(Config)
 		)
 
 		local ButtonContainer = New("Frame", {
-			Size = not isDefault and UDim2.new(0, 18, 0, 20)
+			Size = not isDefault and (isTouchOnly and UDim2.new(0, 24, 0, 26) or UDim2.new(0, 18, 0, 20))
 				or UDim2.new(0, Window.Topbar.Height - 16, 0, Window.Topbar.Height - 16),
 			BackgroundTransparency = 1,
 			Parent = Window.UIElements.Main.Main.Topbar.Right,
@@ -2975,7 +2988,7 @@ return function(Config)
 		end
 	end)
 
-	Window:CreateTopbarButton("Minimize", resolveMacIcon("sfsymbols:minus", "minus"), function()
+	Window:CreateTopbarButton("Minimize", "minus", function()
 		if Window.Close then
 			Window:Close()
 		end
@@ -3575,7 +3588,10 @@ return function(Config)
 	function Window:SetUIScale(v, instant)
 		local baseScale = math.clamp(tonumber(v) or 1, 0.3, 2)
 		Window._BaseUIScale = baseScale
-		local mult = (Window.LayoutMode == "NewForm") and (Window.NewFormScaleFactor or 0.85) or 1
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize
+		local isCompact = isTouchOnly or (vp and (vp.X <= 900 or vp.Y <= 480))
+		local mult = (Window.LayoutMode == "NewForm" and not isCompact) and (Window.NewFormScaleFactor or 0.85) or 1
 		local safeScale = math.clamp(baseScale * mult, 0.3, 2)
 		Config.WindUI.UIScale = safeScale
 		Creator.UIScale = safeScale
@@ -3635,8 +3651,18 @@ return function(Config)
 				return
 			end
 
-			local MarginY = (Window.LayoutMode == "NewForm") and 54 or Margin
-			local AvailableWidth = ViewportSize.X - (Margin * 2)
+			local isCompact = isTouchOnly or ViewportSize.X <= 900 or ViewportSize.Y <= 480
+			local topInset = 0
+			local okInset, insetTopLeft = pcall(function()
+				return GuiService:GetGuiInset()
+			end)
+			if okInset and typeof(insetTopLeft) == "Vector2" then
+				topInset = insetTopLeft.Y
+			end
+
+			local MarginX = isCompact and 12 or Margin
+			local MarginY = isCompact and (12 + math.floor(topInset * 0.5)) or ((Window.LayoutMode == "NewForm") and 54 or Margin)
+			local AvailableWidth = ViewportSize.X - (MarginX * 2)
 			local AvailableHeight = ViewportSize.Y - (MarginY * 2)
 
 			local ScaleX = AvailableWidth / WindowSize.X
@@ -3646,7 +3672,8 @@ return function(Config)
 			local FinalScale = math.clamp(RequiredScale, 0.3, 1.0)
 
 			local CurrentBase = Window._BaseUIScale or 1
-			if math.abs(FinalScale - CurrentBase) > 0.05 or (Window.LayoutMode == "NewForm" and math.abs((Window:GetUIScale() or 1) - FinalScale * (Window.NewFormScaleFactor or 0.85)) > 0.02) then
+			local targetMult = (Window.LayoutMode == "NewForm" and not isCompact) and (Window.NewFormScaleFactor or 0.85) or 1
+			if math.abs(FinalScale - CurrentBase) > 0.05 or math.abs((Window:GetUIScale() or 1) - FinalScale * targetMult) > 0.02 then
 				Window:SetUIScale(FinalScale, instant == true)
 			end
 		end
@@ -4047,7 +4074,7 @@ return function(Config)
 		end
 	end
 
-	Window:CreateTopbarButton("Close", resolveMacIcon("sfsymbols:xmark", "x"), function()
+	Window:CreateTopbarButton("Close", "x", function()
 		Window:_RequestDestroy()
 	end, (Window.Topbar.ButtonsType == "Default" and 999 or 997), nil, Color3.fromHex("#FF5F57"))
 
@@ -4286,7 +4313,7 @@ return function(Config)
 		end)
 
 		if not Window.HideSearchBar then
-			local SearchLabel = CreateLabel("Search", resolveMacIcon("sfsymbols:magnifyingglass", "search"), Window.UIElements.SideBarContainer, true, Window.IsMacOS and 8 or 10)
+			local SearchLabel = CreateLabel("Search", "search", Window.UIElements.SideBarContainer, true, Window.IsMacOS and 8 or 10)
 			SearchLabel.Size = UDim2.new(1, Window.IsMacOS and -16 or (-Window.UIPadding / 2), 0, Window.IsMacOS and 32 or 39)
 			SearchLabel.Position = UDim2.new(0, Window.IsMacOS and 8 or (Window.UIPadding / 2), 0, Window.IsMacOS and 4 or 0)
 			SearchLabel.Visible = (Window.LayoutMode ~= "NewForm") and (not Window.SidebarCollapsed)
@@ -4441,7 +4468,7 @@ return function(Config)
 		if Window.Topbar.KeybindButton ~= false then
 			Window:AddToolbarButton({
 				Name = "KeybindMenu",
-				Icon = resolveMacIcon("sfsymbols:command", "keyboard"),
+				Icon = "command",
 				LayoutOrder = 1,
 				Callback = function()
 					Window:ToggleWorkspaceSwitcher()
@@ -4451,7 +4478,7 @@ return function(Config)
 		if openSearchOverlay and Window.Topbar.SearchButton ~= false then
 			Window:AddToolbarButton({
 				Name = "SpotlightSearch",
-				Icon = resolveMacIcon("sfsymbols:magnifyingglass", "search"),
+				Icon = "search",
 				LayoutOrder = 2,
 				Callback = function()
 					Window:ToggleSearch()

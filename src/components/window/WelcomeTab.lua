@@ -188,16 +188,16 @@ function WelcomeTab.Create(Window, WindUI, Config)
 	end
 
 	local tabTitle = Config.TabTitle or "Welcome"
-	local tabIcon = Config.Icon or resolveMacIcon("sfsymbols:sparkles", "sparkles")
+	local tabIcon = Config.Icon or "sparkles"
 	local greetingText = Config.Greeting or "hello"
 	local useHelloCalligraphy = string.lower(tostring(greetingText)) == "hello"
-	local hubBadge = Config.Badge or ("MACOS EDITION • v" .. tostring(WindUI and WindUI.Version or "1.6"))
+	local hubBadge = Config.Badge or ("MACOS • v" .. tostring(WindUI and WindUI.Version or "1.6"))
 	local hubTitle = Config.Title or Window.Title or "WindUI"
-	local hubSubtitle = Config.Subtitle or Window.Author or "Designed with macOS Sequoia clarity"
+	local hubSubtitle = Config.Subtitle or Window.Author or "macOS UI for Roblox"
 	local hubDescription = Config.Description
 		or Config.IntroText
 		or Config.Content
-		or "Welcome to your workspace. Everything is crafted for speed, clarity, and effortless control across desktop and mobile."
+		or "Choose a tab on the left or press Get Started to open the workspace."
 	local ctaText = Config.ButtonText or Config.ActionText or "Get Started"
 	local hideTopbar = Config.HideTopbar ~= false
 	local replayOnSelect = Config.ReplayOnSelect ~= false
@@ -206,9 +206,9 @@ function WelcomeTab.Create(Window, WindUI, Config)
 	local highlights = Config.Highlights
 	if typeof(highlights) ~= "table" then
 		highlights = {
-			{ Icon = resolveMacIcon("sfsymbols:sparkles", "sparkles"), Text = "60 FPS Clear Liquid Glass" },
-			{ Icon = resolveMacIcon("sfsymbols:sliderHorizontal3", "sliders-horizontal"), Text = "Native macOS Controls" },
-			{ Icon = resolveMacIcon("sfsymbols:command", "command"), Text = "Keybinds & Instant Search" },
+			{ Icon = "sparkles", Text = "Glass & Classic layouts" },
+			{ Icon = "sliders-horizontal", Text = "macOS controls & themes" },
+			{ Icon = "command", Text = "Keybinds & quick search" },
 		}
 	end
 

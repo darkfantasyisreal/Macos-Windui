@@ -1,12 +1,4 @@
---[[
-	WindUI — Cinematic macOS Sequoia Key System Login + 100% NewForm Showcase
-	Full boot choreography:
-	  1. Key System Wallpaper Card + 60 FPS iPadOS "hello" + "Hello {PlayerName}" writing intro
-	  2. Smooth morph into macOS Sequoia Login User (Avatar, Frosted Key Pill, Get Key + Sign In)
-	  3. Unlock animation -> Hub Boot Intro (Icon + Divider + Shimmering Wordmark + Boot Pill)
-	  4. 100% NewForm Window landing on Welcome Stage (Welcome hidden from bottom NavBar!)
-	Demo Key: MACOS-2026 (or SEQUOIA)
-]]
+-- Demo Key: MACOS-2026 (or SEQUOIA)
 
 local WindUI
 do
@@ -39,10 +31,10 @@ local STUDIO_WALLPAPER =
 	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/assets/welcome_bg.png"
 
 local Window = WindUI:CreateWindow({
-	Title = "Sequoia Login Hub",
-	SubTitle = "macOS Sequoia Auth + NewForm",
-	Author = "Key System Login • Clear Monochrome Glass",
-	Icon = "sfsymbols:sparkles",
+	Title = "Login Hub",
+	SubTitle = "KeySystem Demo",
+	Author = "NewForm Demo",
+	Icon = "sparkles",
 	Folder = "SequoiaKeyDemo",
 	Style = "MacOS",
 	Theme = "MacOS",
@@ -52,10 +44,9 @@ local Window = WindUI:CreateWindow({
 	BackgroundImage = STUDIO_WALLPAPER,
 	BackgroundImageTransparency = 0.74,
 
-	-- Stage 1: Cinematic macOS Sequoia Lock/Login Key System
 	KeySystem = {
-		Title = "Sequoia Login Hub",
-		IntroSubtitle = "Authenticating macOS Sequoia Workspace",
+		Title = "Login Hub",
+		IntroSubtitle = "Verifying access key",
 		Note = "Demo Key: <b>MACOS-2026</b>",
 		Background = STUDIO_WALLPAPER,
 		URL = "https://github.com/darkfantasyisreal/Macos-Windui",
@@ -64,28 +55,26 @@ local Window = WindUI:CreateWindow({
 		GetKeyTitle = "Get Key",
 		SubmitTitle = "Sign In",
 		IntroDuration = 1.95,
-		PlayIntroAfterLogin = true, -- Automatically chains into the macOS Hub Boot Intro right after Sign In!
+		PlayIntroAfterLogin = true,
 		SaveKey = false,
 	},
 
-	-- Stage 2: macOS Hub Boot Intro (automatically plays right after Key System login!)
 	Intro = {
-		Title = "Sequoia Login Hub",
-		Subtitle = "Signed in • Loading 100% NewForm Workspace",
-		Icon = "sfsymbols:sparkles",
+		Title = "Login Hub",
+		Subtitle = "Loading workspace",
+		Icon = "sparkles",
 	},
 
-	-- Stage 3: First-load Welcome stage (hidden cleanly from the bottom NewForm NavBar!)
 	Welcome = {
 		Enabled = true,
-		ShowInNavBar = false, -- Hidden in NewForm NavBar by default!
+		ShowInNavBar = false,
 		Background = STUDIO_WALLPAPER,
 		Greeting = "hello",
 		GreetingCaption = "Signed in • Tap to replay",
-		Badge = "AUTHENTICATED • 100% NEWFORM",
-		Title = "Sequoia Login Hub",
-		Subtitle = "macOS Sequoia Key System + Clear Liquid Glass",
-		Description = "Đăng nhập thành công! Welcome Tab được tự động ẩn khỏi thanh NavBar để chừa chỗ gọn gàng cho các tab chính của Hub.",
+		Badge = "AUTHENTICATED",
+		Title = "Login Hub",
+		Subtitle = "KeySystem + NewForm demo",
+		Description = "Signed in. The Welcome tab stays hidden from the bottom NavBar by default.",
 		Highlights = {
 			{ Icon = "sfsymbols:lockOpenFill", Text = "Verified via macOS Sequoia Login Screen" },
 			{ Icon = "sfsymbols:sparkles", Text = "60 FPS Clear Liquid Glass Bottom NavBar" },

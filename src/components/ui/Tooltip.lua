@@ -1,3 +1,4 @@
+local UserInputService = game:GetService("UserInputService")
 local Tooltip = {}
 
 local Creator = require("../../modules/Creator")
@@ -120,6 +121,9 @@ function Tooltip.New(Title, Parent, IsArrow, ColorType, Size, IsTextWrap)
     local closeToken = 0
     
     function TooltipModule:Open()
+        if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+            return
+        end
         closeToken += 1
         Container.Visible = true
         

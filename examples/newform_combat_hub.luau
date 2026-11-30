@@ -1,10 +1,3 @@
---[[
-	WindUI — Example 1: Obsidian Combat & Movement Hub (100% NewForm)
-	- LayoutMode = "NewForm" (sidebar-less + 60 FPS Clear Monochrome Liquid Glass NavBar)
-	- First-load Welcome Tab (60 FPS Apple iPadOS "hello" stroke animation + full-bleed BG + hidden Topbar keeping 3 buttons)
-	- Native macOS Sequoia grouped inset sections, Liquid Glass toggles/sliders, Keybind HUD, Pinned Floating Button & Colorpickers
-]]
-
 local WindUI
 do
 	local loadedLocal = false
@@ -34,8 +27,8 @@ WindUI:SetNotificationPosition("TopRight")
 
 local Window = WindUI:CreateWindow({
 	Title = "Obsidian Combat",
-	Author = "100% NewForm • Clear Liquid Glass",
-	Icon = "sfsymbols:scope",
+	Author = "NewForm Demo",
+	Icon = "crosshair",
 	Folder = "ObsidianCombatHub",
 	Style = "MacOS",
 	Theme = "MacOS",
@@ -57,18 +50,18 @@ local Window = WindUI:CreateWindow({
 	Welcome = {
 		Enabled = true,
 		TabTitle = "Welcome",
-		Icon = "sfsymbols:sparkles",
+		Icon = "sparkles",
 		Greeting = "hello",
-		Badge = "OBSIDIAN • NEWFORM 100%",
+		Badge = "OBSIDIAN",
 		Title = "Obsidian Combat",
-		Subtitle = "Precision Controls • Zero Clutter",
-		Description = "Built exclusively for macOS Sequoia NewForm. Enjoy crisp clear-glass navigation, low-latency targeting sliders, and instant keybind management.",
+		Subtitle = "Combat & movement demo",
+		Description = "Sample NewForm hub with targeting sliders, movement toggles, and keybinds.",
 		Highlights = {
-			{ Icon = "sfsymbols:scope", Text = "Smooth Legit & Snappy Aim Tuning" },
-			{ Icon = "sfsymbols:figureRun", Text = "Responsive Movement & Physics" },
-			{ Icon = "sfsymbols:eyeFill", Text = "Clean Monochrome Visual Overlays" },
+			{ Icon = "crosshair", Text = "Aim tuning & FOV" },
+			{ Icon = "zap", Text = "Movement & physics" },
+			{ Icon = "eye", Text = "Visual overlays" },
 		},
-		ButtonText = "Enter Combat Hub",
+		ButtonText = "Enter Hub",
 		HideTopbar = true,
 	},
 })
