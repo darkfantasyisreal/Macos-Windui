@@ -23,7 +23,7 @@ do
 	end
 	if not loadedLocal then
 		WindUI = loadstring(
-			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau")
+			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		)()
 	end
 end
@@ -32,7 +32,7 @@ WindUI:SetNotificationStyle("MacOS")
 WindUI:SetNotificationPosition("TopRight")
 
 local DEFAULT_WELCOME_BG =
-	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/assets/welcome_bg.png"
+	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/assets/welcome_bg.png"
 
 -- =========================================================================
 -- WINDOW WITH 100% NEWFORM + CUSTOM WELCOME TAB + CLEAR MONOCHROME GLASS

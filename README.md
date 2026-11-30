@@ -14,12 +14,12 @@ A modern **macOS Sequoia / Apple Liquid Glass** UI library for Roblox scripts. F
 
 ### 1. Run Full Demo (`example.luau`) / Chạy bản Demo đầy đủ
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/example.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/example.luau"))()
 ```
 
 ### 2. Import Library into Your Script (`main.luau`) / Nạp thư viện vào Script của bạn
 ```lua
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"))()
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"))()
 ```
 
 ### 3. Offline / Executor Workspace (`readfile`)
@@ -37,7 +37,7 @@ local WindUI = loadstring(readfile("main.luau"))()
 Start by loading `WindUI` and calling `WindUI:CreateWindow(config)`. By default, it uses the **macOS Sequoia Dark (`"MacOS"`)** theme and automatically scales to fit mobile and desktop screens.
 
 ```lua
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"))()
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"))()
 
 local Window = WindUI:CreateWindow({
     Title = "My macOS Hub",
@@ -362,7 +362,7 @@ MainTab:Select()
 Dùng `loadstring(game:HttpGet(...))()` để nạp `WindUI`, sau đó gọi `WindUI:CreateWindow`. Thư viện mặc định sử dụng giao diện **macOS Sequoia Dark (`"MacOS"`)** và tự động co giãn (`AutoScale = true`) vừa khít màn hình điện thoại lẫn máy tính.
 
 ```lua
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"))()
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"))()
 
 local Window = WindUI:CreateWindow({
     Title = "Tên Hub Của Bạn",
@@ -721,7 +721,7 @@ local Window = WindUI:CreateWindow({
         Title = "Sequoia Login Hub",
         IntroSubtitle = "Authenticating macOS Sequoia Workspace",
         Note = "Demo Key: <b>MACOS-2026</b>",
-        Background = "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/assets/welcome_bg.png",
+        Background = "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/assets/welcome_bg.png",
         URL = "https://github.com/darkfantasyisreal/Macos-Windui",
         Key = { "MACOS-2026", "SEQUOIA" },
         GetKeyTitle = "Get Key",
@@ -739,32 +739,32 @@ local Window = WindUI:CreateWindow({
 
 1. **macOS Sequoia Key System Login + Post-Login Intro + 100% NewForm** *(Demo Key: `MACOS-2026` · iPadOS `"Hello {Player}"` · macOS Login User · Chained Boot Intro · Welcome ẩn khỏi NavBar)*:
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/examples/newform_keysystem_login.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/examples/newform_keysystem_login.luau"))()
 ```
 
 2. **Full Elements & Custom Welcome Tab Showcase** *(Đầy đủ 22+ Element · Custom Welcome `"hello"` · Preview KeySystem · Live đổi Background Image · 100% NewForm)*:
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/examples/newform_full_elements.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/examples/newform_full_elements.luau"))()
 ```
 
 3. **Obsidian Combat & Movement Hub** (`MacOS` Dark Clear Glass · 100% NewForm · Welcome `"hello"` · Aim/Movement/Visuals):
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/examples/newform_combat_hub.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/examples/newform_combat_hub.luau"))()
 ```
 
 4. **Aether RPG Auto-Farm & Telemetry Hub** (`MacOSLight` Light Clear Glass · 100% NewForm · StatCard · Console · ProgressBar · Dynamic Island):
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/examples/newform_autofarm_rpg.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/examples/newform_autofarm_rpg.luau"))()
 ```
 
 5. **Studio Utility & Appearance Toolbox** (`MacOS` Dark Clear Glass · 100% NewForm · Đổi Background Image trực tiếp · Code · Prompt · Profiles):
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/examples/newform_studio_toolbox.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/examples/newform_studio_toolbox.luau"))()
 ```
 
 6. **Multi-Hub Virtual Desktop — 9 Workspaces 100% NewForm** *(Chạy đồng thời 9 Hub độc lập · Bấm 1 chạm nút `⌘` trên NavBar để mở Workspace Switcher xem Display UI preview & chuyển Hub không mất state, 0% CPU nền)*:
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/examples/newform_9_workspaces.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/examples/newform_9_workspaces.luau"))()
 ```
 
 ---

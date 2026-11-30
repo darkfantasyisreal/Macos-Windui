@@ -24,7 +24,7 @@ do
 	end
 	if not loadedLocal then
 		WindUI = loadstring(
-			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau")
+			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		)()
 	end
 end
@@ -178,7 +178,7 @@ local SnippetSec = ToolsTab:Section({
 
 SnippetSec:Code({
 	Title = "WindUI Loader",
-	Code = 'local WindUI = loadstring(game:HttpGet(\n    "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"\n))()',
+	Code = 'local WindUI = loadstring(game:HttpGet(\n    "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"\n))()',
 })
 
 local ToolLog = SnippetSec:Console({

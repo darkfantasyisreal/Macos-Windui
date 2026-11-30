@@ -35,7 +35,7 @@ do
 		end
 	end
 	if not loadedLocal then
-		WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"))()
+		WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"))()
 	end
 end
 

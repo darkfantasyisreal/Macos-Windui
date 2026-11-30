@@ -27,12 +27,12 @@ do
 		end
 	end
 	if not loadWindUI then
-		local src = game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/main/main.luau")
+		local src = game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		loadWindUI = assert(loadstring(src, "@WindUI_Main"))
 	end
 end
 
-local BG_IMAGE = "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/main/assets/welcome_bg.png"
+local BG_IMAGE = "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/assets/welcome_bg.png"
 
 -- =========================================================================
 -- WORKSPACE #1 — SEQUOIA HUB (MacOS Dark • NavBar: Bottom • FULL ELEMENTS)

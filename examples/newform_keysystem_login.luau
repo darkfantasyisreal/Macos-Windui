@@ -27,7 +27,7 @@ do
 	end
 	if not loadedLocal then
 		WindUI = loadstring(
-			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau")
+			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		)()
 	end
 end
@@ -36,7 +36,7 @@ WindUI:SetNotificationStyle("MacOS")
 WindUI:SetNotificationPosition("TopRight")
 
 local STUDIO_WALLPAPER =
-	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/assets/welcome_bg.png"
+	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/assets/welcome_bg.png"
 
 local Window = WindUI:CreateWindow({
 	Title = "Sequoia Login Hub",

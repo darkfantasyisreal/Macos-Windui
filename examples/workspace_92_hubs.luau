@@ -30,7 +30,7 @@ do
 		end
 	end
 	if not loadWindUI then
-		local src = game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/main/main.luau")
+		local src = game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		loadWindUI = assert(loadstring(src, "@WindUI_Main"))
 	end
 end
