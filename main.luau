@@ -13,7 +13,6 @@
     Discord: https://discord.gg/ftgs-development-hub-1300692552005189632
     License: MIT
 ]]
-
 type ConfigType__DARKLUA_TYPE_a={Object:Instance,Camera:Instance?,Interactive:
 boolean?,Height:number?,Focused:boolean,Window:any,WindUI:any,Tab:any,Parent:
 Instance}local a a={cache={},load=function(b)if not a.cache[b]then a.cache[b]={c
@@ -28,10 +27,10 @@ new(512,325,512,325),Radius=325},SquircleHGlass={Image=
 'rbxassetid://84819521201001',Rect=Rect.new(512,325,512,325),Radius=325},[
 'SquircleH-TL-TR']={Image='rbxassetid://90680657206619',Rect=Rect.new(807,512,
 807,512),Radius=325,AutoChange=false},['SquircleH-BL-BR']={Image=
-'rbxassetid://99216342056719',Rect=Rect.new(0,512,0,512),Radius=325,
-AutoChange=false},SquircleV={Image='rbxassetid://124965260437653',Rect=Rect.new(
-325,512,325,512),Radius=325},SquircleVOutline={Image='rbxassetid://88808835404198',
-Rect=Rect.new(325,512,325,512),Radius=325},SquircleVGlass={Image=
+'rbxassetid://99216342056719',Rect=Rect.new(0,512,0,512),Radius=325,AutoChange=
+false},SquircleV={Image='rbxassetid://124965260437653',Rect=Rect.new(325,512,325
+,512),Radius=325},SquircleVOutline={Image='rbxassetid://88808835404198',Rect=
+Rect.new(325,512,325,512),Radius=325},SquircleVGlass={Image=
 'rbxassetid://124982801466667',Rect=Rect.new(325,512,325,512),Radius=325},
 Squircle={Image='rbxassetid://89641024074289',Rect=Rect.new(460,460,460,460),
 Radius=310},SquircleOutline={Image='rbxassetid://74029063732681',Rect=Rect.new(
@@ -39,31 +38,32 @@ Radius=310},SquircleOutline={Image='rbxassetid://74029063732681',Rect=Rect.new(
 ,Rect=Rect.new(512,512,512,512),Radius=310},['Squircle-TL-TR']={Image=
 'rbxassetid://75712142040725',Rect=Rect.new(512,512,512,512),Radius=310,
 AutoChange=false},['Squircle-BL-BR']={Image='rbxassetid://83676684425544',Rect=
-Rect.new(512,0,512,0),Radius=310,AutoChange=false},Square={Image='rbxassetid://82909646051652',Rect=Rect.new(512,
-512,512,512),Radius=512,AutoChange=false}}}local shapeAliases={['Glass-0.7']=
-'SquircleGlass',['Glass-1']='SquircleGlass',['Glass-1.4']='SquircleGlass',[
-'Squircle-Outline']='SquircleOutline'}local function GetShape(r)return d.Shapes[
-shapeAliases[r]or r]or d.Shapes.Circle end local roundFrameMT={}roundFrameMT.
-__index=roundFrameMT local function bindAutoShape(m)if m._AutoBound then return
-end local shape=GetShape(m.Type)if shape.AutoChange==false or not string.find(m.
-Type,'Squircle',1,true)then return end m._AutoBound=true local r=m._Object b.
-AddSignal(r:GetPropertyChangedSignal('AbsoluteSize'),function()local u=GetShape(
-m.Type)if u.AutoChange==false then return end if string.find(m.Type,'Squircle',1
-,true)then local v=string.find(m.Type,'Glass',1,true)and'Glass'or nil local x=
-string.find(m.Type,'Outline',1,true)and'Outline'or nil local z=(b.GetLiveScale
-and b.GetLiveScale())or math.max(b.UIScale or 1,0.1)local A=math.round(r.
-AbsoluteSize.X/z)local B=math.round(r.AbsoluteSize.Y/z)local C=math.min(A,B)if C
-<=0 then return end local F=m.Radius~=0 and m.Radius or C/2 local G=d.Shapes.
-Squircle.Radius/1024 local H=F/C local J if A>B then if H>=G then J='SquircleH'
-..(x or v or'')else J='Squircle'..(x or v or'')end elseif A<B then if H>=G then
-J='SquircleV'..(x or v or'')else J='Squircle'..(x or v or'')end else if H>=G
-then J='Circle'..(x or v or'')else J='Squircle'..(x or v or'')end end if J~=m.
-Type then m:SetType(J)end end end)end function roundFrameMT:SetRadius(v)v=v or 0
-self.Radius=v self._Object.SliceScale=math.max(v/GetShape(self.Type).Radius,
-0.0001)return self end function roundFrameMT:SetType(v)v=v or'Circle'self.Type=v
-local x=GetShape(v)local obj=self._Object obj.Image=x.Image obj.SliceCenter=x.
-Rect obj.SliceScale=math.max(self.Radius/x.Radius,0.0001)bindAutoShape(self)
-return self end function roundFrameMT:GetRadius()return self.Radius end function
+Rect.new(512,0,512,0),Radius=310,AutoChange=false},Square={Image=
+'rbxassetid://82909646051652',Rect=Rect.new(512,512,512,512),Radius=512,
+AutoChange=false}}}local shapeAliases={['Glass-0.7']='SquircleGlass',['Glass-1']
+='SquircleGlass',['Glass-1.4']='SquircleGlass',['Squircle-Outline']=
+'SquircleOutline'}local function GetShape(r)return d.Shapes[shapeAliases[r]or r]
+or d.Shapes.Circle end local roundFrameMT={}roundFrameMT.__index=roundFrameMT
+local function bindAutoShape(m)if m._AutoBound then return end local shape=
+GetShape(m.Type)if shape.AutoChange==false or not string.find(m.Type,'Squircle',
+1,true)then return end m._AutoBound=true local r=m._Object b.AddSignal(r:
+GetPropertyChangedSignal('AbsoluteSize'),function()local u=GetShape(m.Type)if u.
+AutoChange==false then return end if string.find(m.Type,'Squircle',1,true)then
+local v=string.find(m.Type,'Glass',1,true)and'Glass'or nil local x=string.find(m
+.Type,'Outline',1,true)and'Outline'or nil local z=(b.GetLiveScale and b.
+GetLiveScale())or math.max(b.UIScale or 1,0.1)local A=math.round(r.AbsoluteSize.
+X/z)local B=math.round(r.AbsoluteSize.Y/z)local C=math.min(A,B)if C<=0 then
+return end local F=m.Radius~=0 and m.Radius or C/2 local G=d.Shapes.Squircle.
+Radius/1024 local H=F/C local J if A>B then if H>=G then J='SquircleH'..(x or v
+or'')else J='Squircle'..(x or v or'')end elseif A<B then if H>=G then J=
+'SquircleV'..(x or v or'')else J='Squircle'..(x or v or'')end else if H>=G then
+J='Circle'..(x or v or'')else J='Squircle'..(x or v or'')end end if J~=m.Type
+then m:SetType(J)end end end)end function roundFrameMT:SetRadius(v)v=v or 0 self
+.Radius=v self._Object.SliceScale=math.max(v/GetShape(self.Type).Radius,0.0001)
+return self end function roundFrameMT:SetType(v)v=v or'Circle'self.Type=v local
+x=GetShape(v)local obj=self._Object obj.Image=x.Image obj.SliceCenter=x.Rect obj
+.SliceScale=math.max(self.Radius/x.Radius,0.0001)bindAutoShape(self)return self
+end function roundFrameMT:GetRadius()return self.Radius end function
 roundFrameMT:GetType()return self.Type end function d.Init(e,f)b=f return e.New
 end function d.New(e,f,g,h,i,j,l)local m=setmetatable({Radius=f or 0,Type=g or
 'Circle'},roundFrameMT)local initialShape=GetShape(m.Type)local r=b.New(j and
@@ -5826,7 +5826,7 @@ Title,Desc=aj.Desc,Parent=ah.Parent,TextOffset=0,Hover=false,Tab=ah.Tab,Index=ah
 .Index,Window=ah.Window,ElementTable=aj,ParentConfig=ah,Tags=ah.Tags,IsButtons=
 true})local ak=false for al,am in ipairs(aj.Items)do if am and(am.Subtitle or am
 .Desc)then ak=true break end end local al=ae('UIGridLayout',{CellPadding=UDim2.
-new(0,8,0,8),CellSize=UDim2.new(1/aj.Columns,-math.floor((8*(aj.Columns-1))/aj.
+new(0,8,0,8),CellSize=UDim2.new(1/aj.Columns,-math.ceil((8*(aj.Columns-1))/aj.
 Columns),0,ak and 66 or 54),SortOrder='LayoutOrder'})local am=ae('Frame',{Name=
 'StatCardGrid',Size=UDim2.new(1,0,0,0),AutomaticSize='None',
 BackgroundTransparency=1,Parent=aj.StatCardFrame.UIElements.Container},{al})
@@ -5834,7 +5834,7 @@ local an={}local ao={}local ap=ah.Window.NewElements and 12 or 10 local function
 rebuild(aq)for ar,as in next,am:GetChildren()do if as:IsA('GuiObject')then as:
 Destroy()end end an={}ao={}local ar=false for as,at in ipairs(aq or{})do if at
 and(at.Subtitle or at.Desc)then ar=true break end end local as=ar and 66 or 54
-al.CellSize=UDim2.new(1/aj.Columns,-math.floor((8*(aj.Columns-1))/aj.Columns),0,
+al.CellSize=UDim2.new(1/aj.Columns,-math.ceil((8*(aj.Columns-1))/aj.Columns),0,
 as)local at=#(aq or{})local au=at>0 and math.ceil(at/aj.Columns)or 0 local av=au
 >0 and(au*as+math.max(0,au-1)*8)or 0 am.Size=UDim2.new(1,0,0,av)for aw,ax in
 ipairs(aq or{})do local ay=tostring(ax.Title or ax.Label or('Metric '..aw))local

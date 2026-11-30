@@ -52,7 +52,7 @@ function Element:New(Config)
 		CellPadding = UDim2.new(0, 8, 0, 8),
 		CellSize = UDim2.new(
 			1 / StatCard.Columns,
-			-math.floor((8 * (StatCard.Columns - 1)) / StatCard.Columns),
+			-math.ceil((8 * (StatCard.Columns - 1)) / StatCard.Columns),
 			0,
 			hasSubtitle and 66 or 54
 		),
@@ -92,7 +92,7 @@ function Element:New(Config)
 		local cellH = anySub and 66 or 54
 		GridLayout.CellSize = UDim2.new(
 			1 / StatCard.Columns,
-			-math.floor((8 * (StatCard.Columns - 1)) / StatCard.Columns),
+			-math.ceil((8 * (StatCard.Columns - 1)) / StatCard.Columns),
 			0,
 			cellH
 		)
