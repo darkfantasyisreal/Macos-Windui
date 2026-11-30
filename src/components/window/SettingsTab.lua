@@ -416,7 +416,7 @@ local function buildAppearanceSection(tab, Window, WindUI, Options, registerRefr
 
 	uiSection:Segmented({
 		Title = "Toggle Style",
-		Desc = "macOS Tahoe 26 Liquid Glass droplet or Classic Sequoia switch",
+		Desc = "Switch between Glass and Classic toggle styles",
 		Values = { "Glass", "Classic" },
 		Value = ToggleUI.GetGlobalStyle() == "Classic" and "Classic" or "Glass",
 		Flag = Options.ToggleStyleFlag or "_WindUI_ToggleStyle",
@@ -892,7 +892,7 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 	if Window.NavBar and Window.NavBar.SetLiquidOil then
 		chromeSection:Toggle({
 			Title = "NavBar Frosted Sheen",
-			Desc = "Subtle living monochrome frosted-glass refraction across the 3 islands",
+			Desc = "Frosted glass sheen on the navigate bar",
 			Value = Window.NavBar.LiquidOil ~= false,
 			Flag = Options.NavBarSheenFlag or "_WindUI_NavBarSheen",
 			Callback = function(v)

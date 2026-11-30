@@ -183,8 +183,9 @@ function Element:New(Config)
 		}),
 	})
 
+	local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	Slider.UIElements.SliderContainer = New("Frame", {
-		Size = UDim2.new(Slider.Title == nil and 1 or 0, Slider.Title == nil and 0 or (Slider.Width + 14), 0, 24),
+		Size = UDim2.new(Slider.Title == nil and 1 or 0, Slider.Title == nil and 0 or (Slider.Width + 14), 0, isTouchOnly and 32 or 24),
 		Position = UDim2.new(1, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,

@@ -147,21 +147,6 @@ function TabModule.New(Config, UIScale)
 				PaddingBottom = UDim.new(0, Tab.TabPaddingY),
 			}),
 		}),
-		Window.IsMacOS and New("Frame", {
-			Name = "MacIndicator",
-			Size = UDim2.new(0, 3, 0, 0),
-			Position = UDim2.new(0, 2, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ThemeTag = {
-				BackgroundColor3 = "Primary",
-			},
-		}, {
-			New("UICorner", {
-				CornerRadius = UDim.new(1, 0),
-			}),
-		}) or nil,
 	}, true)
 
 	local function syncTabItemHeight()
@@ -240,7 +225,7 @@ function TabModule.New(Config, UIScale)
 		else
 			Icon.Parent = Tab.UIElements.Main.Frame
 			Tab.UIElements.Icon = Icon
-			Icon.ImageLabel.ImageTransparency = not Tab.Locked and 0.35 or 0.7
+			Icon.ImageLabel.ImageTransparency = not Tab.Locked and 0.18 or 0.7
 			TextOffset = -(isMac and 15 or 16) - 2 - (Window.UIPadding / 2)
 			Tab.UIElements.Main.Frame.TextLabel.Size = UDim2.new(1, TextOffset, 0, 0)
 		end
@@ -886,13 +871,6 @@ function TabModule:SelectTab(TabIndex)
 						TextTransparency = "TabIconTransparency",
 					}, 0.15)
 				end
-				local oldMacInd = TabObject.UIElements.Main:FindFirstChild("MacIndicator")
-				if oldMacInd then
-					Creator.Tween(oldMacInd, 0.16, {
-						Size = UDim2.new(0, 3, 0, 0),
-						BackgroundTransparency = 1,
-					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-				end
 				TabObject.Selected = false
 			end
 		end
@@ -926,13 +904,6 @@ function TabModule:SelectTab(TabIndex)
 				TextColor3 = Window and Window.IsMacOS and "TabIconActive" or "TabIcon",
 				TextTransparency = "TabIconTransparencyActive",
 			}, 0.15)
-		end
-		local activeMacInd = targetTab.UIElements.Main:FindFirstChild("MacIndicator")
-		if activeMacInd then
-			Creator.Tween(activeMacInd, 0.22, {
-				Size = UDim2.new(0, 3, 0.52, 0),
-				BackgroundTransparency = 0,
-			}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
 		end
 		targetTab.Selected = true
 

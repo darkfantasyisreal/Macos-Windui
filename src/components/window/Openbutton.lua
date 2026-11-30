@@ -103,7 +103,7 @@ function OpenButton.New(Window)
 	end
 
 	local RestoreIcon = Creator.Image(
-		resolveMacIcon("sfsymbols:arrowUpLeftAndArrowDownRight", "maximize-2"),
+		"maximize-2",
 		"DockRestore",
 		0,
 		Window.Folder,
@@ -112,10 +112,10 @@ function OpenButton.New(Window)
 		false,
 		"Icon"
 	)
-	RestoreIcon.Size = UDim2.fromOffset(12, 12)
+	RestoreIcon.Size = UDim2.fromOffset(13, 13)
 	RestoreIcon.LayoutOrder = 2
 	if RestoreIcon:FindFirstChild("ImageLabel") then
-		RestoreIcon.ImageLabel.ImageTransparency = 0.25
+		RestoreIcon.ImageLabel.ImageTransparency = 0.12
 	end
 
 	local RestoreChipScale = New("UIScale", { Scale = 1 })

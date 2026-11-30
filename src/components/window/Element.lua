@@ -1072,10 +1072,14 @@ return function(Config)
 
 	function Element.UpdateShape(Tab)
 		if Config.Window.NewElements then
+			local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
+			if parentTbl and parentTbl ~= Tab then
+				return
+			end
 			local newShape = Creator:GetElementPosition(
 				Tab.Elements,
 				Element.Index,
-				Config.ParentConfig.ParentTable.__type == "HStack" or Config.ParentConfig.ParentTable.__type == "Group"
+				parentTbl and (parentTbl.__type == "HStack" or parentTbl.__type == "Group") or false
 			)
 
 			if newShape and Main then

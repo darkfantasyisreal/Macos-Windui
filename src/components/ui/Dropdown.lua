@@ -186,6 +186,11 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		local TotalY = math.max(42, math.ceil(ContentY + SearchBarOffset))
 
 		local targetWidth = math.max(170, (Dropdown.MenuWidth or 180) + 52)
+		local guiWidth = Config.WindUI.DropdownGui.AbsoluteSize.X
+		if guiWidth > 0 then
+			local maxLogicalWidth = math.max(140, math.floor((guiWidth - 24) / liveScale))
+			targetWidth = math.min(targetWidth, maxLogicalWidth)
+		end
 		if TotalY > MaxHeight then
 			Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(targetWidth, MaxHeight)
 		else

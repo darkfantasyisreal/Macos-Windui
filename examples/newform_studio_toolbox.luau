@@ -1,10 +1,3 @@
---[[
-	WindUI — Example 3: Studio Utility & Appearance Toolbox (100% NewForm)
-	- LayoutMode = "NewForm" + live Background Image URL switcher + live Glass & Theme controls
-	- First-load Welcome Tab (re-playable anytime via Window:ShowWelcome())
-	- Showcases Code snippet card, Paragraph actions, side-by-side Group buttons, Prompt modal & Config Profiles
-]]
-
 local WindUI
 do
 	local loadedLocal = false
@@ -24,7 +17,7 @@ do
 	end
 	if not loadedLocal then
 		WindUI = loadstring(
-			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau")
+			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		)()
 	end
 end
@@ -34,8 +27,8 @@ WindUI:SetNotificationPosition("TopRight")
 
 local Window = WindUI:CreateWindow({
 	Title = "Studio Toolbox",
-	Author = "Utility & Appearance • 100% NewForm",
-	Icon = "sfsymbols:paintbrushFill",
+	Author = "Utility Demo",
+	Icon = "paintbrush",
 	Folder = "StudioToolboxHub",
 	Style = "MacOS",
 	Theme = "MacOS",
@@ -51,16 +44,16 @@ local Window = WindUI:CreateWindow({
 	Welcome = {
 		Enabled = true,
 		TabTitle = "Welcome",
-		Icon = "sfsymbols:sparkles",
+		Icon = "sparkles",
 		Greeting = "hello",
-		Badge = "STUDIO TOOLBOX • 100% NEWFORM",
+		Badge = "STUDIO TOOLBOX",
 		Title = "Studio Toolbox",
-		Subtitle = "Live Wallpapers • Profiles • Developer Tools",
-		Description = "Customize your window wallpaper in real time, switch between Dark and Light clear glass, test snippets, and manage saved profiles effortlessly.",
+		Subtitle = "Wallpapers, profiles & utilities",
+		Description = "Switch window wallpapers, toggle Dark/Light themes, test code snippets, and manage configs.",
 		Highlights = {
-			{ Icon = "sfsymbols:photo", Text = "Live URL & Asset Background Switcher" },
-			{ Icon = "sfsymbols:appleTerminalFill", Text = "Code Snippets, Prompts & Quick Actions" },
-			{ Icon = "sfsymbols:folderFill", Text = "One-Tap Config Profile Management" },
+			{ Icon = "image", Text = "URL & asset background switcher" },
+			{ Icon = "terminal", Text = "Code snippets, prompts & actions" },
+			{ Icon = "folder", Text = "Config profile management" },
 		},
 		ButtonText = "Open Toolbox",
 		HideTopbar = true,
@@ -178,7 +171,7 @@ local SnippetSec = ToolsTab:Section({
 
 SnippetSec:Code({
 	Title = "WindUI Loader",
-	Code = 'local WindUI = loadstring(game:HttpGet(\n    "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"\n))()',
+	Code = 'local WindUI = loadstring(game:HttpGet(\n    "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"\n))()',
 })
 
 local ToolLog = SnippetSec:Console({

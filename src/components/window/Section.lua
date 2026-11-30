@@ -55,7 +55,7 @@ function Section.New(SectionConfig, Parent, Folder, UIScale, Window)
 			ThemeTag = {
 				ImageColor3 = "Icon",
 			},
-			ImageTransparency = 0.55,
+			ImageTransparency = 0.22,
 		}),
 	})
 
@@ -94,7 +94,7 @@ function Section.New(SectionConfig, Parent, Folder, UIScale, Window)
 		ChevronIconFrame,
 		New("UIPadding", {
 			PaddingLeft = UDim.new(0, isMac and 9 or 11),
-			PaddingRight = UDim.new(0, isMac and 8 or 11),
+			PaddingRight = UDim.new(0, isMac and 10 or 11),
 		}),
 	})
 

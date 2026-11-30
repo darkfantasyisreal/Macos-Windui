@@ -1,7 +1,7 @@
 -- macOS WindUI — 9-Workspace 100% NewForm Virtual Desktop Demo
 -- Loads local main.luau if present, otherwise fetches from darkfantasyisreal/Macos-Windui.
 
-local RAW_URL = "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"
+local RAW_URL = "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"
 
 local source
 if typeof(isfile) == "function" and typeof(readfile) == "function" and isfile("main.luau") then

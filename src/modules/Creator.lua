@@ -1146,11 +1146,15 @@ function Creator:GetElementPosition(elements, targetIndex, isHStack)
 			return true
 		end
 		local t = el.__type
-		return t == "Divider" or t == "Space" or t == "Section"
+		return t == "Divider" or t == "Space" or t == "Section" or t == "Group" or t == "HStack"
 	end
 
 	if isDelimiter(elements[targetIndex]) then
 		return nil, 3
+	end
+
+	if isHStack then
+		return "Squircle"
 	end
 
 	local function calculate(pos, size)
@@ -1158,10 +1162,10 @@ function Creator:GetElementPosition(elements, targetIndex, isHStack)
 			return "Squircle"
 		end
 		if pos == 1 then
-			return isHStack and "SquircleH-TL-TR" or "Squircle-TL-TR"
+			return "Squircle-TL-TR"
 		end
 		if pos == size then
-			return isHStack and "SquircleH-BL-BR" or "Squircle-BL-BR"
+			return "Squircle-BL-BR"
 		end
 		return "Square"
 	end

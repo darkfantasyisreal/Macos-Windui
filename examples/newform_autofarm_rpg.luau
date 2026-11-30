@@ -1,10 +1,3 @@
---[[
-	WindUI — Example 2: Aether RPG Auto-Farm & Telemetry Hub (100% NewForm · Light Clear Glass)
-	- LayoutMode = "NewForm" + Theme = "MacOSLight" (crisp frosted clear white glass & ink-dark "hello" calligraphy)
-	- First-load Welcome Tab with left-side RPG Hub introduction + hidden Topbar keeping 3 essential buttons
-	- Live StatCard telemetry, ProgressBar, Console logs, Multi-Select Dropdown, Numeric Stepper & Dynamic Island alerts
-]]
-
 local WindUI
 do
 	local loadedLocal = false
@@ -24,7 +17,7 @@ do
 	end
 	if not loadedLocal then
 		WindUI = loadstring(
-			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau")
+			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		)()
 	end
 end
@@ -33,8 +26,8 @@ WindUI:SetNotificationStyle("DynamicIsland")
 
 local Window = WindUI:CreateWindow({
 	Title = "Aether RPG",
-	Author = "Light Glass • 100% NewForm",
-	Icon = "sfsymbols:boltFill",
+	Author = "Light Theme Demo",
+	Icon = "zap",
 	Folder = "AetherRPGHub",
 	Style = "MacOS",
 	Theme = "MacOSLight",
@@ -50,16 +43,16 @@ local Window = WindUI:CreateWindow({
 	Welcome = {
 		Enabled = true,
 		TabTitle = "Welcome",
-		Icon = "sfsymbols:sparkles",
+		Icon = "sparkles",
 		Greeting = "hello",
-		Badge = "AETHER RPG • LIGHT GLASS",
+		Badge = "AETHER RPG",
 		Title = "Aether Auto-Farm",
-		Subtitle = "Smart Quests • Boss Hop • Live Telemetry",
-		Description = "Clean daylight macOS Sequoia interface designed for long AFK sessions. Monitor XP rates, configure island routines, and receive Discord drop alerts.",
+		Subtitle = "Quests, bosses & session stats",
+		Description = "Light-theme NewForm demo with StatCard metrics, Console logs, and Dynamic Island alerts.",
 		Highlights = {
-			{ Icon = "sfsymbols:chartBarFill", Text = "Real-Time XP & Loot Telemetry" },
-			{ Icon = "sfsymbols:boltFill", Text = "Safe Orbit Farming & Boss Rotation" },
-			{ Icon = "sfsymbols:bellBadgeFill", Text = "Dynamic Island & Webhook Alerts" },
+			{ Icon = "bar-chart-2", Text = "XP & loot counters" },
+			{ Icon = "zap", Text = "Autofarm & boss rotation" },
+			{ Icon = "bell", Text = "Dynamic Island & webhook alerts" },
 		},
 		ButtonText = "Start Session",
 		HideTopbar = true,

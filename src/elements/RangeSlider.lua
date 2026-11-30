@@ -177,9 +177,10 @@ function Element:New(Config)
 		}),
 	})
 
+	local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local Container = New("Frame", {
 		Name = "RangeSliderContainer",
-		Size = UDim2.new(1, 0, 0, 26),
+		Size = UDim2.new(1, 0, 0, isTouchOnly and 32 or 26),
 		LayoutOrder = 2,
 		BackgroundTransparency = 1,
 		Parent = RangeSlider.RangeSliderFrame.UIElements.Container,

@@ -50,7 +50,7 @@ return function(Creator)
 		TabTitle = "Text",
 		TabIcon = "Icon",
 		TabIconActive = "Primary",
-		TabIconTransparency = 0.35,
+		TabIconTransparency = 0.18,
 		TabIconTransparencyActive = 0,
 		TabBorderTransparency = 1,
 		TabBorderTransparencyActive = 0.72,

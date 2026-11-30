@@ -1,9 +1,3 @@
---[[
-	WindUI — Full Elements & Custom Welcome Tab Showcase (100% NewForm)
-	Tests EVERY single WindUI element, layout container, modal, notification style,
-	live Background Image API, and heavily customized Apple iPadOS "hello" Welcome Tab!
-]]
-
 local WindUI
 do
 	local loadedLocal = false
@@ -23,7 +17,7 @@ do
 	end
 	if not loadedLocal then
 		WindUI = loadstring(
-			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau")
+			game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau")
 		)()
 	end
 end
@@ -32,16 +26,13 @@ WindUI:SetNotificationStyle("MacOS")
 WindUI:SetNotificationPosition("TopRight")
 
 local DEFAULT_WELCOME_BG =
-	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/assets/welcome_bg.png"
+	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/assets/welcome_bg.png"
 
--- =========================================================================
--- WINDOW WITH 100% NEWFORM + CUSTOM WELCOME TAB + CLEAR MONOCHROME GLASS
--- =========================================================================
 local Window = WindUI:CreateWindow({
-	Title = "Sequoia Studio",
-	SubTitle = "Full Elements Kitchen Sink",
-	Author = "100% NewForm • All 22+ Controls • Custom Welcome",
-	Icon = "sfsymbols:sparkles",
+	Title = "MacOS Studio",
+	SubTitle = "All Elements",
+	Author = "NewForm Demo",
+	Icon = "sparkles",
 	Folder = "SequoiaFullTest",
 	Style = "MacOS",
 	Theme = "MacOS",
@@ -51,11 +42,9 @@ local Window = WindUI:CreateWindow({
 	HideSearchBar = false,
 	Intro = false,
 
-	-- Global Window Background Image (supports https:// URL or rbxassetid://)
 	BackgroundImage = DEFAULT_WELCOME_BG,
 	BackgroundImageTransparency = 0.72,
 
-	-- 60 FPS Pure Monochrome Clear Liquid Glass NavBar (0.65 - 0.85 transparency)
 	NavBar = {
 		LiquidOil = true,
 		LiquidGlassLens = true,
@@ -63,41 +52,39 @@ local Window = WindUI:CreateWindow({
 		OilIntensity = 1,
 	},
 
-	-- Draggable Keybind HUD Overlay
 	KeybindMenu = {
 		Enabled = true,
 		Visible = false,
 		Title = "Active Keybinds",
 	},
 
-	-- Heavily Customized First-Load Welcome Tab (iPadOS "hello" calligraphy + left Hub intro + hidden Topbar keeping 3 buttons)
 	Welcome = {
 		Enabled = true,
 		TabTitle = "Welcome",
-		Icon = "sfsymbols:sparkles",
+		Icon = "sparkles",
 		Background = DEFAULT_WELCOME_BG,
 		BackgroundTransparency = 0,
-		Greeting = "hello", -- Genuine 60 FPS iPadOS cursive "hello" stroke-drawing calligraphy!
-		GreetingCaption = "Sequoia Studio • Tap to replay",
+		Greeting = "hello",
+		GreetingCaption = "Tap to replay",
 		DrawDuration = 1.70,
-		Badge = "FULL ELEMENTS • 100% NEWFORM",
-		Title = "Sequoia Studio Hub",
-		Subtitle = "Every Element • Clear Monochrome Liquid Glass",
-		Description = "Chào mừng đến với bản test đầy đủ tất cả Element của WindUI macOS Sequoia. Trải nghiệm thanh điều hướng kính trong suốt 60 FPS, hiệu ứng vẽ chữ kiểu iPadOS và toàn bộ control chuẩn macOS.",
+		Badge = "ALL ELEMENTS",
+		Title = "MacOS Studio",
+		Subtitle = "Full element test suite",
+		Description = "Test toggles, sliders, dropdowns, modals, notifications, and live background switching.",
 		Highlights = {
-			{ Icon = "sfsymbols:sliderHorizontal3", Text = "All 22+ Native macOS NewForm Elements" },
-			{ Icon = "sfsymbols:sparkles", Text = "60 FPS Clear Liquid Glass & Zero-Jerk Scrub" },
-			{ Icon = "sfsymbols:photo", Text = "Live Background Image & Custom Welcome API" },
+			{ Icon = "sliders-horizontal", Text = "22+ UI elements" },
+			{ Icon = "sparkles", Text = "NewForm floating NavBar" },
+			{ Icon = "image", Text = "Live background & Welcome API" },
 		},
 		ButtonText = "Explore Elements",
-		HideTopbar = true, -- Tạm ẩn Topbar khi ở Welcome, vẫn giữ 3 nút Đóng / Thu nhỏ / Phóng to!
+		HideTopbar = true,
 		ReplayOnSelect = true,
 		OnContinue = function()
 			WindUI:Notify({
 				Title = "Welcome Complete",
-				SubTitle = "Full Elements Mode",
-				Content = "Topbar restored! Swipe or tap tabs below to test every element.",
-				Icon = "sfsymbols:checkmarkCircleFill",
+				SubTitle = "All Elements",
+				Content = "Use the tabs below to test each element.",
+				Icon = "check-circle",
 				Duration = 3.5,
 			})
 		end,
