@@ -157,23 +157,29 @@ CombatSection:RangeSlider({
 })
 ```
 
-#### Dropdown
+#### Dropdown (macOS Pro)
+Capsule trigger pill (`CornerRadius = 99`) with a 2-line optical Fresnel border, frosted condensation glass popover with UI-behind backdrop blur, auto fuzzy search (`>= 6` items or `SearchBarEnabled = true`), keyboard navigation (`↑` / `↓` / `Enter` / `Esc`), multi-select actions (`All` / `Invert` / `Clear` / `Reset`), and rich item options (`Header`, `Divider`, `Color` swatch dot, `Badge`, `Desc`, `Locked`).
+
 ```lua
-CombatSection:Dropdown({
+local Drop = CombatSection:Dropdown({
     Title = "Targets",
     Values = {
-        { Title = "Bosses", Desc = "Priority targets" },
-        { Title = "Mobs", Desc = "Regular enemies" },
-        { Title = "Chests", Desc = "Loot containers" },
+        { Type = "Header", Title = "Priority" },
+        { Title = "Bosses", Desc = "Priority targets", Color = Color3.fromHex("#0A84FF"), Badge = "PRO" },
+        { Title = "Mobs", Desc = "Regular enemies", Color = Color3.fromHex("#30D158") },
+        { Type = "Divider" },
+        { Title = "Chests", Desc = "Loot containers", Badge = "LOOT" },
     },
-    Value = "Bosses",
-    Multi = false,
-    SearchBarEnabled = true,
+    Value = { "Bosses" },
+    Multi = true,
+    SearchBarEnabled = true, -- auto-enabled when >= 6 items unless explicitly false
+    BackdropBlur = true,     -- frosted condensation backdrop blur behind popover
     Flag = "TargetFilter",
     Callback = function(selected)
         print("Target:", selected)
     end,
 })
+-- Runtime helpers: Drop:SelectAll(), Drop:InvertSelection(), Drop:ClearSelection(), Drop:Reset(), Drop:SetSearch("boss")
 ```
 
 #### Input & Numeric Stepper
@@ -202,7 +208,9 @@ CombatSection:Input({
 })
 ```
 
-#### Button & Colorpicker
+#### Button & Colorpicker (45° Triangle + RGB + Harmonies)
+Capsule `NSColorWell` trigger with 2-line bezel opening a frosted condensation glass studio dialog featuring a **360° Hue Ring + inscribed 45° SV triangle**, **live-gradient RGB sliders with editable `0–255` boxes**, **live Harmonies + macOS System Palette**, Eyedropper, Saved Colors shelf, and UI-behind backdrop blur.
+
 ```lua
 CombatSection:Button({
     Title = "Reset Stats",
@@ -436,10 +444,25 @@ FarmSection:Slider({
 
 FarmSection:Dropdown({
     Title = "Mục tiêu",
-    Values = { "Boss", "Quái thường", "Rương" },
-    Value = "Boss",
+    Values = {
+        { Type = "Header", Title = "Ưu tiên" },
+        { Title = "Boss", Desc = "Mục tiêu ưu tiên", Color = Color3.fromHex("#0A84FF"), Badge = "PRO" },
+        { Title = "Quái thường", Color = Color3.fromHex("#30D158") },
+        { Type = "Divider" },
+        { Title = "Rương", Badge = "LOOT" },
+    },
+    Value = { "Boss" },
+    Multi = true,
     SearchBarEnabled = true,
+    BackdropBlur = true,
     Callback = function(selected) end,
+})
+
+FarmSection:Colorpicker({
+    Title = "Màu ESP",
+    Default = Color3.fromHex("#0A84FF"),
+    Transparency = 0.15,
+    Callback = function(color, transparency) end,
 })
 
 FarmSection:Input({
@@ -472,5 +495,6 @@ MainTab:Select()
 ```
 
 - Mở tìm kiếm nhanh bằng `Ctrl+K` / `Cmd+K` hoặc `Window:OpenSearch()`.
+- Thanh `• • •` trên cùng trong chế độ `NewForm` là dạng Dynamic Glass Pill viền 2 line (hover hiện 3 chấm Traffic Light, kéo xuống/bấm mở khay kính ngưng tụ gồm Đóng / Ẩn / Toàn màn hình / Keybind HUD).
 - Bấm nút `⌘` để chuyển giữa nhiều script WindUI chạy cùng lúc (`Window:ToggleWorkspaceSwitcher()`, `Window:SwitchWorkspace(idOrTitle)`).
 - Đặt `Welcome = false` trong `CreateWindow` nếu muốn bỏ qua màn hình Welcome.
