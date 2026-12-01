@@ -348,6 +348,9 @@ Run multiple `WindUI:CreateWindow(...)` scripts together. Only one hub renders a
 ### Examples (`examples/`)
 
 ```lua
+-- Pro Elements Showcase (Corner-99 Morph Dropdown, Rotating 45° Triangle Colorpicker, • • • Glass Bar)
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/main/examples/pro_elements_example.luau"))()
+
 -- Key System login + NewForm (demo key: MACOS-2026)
 loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/examples/newform_keysystem_login.luau"))()
 
