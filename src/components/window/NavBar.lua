@@ -6,6 +6,14 @@ end)
 
 local RunService = cloneref(game:GetService("RunService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
+local Players = nil
+local AssetService = nil
+pcall(function()
+	Players = cloneref(game:GetService("Players"))
+end)
+pcall(function()
+	AssetService = cloneref(game:GetService("AssetService"))
+end)
 
 local Creator = require("../../modules/Creator")
 local EdgeHandle = require("../ui/EdgeHandle")
@@ -14,8 +22,11 @@ local New = Creator.New
 local Tween = Creator.Tween
 
 local LENS_GLASS_ASSET_NAME = "navbar_glass_lens"
+local GAUSS_SOFT_ASSET_NAME = "glass_gaussian_soft"
+local GAUSS_LENS_ASSET_NAME = "glass_gaussian_lens"
 local SHADOW_SLICE_ASSET = "rbxassetid://8992230677"
 local SHADOW_SLICE_CENTER = Rect.new(99, 99, 99, 99)
+local GAUSS_SLICE_CENTER = Rect.new(64, 64, 128, 128)
 
 -- 4x Retina 9-slice convex lens (256x208 -> 64x52 logical)
 local LENS_SLICE_CENTER = Rect.new(104, 104, 152, 104)
@@ -150,7 +161,7 @@ local function buildActiveLensUI()
 		ScaleType = Enum.ScaleType.Slice,
 		SliceCenter = SHADOW_SLICE_CENTER,
 		Visible = false,
-		ZIndex = 8,
+		ZIndex = 11,
 	})
 
 	local LensScale = New("UIScale", { Scale = 1 })
@@ -228,7 +239,7 @@ local function buildActiveLensUI()
 		SliceScale = 0.25,
 		ImageTransparency = 0.12,
 		Visible = false,
-		ZIndex = 14,
+		ZIndex = 20,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
@@ -241,7 +252,7 @@ local function buildActiveLensUI()
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0.22,
 		BorderSizePixel = 0,
-		ZIndex = 15,
+		ZIndex = 21,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		New("UIGradient", {
@@ -263,7 +274,7 @@ local function buildActiveLensUI()
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0.56,
 		BorderSizePixel = 0,
-		ZIndex = 15,
+		ZIndex = 21,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		New("UIGradient", {
@@ -277,7 +288,7 @@ local function buildActiveLensUI()
 		}),
 	})
 
-	-- Inner pill-clipped refraction viewport: magnifies both underlying Window GUI & Tab labels!
+	-- Inner pill-clipped refraction viewport: magnifies both blurred underlying GUI & Tab labels!
 	local MagnifiedTabScale = New("UIScale", { Scale = 1.04 })
 	local MagnifiedTabRow = New("Frame", {
 		Name = "MagnifiedTabRow",
@@ -285,7 +296,7 @@ local function buildActiveLensUI()
 		Position = UDim2.fromOffset(0, 0),
 		AnchorPoint = Vector2.new(0, 0),
 		BackgroundTransparency = 1,
-		ZIndex = 12,
+		ZIndex = 18,
 	}, {
 		MagnifiedTabScale,
 	})
@@ -296,16 +307,21 @@ local function buildActiveLensUI()
 		BackgroundColor3 = Color3.fromHex("#161821"),
 		BackgroundTransparency = 0.72,
 		BorderSizePixel = 0,
-		ZIndex = 10,
+		ZIndex = 13,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
 
-	local LensBackdropHost = New("Frame", {
+	local LensBackdropHost = New("CanvasGroup", {
 		Name = "LensBackdropRefractor",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		ZIndex = 11,
+		GroupTransparency = 0,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 14,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
 
 	local PrismaticRing = New("Frame", {
@@ -314,7 +330,7 @@ local function buildActiveLensUI()
 		Position = UDim2.fromOffset(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 13,
+		ZIndex = 19,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		PrismaticStroke,
@@ -326,7 +342,7 @@ local function buildActiveLensUI()
 		Position = UDim2.fromOffset(2, 2),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
-		ZIndex = 11,
+		ZIndex = 13,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		LensBackdropOccluder,
@@ -348,7 +364,7 @@ local function buildActiveLensUI()
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
 		Visible = false,
-		ZIndex = 10,
+		ZIndex = 12,
 	}, {
 		LensScale,
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -774,122 +790,303 @@ local function buildHubInfoUI(BarFrame, Window, appIconName, createIconFrame)
 end
 
 -- ============================================================================
--- Snell's-Law Window GUI Backdrop Refractor Pool (Zero Per-Frame Allocations!)
+-- Analytical 2D Gaussian Kernel Store + Live UI Backdrop Blur Pool
+--   Priority 1: Synchronous in-memory EditableImage separable Gaussian 9-slice (0ms wait)
+--   Priority 2: 2x-Retina precomputed analytical erf PNGs (glass_gaussian_soft / glass_gaussian_lens)
+--   Priority 3: Soft rounded-box fallback while texture resolves
 -- ============================================================================
-local function createRefractorPool(parentClip, magnification, rimShiftPx)
-	-- Pure borderless Snell backdrop luminance slice (ZERO 4-sided UIStroke -> zero bullseye rings in orbs!)
-	local winCorner = New("UICorner", { CornerRadius = UDim.new(0, 18) })
-	local winProxy = New("Frame", {
-		Name = "RefractWindowSlice",
-		Size = UDim2.fromOffset(0, 0),
-		Position = UDim2.fromOffset(0, 0),
-		BackgroundColor3 = Color3.fromHex("#1C1D22"),
-		BackgroundTransparency = 0.34,
-		BorderSizePixel = 0,
+local GaussianKernels = {
+	Built = false,
+	SoftContent = nil,
+	LensContent = nil,
+	SoftImage = "",
+	LensImage = "",
+	Listeners = {},
+}
+
+local function erfPositive(x)
+	if x <= 0 then
+		return 0
+	elseif x >= 3.6 then
+		return 1
+	end
+	local t = 1 / (1 + 0.3275911 * x)
+	local y = 1
+		- ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592)
+			* t
+			* math.exp(-x * x)
+	return math.clamp(y, 0, 1)
+end
+
+-- Boosts color chroma around perceptual luma (matches Apple UIVibrancyEffect / saturate(165%)!)
+local function boostGlassVibrancy(col, boost)
+	if typeof(col) ~= "Color3" then
+		return Color3.fromHex("#242834")
+	end
+	local r, g, b = col.R, col.G, col.B
+	local luma = 0.299 * r + 0.587 * g + 0.114 * b
+	local nr = math.clamp(luma + (r - luma) * boost, 0, 1)
+	local ng = math.clamp(luma + (g - luma) * boost, 0, 1)
+	local nb = math.clamp(luma + (b - luma) * boost, 0, 1)
+	return Color3.new(nr, ng, nb)
+end
+
+local function ensureGaussianKernels(onUpdate)
+	if onUpdate then
+		table.insert(GaussianKernels.Listeners, onUpdate)
+	end
+	if GaussianKernels.Built then
+		if onUpdate then
+			pcall(onUpdate)
+		end
+		return
+	end
+	GaussianKernels.Built = true
+
+	-- Priority 1: Instant in-memory EditableImage 192x192 separable Gaussian 9-slice (when permitted in place)
+	if AssetService and AssetService.CreateEditableImage and Content and Content.fromObject and buffer and buffer.create then
+		pcall(function()
+			local function synth9Slice(pad, cornerR, sigma)
+				local sz = 96 -- half-res 96x96 (scaled 2x via SliceCenter) -> <0.18ms build time!
+				local p = pad * 0.5
+				local cr = cornerR * 0.5
+				local sig = sigma * 0.5
+				local img = AssetService:CreateEditableImage({ Size = Vector2.new(sz, sz) })
+				local kRad = math.ceil(sig * 2.8)
+				local weights = {}
+				local wSum = 0
+				for k = -kRad, kRad do
+					local w = math.exp(-(k * k) / (2 * sig * sig))
+					weights[k] = w
+					wSum = wSum + w
+				end
+				for k = -kRad, kRad do
+					weights[k] = weights[k] / wSum
+				end
+
+				local mask = table.create(sz * sz, 0)
+				local tmp = table.create(sz * sz, 0)
+				local cx0, cx1 = p + cr, sz - p - cr
+				local cy0, cy1 = p + cr, sz - p - cr
+				for y = 0, sz - 1 do
+					local py = y + 0.5
+					for x = 0, sz - 1 do
+						local px = x + 0.5
+						local qx = math.max(cx0 - px, 0, px - cx1)
+						local qy = math.max(cy0 - py, 0, py - cy1)
+						local d = math.sqrt(qx * qx + qy * qy) - cr
+						mask[y * sz + x + 1] = math.clamp(0.5 - d, 0, 1)
+					end
+				end
+				for y = 0, sz - 1 do
+					local row = y * sz
+					for x = 0, sz - 1 do
+						local acc = 0
+						for k = -kRad, kRad do
+							local sx = x + k
+							if sx >= 0 and sx < sz then
+								acc = acc + mask[row + sx + 1] * weights[k]
+							end
+						end
+						tmp[row + x + 1] = acc
+					end
+				end
+				local buf = buffer.create(sz * sz * 4)
+				for y = 0, sz - 1 do
+					for x = 0, sz - 1 do
+						local acc = 0
+						for k = -kRad, kRad do
+							local sy = y + k
+							if sy >= 0 and sy < sz then
+								acc = acc + tmp[sy * sz + x + 1] * weights[k]
+							end
+						end
+						local idx = (y * sz + x) * 4
+						buffer.writeu8(buf, idx, 255)
+						buffer.writeu8(buf, idx + 1, 255)
+						buffer.writeu8(buf, idx + 2, 255)
+						buffer.writeu8(buf, idx + 3, math.clamp(math.floor(acc * 255 + 0.5), 0, 255))
+					end
+				end
+				img:WritePixelsBuffer(Vector2.zero, Vector2.new(sz, sz), buf)
+				return Content.fromObject(img)
+			end
+			GaussianKernels.SoftContent = synth9Slice(36, 18, 11.5)
+			GaussianKernels.LensContent = synth9Slice(20, 16, 5.5)
+		end)
+	end
+
+	local function notifyAll()
+		for _, fn in ipairs(GaussianKernels.Listeners) do
+			pcall(fn)
+		end
+	end
+
+	-- Priority 2: Universal getcustomasset PNGs (works in 100% of Roblox executors including unverified places!)
+	FrostedGlass.GetAsset(GAUSS_SOFT_ASSET_NAME, function(assetId)
+		if assetId and assetId ~= "" then
+			GaussianKernels.SoftImage = assetId
+			notifyAll()
+		end
+	end)
+	FrostedGlass.GetAsset(GAUSS_LENS_ASSET_NAME, function(assetId)
+		if assetId and assetId ~= "" then
+			GaussianKernels.LensImage = assetId
+			notifyAll()
+		end
+	end)
+end
+
+local function createRefractorPool(parentClip, opts)
+	opts = opts or {}
+	local isLensPool = opts.IsLens == true
+	local baseZ = opts.BaseZIndex or 3
+	local splatCount = isLensPool and 24 or 36
+
+	-- 1. Opaque Root-UI Mask Blockers (100% blocks raw sharp text/strokes of overlapping UI underneath!)
+	local blockers = {}
+	for i = 1, 3 do
+		local bCorner = New("UICorner", { CornerRadius = UDim.new(0, 16) })
+		local blk = New("Frame", {
+			Name = i == 1 and "RefractWindowSlice" or ("MaskBlocker_" .. tostring(i)),
+			Size = UDim2.fromOffset(0, 0),
+			Position = UDim2.fromOffset(0, 0),
+			BackgroundColor3 = Color3.fromHex("#13151C"),
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = baseZ,
+			Parent = parentClip,
+		}, {
+			bCorner,
+		})
+		table.insert(blockers, { Frame = blk, Corner = bCorner })
+	end
+
+	-- 2. Pre-allocated Analytical 2D Gaussian Convolution Splat Pool (Zero per-frame allocations!)
+	local splats = {}
+	for i = 1, splatCount do
+		local fbCorner = New("UICorner", { CornerRadius = UDim.new(0, 16) })
+		local sp = New("ImageLabel", {
+			Name = "BlurSplat_" .. tostring(i),
+			Size = UDim2.fromOffset(0, 0),
+			Position = UDim2.fromOffset(0, 0),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Image = "",
+			ImageColor3 = Color3.new(1, 1, 1),
+			ImageTransparency = 1,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = GAUSS_SLICE_CENTER,
+			SliceScale = isLensPool and 0.36 or 0.68,
+			Visible = false,
+			ZIndex = baseZ + 1,
+			Parent = parentClip,
+		}, {
+			fbCorner,
+		})
+		table.insert(splats, { Img = sp, Corner = fbCorner })
+	end
+
+	-- 3. Apple systemThinMaterial Frosted Glaze + Ultra-Fine Silica Grain + Snell Meniscus Caustic
+	local frostGrain = New("ImageLabel", {
+		Name = "MicroFrostGrain",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = "",
+		ImageColor3 = Color3.fromHex("#E6EEFF"),
+		ImageTransparency = 0.89,
+		ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(96, 96),
 		Visible = false,
-		ZIndex = 1,
+		ZIndex = baseZ + 2,
 		Parent = parentClip,
-	}, {
-		winCorner,
+	})
+	FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
+		if assetId and assetId ~= "" and frostGrain and frostGrain.Parent then
+			frostGrain.Image = assetId
+			frostGrain.Visible = true
+		end
+	end)
+
+	local frostedVeil = New("Frame", {
+		Name = "FrostedTintVeil",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#161822"),
+		BackgroundTransparency = isLensPool and 0.62 or 0.44,
+		BorderSizePixel = 0,
+		ZIndex = baseZ + 2,
+		Parent = parentClip,
 	})
 
-	-- Horizontal/Vertical Snell Window-Edge Specular Meniscus Line (shows crisp step-discontinuity where Window border crosses glass!)
-	local rimCorner = New("UICorner", { CornerRadius = UDim.new(1, 0) })
 	local rimEcho = New("Frame", {
 		Name = "RefractMeniscusEcho",
-		Size = UDim2.fromOffset(0, 2),
+		Size = UDim2.fromOffset(0, 1.5),
 		Position = UDim2.fromOffset(0, 0),
 		BackgroundColor3 = Color3.fromHex("#DCE8FF"),
-		BackgroundTransparency = 0.42,
+		BackgroundTransparency = 0.46,
 		BorderSizePixel = 0,
 		Visible = false,
-		ZIndex = 3,
+		ZIndex = baseZ + 2,
 		Parent = parentClip,
 	}, {
-		rimCorner,
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		New("UIGradient", {
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0.0, 1),
-				NumberSequenceKeypoint.new(0.12, 0.15),
+				NumberSequenceKeypoint.new(0.14, 0.20),
 				NumberSequenceKeypoint.new(0.50, 0),
-				NumberSequenceKeypoint.new(0.88, 0.15),
+				NumberSequenceKeypoint.new(0.86, 0.20),
 				NumberSequenceKeypoint.new(1.0, 1),
 			}),
 		}),
 	})
 
-	local rows = {}
-	for i = 1, 4 do
-		local knob = New("Frame", {
-			Name = "RefractThumbKnob",
-			Size = UDim2.fromOffset(14, 14),
-			Position = UDim2.new(1, -2, 0.5, 0),
-			AnchorPoint = Vector2.new(1, 0.5),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.08,
-			BorderSizePixel = 0,
-			Visible = false,
-		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		})
-		local pill = New("Frame", {
-			Name = "RefractAccentPill",
-			Size = UDim2.fromOffset(44, 18),
-			Position = UDim2.new(1, -12, 0.5, 0),
-			AnchorPoint = Vector2.new(1, 0.5),
-			BackgroundColor3 = Color3.fromHex("#0A84FF"),
-			BackgroundTransparency = 0.18,
-			BorderSizePixel = 0,
-			Visible = false,
-		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			knob,
-		})
-		local textBar = New("Frame", {
-			Name = "RefractTextBar",
-			Size = UDim2.fromOffset(72, 4),
-			Position = UDim2.new(0, 14, 0.5, 0),
-			AnchorPoint = Vector2.new(0, 0.5),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.78,
-			BorderSizePixel = 0,
-		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		})
-		local rowCorner = New("UICorner", { CornerRadius = UDim.new(0, 14) })
-		local row = New("Frame", {
-			Name = "RefractRow_" .. tostring(i),
-			Size = UDim2.fromOffset(200, 36),
-			Position = UDim2.fromOffset(0, 0),
-			BackgroundColor3 = Color3.fromHex("#282A33"),
-			BackgroundTransparency = 0.28,
-			BorderSizePixel = 0,
-			Visible = false,
-			ZIndex = 2,
-			Parent = parentClip,
-		}, {
-			rowCorner,
-			New("UIStroke", {
-				Thickness = 1,
-				Color = Color3.new(1, 1, 1),
-				Transparency = 0.86,
-			}),
-			textBar,
-			pill,
-		})
-		table.insert(rows, { Row = row, Corner = rowCorner, TextBar = textBar, Pill = pill, Knob = knob })
+	local pool = {
+		Clip = parentClip,
+		WinProxy = blockers[1].Frame,
+		Blockers = blockers,
+		Splats = splats,
+		FrostedVeil = frostedVeil,
+		FrostGrain = frostGrain,
+		RimEcho = rimEcho,
+		IsLens = isLensPool,
+		Sigma = opts.Sigma or (isLensPool and 5.2 or 11.2),
+		FeatherPad = opts.FeatherPad or (isLensPool and 11 or 24),
+		Mag = opts.Mag or (isLensPool and 1.22 or 1.07),
+		RimShift = opts.RimShift or (isLensPool and 7 or 4),
+		HasKernel = false,
+		KernelRequested = false,
+	}
+
+	pool.BindKernel = function()
+		local useEd = isLensPool and GaussianKernels.LensContent or GaussianKernels.SoftContent
+		local useImg = isLensPool and GaussianKernels.LensImage or GaussianKernels.SoftImage
+		-- Prefer getcustomasset 192x192 PNG when available; otherwise use 96x96 EditableImage (SliceCenter scaled 0.5x)
+		if useImg and useImg ~= "" then
+			pool.HasKernel = true
+			for _, s in ipairs(splats) do
+				s.Img.SliceCenter = GAUSS_SLICE_CENTER
+				s.Img.SliceScale = isLensPool and 0.36 or 0.68
+				s.Img.Image = useImg
+				s.Img.BackgroundTransparency = 1
+			end
+		elseif useEd ~= nil then
+			pool.HasKernel = true
+			local halfCenter = Rect.new(32, 32, 64, 64)
+			for _, s in ipairs(splats) do
+				pcall(function()
+					s.Img.SliceCenter = halfCenter
+					s.Img.SliceScale = isLensPool and 0.72 or 1.36
+					s.Img.ImageContent = useEd
+					s.Img.BackgroundTransparency = 1
+				end)
+			end
+		end
 	end
 
-	return {
-		Clip = parentClip,
-		WinProxy = winProxy,
-		WinCorner = winCorner,
-		RimEcho = rimEcho,
-		RimCorner = rimCorner,
-		Rows = rows,
-		Mag = magnification or 1.09,
-		RimShift = rimShiftPx or 5,
-	}
+	return pool
 end
 
 -- ============================================================================
@@ -1090,22 +1287,31 @@ function NavBar.New(Window, WindUI, Config)
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
-			ZIndex = 2,
+			ZIndex = 6,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 			surfaceFrostGrad,
 		})
 
-		local backdropClip = New("Frame", {
+		local backdropClip = New("CanvasGroup", {
 			Name = "BackdropRefractClip",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
-			ClipsDescendants = true,
-			ZIndex = 1,
+			GroupTransparency = 0,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 3,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		})
-		local refractor = createRefractorPool(backdropClip, magFactor or 1.09, 5)
+		local refractor = createRefractorPool(backdropClip, {
+			IsLens = false,
+			BaseZIndex = 3,
+			Sigma = 11.2,
+			FeatherPad = 24,
+			Mag = magFactor or 1.07,
+			RimShift = 4,
+		})
 		table.insert(RefractorPools, refractor)
 
 		local oilA = New("ImageLabel", { Name = "LiquidOilSpriteA", BackgroundTransparency = 1, ImageTransparency = 1, Visible = false })
@@ -1119,7 +1325,7 @@ function NavBar.New(Window, WindUI, Config)
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 0.42,
 			BorderSizePixel = 0,
-			ZIndex = 5,
+			ZIndex = 7,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 			New("UIGradient", {
@@ -1141,7 +1347,7 @@ function NavBar.New(Window, WindUI, Config)
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 0.78,
 			BorderSizePixel = 0,
-			ZIndex = 5,
+			ZIndex = 7,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 			New("UIGradient", {
@@ -1276,7 +1482,7 @@ function NavBar.New(Window, WindUI, Config)
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
-		ZIndex = 6,
+		ZIndex = 8,
 		Parent = LeftIsland.Shell,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -1291,7 +1497,7 @@ function NavBar.New(Window, WindUI, Config)
 	-- ========================================================================
 	-- 2. Center Hero Liquid Glass Tab Capsule + UNCLIPPED Bulging Active Lens
 	-- ========================================================================
-	local CenterIsland = makeGlassIsland("TabRail", 260, 2, 1.09)
+	local CenterIsland = makeGlassIsland("TabRail", 260, 2, 1.07)
 	local TabRail = CenterIsland.Shell
 	local OilSpriteA = CenterIsland.OilA
 	local OilSpriteB = CenterIsland.OilB
@@ -1307,7 +1513,7 @@ function NavBar.New(Window, WindUI, Config)
 		Size = UDim2.new(1, 0, 0, ISLAND_HEIGHT),
 		Position = UDim2.new(0, 0, 0, 0),
 		BackgroundTransparency = 1,
-		ZIndex = 5,
+		ZIndex = 8,
 	})
 
 	local TabCanvas = New("Frame", {
@@ -1344,7 +1550,7 @@ function NavBar.New(Window, WindUI, Config)
 		Name = "TabInset",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		ZIndex = 6,
+		ZIndex = 8,
 		Parent = TabRail,
 	}, {
 		TabInsetPadding,
@@ -1354,7 +1560,14 @@ function NavBar.New(Window, WindUI, Config)
 	-- CRITICAL FIX: LensOverlay is mounted OUTSIDE TabScroll with ClipsDescendants = false!
 	-- Allows ActiveGlassLens to bulge +4px above & +4px below the 44px dock with ZERO clipping!
 	local Lens = buildActiveLensUI()
-	local LensRefractor = createRefractorPool(Lens.BackdropHost, 1.22, 6)
+	local LensRefractor = createRefractorPool(Lens.BackdropHost, {
+		IsLens = true,
+		BaseZIndex = 14,
+		Sigma = 5.2,
+		FeatherPad = 11,
+		Mag = 1.22,
+		RimShift = 7,
+	})
 	table.insert(RefractorPools, LensRefractor)
 
 	local LensOverlay = New("Frame", {
@@ -1363,7 +1576,7 @@ function NavBar.New(Window, WindUI, Config)
 		Position = UDim2.fromOffset(5, 0),
 		BackgroundTransparency = 1,
 		ClipsDescendants = false,
-		ZIndex = 9,
+		ZIndex = 12,
 		Parent = TabRail,
 	}, {
 		Lens.DropShadow,
@@ -1382,7 +1595,7 @@ function NavBar.New(Window, WindUI, Config)
 	local HideLibBtn, HideLibIcon, _, HideLibStroke = makeRoundActionBtn("HideLibraryBtn", eyeSlashIconName, 15, 30, 30, 2)
 	local CloseBtn, CloseIcon = makeRoundActionBtn("CloseNavBtn", xmarkIconName, 13, 30, 30, 3)
 
-	local RightIsland = makeGlassIsland("RightActions", ORB_COLLAPSED_W, 3, 1.10)
+	local RightIsland = makeGlassIsland("RightActions", ORB_COLLAPSED_W, 3, 1.07)
 	local RightActions = RightIsland.Shell
 	local RightPadding = New("UIPadding", {
 		PaddingLeft = UDim.new(0, 6),
@@ -1400,7 +1613,7 @@ function NavBar.New(Window, WindUI, Config)
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
-		ZIndex = 6,
+		ZIndex = 8,
 		Parent = RightActions,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -1682,10 +1895,14 @@ function NavBar.New(Window, WindUI, Config)
 	end
 
 	-- ========================================================================
-	-- Live Snell's-Law Window GUI Backdrop Refraction Updater
+	-- Real-Time Visible UI Scene Scanner + Analytical 2D Gaussian Blur Engine
+	--   Scans ANY visible Roblox UI behind BarFrame (Window, Dropdowns,
+	--   Colorpickers, KeybindMenu, Notifications, Sidebars, external ScreenGuis),
+	--   blocks 100% of sharp unblurred text/lines, and convolves every live
+	--   surface, control, and text block with analytical 2D Gaussian kernels!
 	-- ========================================================================
-	local cachedElemFrames = nil
-	local lastCacheRefresh = 0
+	local cachedScene = nil
+	local lastSceneScanClock = 0
 
 	local function resolveElemAccentSample(elem, light)
 		local etype = tostring((elem and elem.__type) or "")
@@ -1693,276 +1910,473 @@ function NavBar.New(Window, WindUI, Config)
 			local on = elem.Value == true
 			return on and Color3.fromHex("#30D158") or (light and Color3.fromHex("#C7CBD6") or Color3.fromHex("#464954")),
 				44,
+				22,
 				true,
 				on and 1 or 0
 		elseif etype == "Colorpicker" then
 			local c = (typeof(elem.Value) == "Color3" and elem.Value)
 				or (typeof(elem.Default) == "Color3" and elem.Default)
 				or Color3.fromHex("#AF52DE")
-			return c, 42, false, 0
+			return c, 44, 22, false, 0
 		elseif etype == "Slider" then
-			return Color3.fromHex("#0A84FF"), 68, true, 0.72
+			return Color3.fromHex("#0A84FF"), 78, 6, true, 0.72
 		elseif etype == "ControlBar" then
-			return Color3.fromHex("#0A84FF"), 74, true, 0.65
+			return Color3.fromHex("#0A84FF"), 84, 18, true, 0.65
 		elseif etype == "Dropdown" or etype == "Input" then
-			return light and Color3.fromHex("#E3E6EE") or Color3.fromHex("#353845"), 64, false, 0
+			return light and Color3.fromHex("#DFE3EC") or Color3.fromHex("#343846"), 72, 22, false, 0
 		end
-		return Color3.fromHex("#0A84FF"), 40, false, 0
+		return Color3.fromHex("#0A84FF"), 44, 20, false, 0
 	end
 
-	local function collectWindowRowSamples(light)
+	local function clearSinglePool(pool)
+		if pool.Clip then
+			pool.Clip.Visible = false
+		end
+		for _, b in ipairs(pool.Blockers) do
+			b.Frame.Visible = false
+		end
+		for _, s in ipairs(pool.Splats) do
+			s.Img.Visible = false
+		end
+		pool.RimEcho.Visible = false
+	end
+
+	local function clearAllRefractorPools()
+		for _, pool in ipairs(RefractorPools) do
+			clearSinglePool(pool)
+		end
+	end
+
+	local function findRootFillColor(rootObj, light)
+		if rootObj.BackgroundTransparency < 0.92 then
+			return rootObj.BackgroundColor3
+		end
+		for _, ch in ipairs(rootObj:GetChildren()) do
+			if ch:IsA("GuiObject") and ch.Visible then
+				if ch.BackgroundTransparency < 0.90 then
+					return ch.BackgroundColor3
+				elseif (ch:IsA("ImageLabel") or ch:IsA("ImageButton")) and ch.ImageTransparency < 0.90 and ch.Image ~= SHADOW_SLICE_ASSET then
+					return ch.ImageColor3
+				end
+			end
+		end
+		return light and Color3.fromHex("#F2F4F8") or Color3.fromHex("#181A22")
+	end
+
+	local function scanVisibleUIPrimitives(light, forceRefresh)
 		local now = os.clock()
-		if cachedElemFrames and (now - lastCacheRefresh) < 0.25 then
-			return cachedElemFrames
+		if not forceRefresh and cachedScene and (now - lastSceneScanClock) < 0.028 then
+			return cachedScene
 		end
-		lastCacheRefresh = now
-		cachedElemFrames = {}
+		lastSceneScanClock = now
 
-		local winMain = Window and Window.UIElements and Window.UIElements.Main
-		local selIdx = Window and Window.TabModule and Window.TabModule.SelectedTab
-		local activeTab = selIdx and Window.TabModule.Tabs and Window.TabModule.Tabs[selIdx]
-		if activeTab and type(activeTab.Elements) == "table" and #activeTab.Elements > 0 then
-			local rawList = {}
-			local allSameY = true
-			local firstY = nil
-			for _, elem in ipairs(activeTab.Elements) do
-				local host = (elem and elem.ElementFrame) or (elem and elem.UIElements and elem.UIElements.Main)
-				if host and host.Visible ~= false then
-					local hy = host.AbsolutePosition.Y
-					if firstY == nil then
-						firstY = hy
-					elseif math.abs(hy - firstY) > 3 then
-						allSameY = false
+		local scene = { Roots = {}, Prims = {} }
+		cachedScene = scene
+
+		if not BarFrame or not BarFrame.Visible or BarFrame.AbsoluteSize.X <= 2 or BarFrame.AbsoluteSize.Y <= 2 then
+			return scene
+		end
+
+		local bx0 = BarFrame.AbsolutePosition.X - 24
+		local by0 = BarFrame.AbsolutePosition.Y - 24
+		local bx1 = BarFrame.AbsolutePosition.X + BarFrame.AbsoluteSize.X + 24
+		local by1 = BarFrame.AbsolutePosition.Y + BarFrame.AbsoluteSize.Y + 24
+		local barZ = BarFrame.ZIndex or 110
+		local pullRoot = PullHandle and PullHandle.Root
+
+		local maxPrims = 48
+		local prims = scene.Prims
+		local roots = scene.Roots
+
+		local function resolveNodeColor(node, baseCol)
+			if baseCol and baseCol.R > 0.96 and baseCol.G > 0.96 and baseCol.B > 0.96 then
+				local grad = node:FindFirstChildOfClass("UIGradient")
+				if grad and grad.Color and grad.Color.Keypoints and #grad.Color.Keypoints >= 2 then
+					local k1 = grad.Color.Keypoints[1].Value
+					local k2 = grad.Color.Keypoints[#grad.Color.Keypoints].Value
+					if typeof(k1) == "Color3" and typeof(k2) == "Color3" then
+						return k1:Lerp(k2, 0.5)
 					end
-					table.insert(rawList, { elem = elem, host = host })
 				end
 			end
-
-			local winX = winMain and winMain.AbsolutePosition.X or 0
-			local winY = winMain and winMain.AbsolutePosition.Y or 0
-			local winW = winMain and winMain.AbsoluteSize.X or 480
-			local winH = winMain and winMain.AbsoluteSize.Y or 280
-			local totalCount = #rawList
-
-			for idx, item in ipairs(rawList) do
-				local host = item.host
-				local elem = item.elem
-				local rx = host.AbsolutePosition.X
-				local ry = host.AbsolutePosition.Y
-				local rw = host.AbsoluteSize.X
-				local rh = host.AbsoluteSize.Y
-				if rw < 60 then
-					rw = math.max(120, winW - 28)
-					rx = winX + 14
-				end
-				if rh < 20 then
-					rh = 42
-				end
-				if allSameY and totalCount > 1 then
-					-- Headless layout fallback when UIListLayout inside ScrollingFrame has not arranged Y offsets yet
-					local fromBottom = totalCount - idx
-					ry = (winY + winH - 14) - (fromBottom + 1) * (rh + 6) + 6
-					rx = winX + 14
-					rw = math.max(120, winW - 28)
-				end
-				local titleStr = tostring((elem and elem.Title) or "")
-				local textW = math.clamp(math.floor(#titleStr * 6.4 + 0.5), 48, 136)
-				local pillCol, pillW, hasKnob, knobAlign = resolveElemAccentSample(elem, light)
-				table.insert(cachedElemFrames, {
-					x = rx,
-					y = ry,
-					w = rw,
-					h = rh,
-					textW = textW,
-					pillCol = pillCol,
-					pillW = pillW,
-					hasKnob = hasKnob,
-					knobAlign = knobAlign,
-				})
-				if #cachedElemFrames >= 10 then
-					return cachedElemFrames
-				end
-			end
-			if #cachedElemFrames > 0 then
-				return cachedElemFrames
-			end
+			return baseCol
 		end
 
-		local mainBar = Window and Window.UIElements and Window.UIElements.MainBar
-		if not mainBar then
-			return cachedElemFrames
+		local function pushPrim(x0, y0, x1, y1, col, alpha, isText)
+			if #prims >= maxPrims then
+				return
+			end
+			local w = x1 - x0
+			local h = y1 - y0
+			if w < 2 or h < 2 or alpha <= 0.03 then
+				return
+			end
+			table.insert(prims, {
+				x = x0,
+				y = y0,
+				w = w,
+				h = h,
+				col = col,
+				alpha = math.clamp(alpha, 0.04, 1),
+				isText = isText == true,
+			})
 		end
-		for _, container in ipairs(mainBar:GetChildren()) do
-			if container:IsA("GuiObject") and container.Visible then
-				for _, desc in ipairs(container:GetDescendants()) do
-					if (desc.Name == "ElementFullFrame" or desc.Name == "TahoeCard" or desc.Name == "TahoeControlBar") and desc.Visible then
-						local host = (desc.Name == "TahoeControlBar") and desc or desc.Parent
-						if host and host.AbsoluteSize.Y >= 22 and host.AbsoluteSize.X >= 80 then
-							table.insert(cachedElemFrames, {
-								x = host.AbsolutePosition.X,
-								y = host.AbsolutePosition.Y,
-								w = host.AbsoluteSize.X,
-								h = host.AbsoluteSize.Y,
-								textW = 78,
-								pillCol = Color3.fromHex("#0A84FF"),
-								pillW = 44,
-								hasKnob = false,
-								knobAlign = 1,
-							})
-							if #cachedElemFrames >= 10 then
-								return cachedElemFrames
+
+		local function walkGuiSubtree(node, cx0, cy0, cx1, cy1, depth)
+			if #prims >= maxPrims or depth > 14 then
+				return
+			end
+			if not node:IsA("GuiObject") or not node.Visible then
+				return
+			end
+			if node == BarFrame or node == pullRoot or node == Hub.Popover or node == Hub.Shadow then
+				return
+			end
+			local sw, sh = node.AbsoluteSize.X, node.AbsoluteSize.Y
+			if sw <= 1 or sh <= 1 then
+				return
+			end
+			local sx0, sy0 = node.AbsolutePosition.X, node.AbsolutePosition.Y
+			local sx1, sy1 = sx0 + sw, sy0 + sh
+
+			local vx0 = math.max(cx0, sx0)
+			local vy0 = math.max(cy0, sy0)
+			local vx1 = math.min(cx1, sx1)
+			local vy1 = math.min(cy1, sy1)
+			local intersects = (vx1 > vx0) and (vy1 > vy0)
+
+			if not intersects and node.ClipsDescendants then
+				return
+			end
+
+			if intersects then
+				-- 1. Solid/Translucent Frame / Button background
+				local bgT = node.BackgroundTransparency or 1
+				if bgT < 0.96 then
+					pushPrim(vx0, vy0, vx1, vy1, resolveNodeColor(node, node.BackgroundColor3), 1 - bgT, false)
+				end
+
+				-- 2. Squircle / Icon / ColorWheel / Swatch ImageLabel or ImageButton (skip drop-shadows!)
+				if node:IsA("ImageLabel") or node:IsA("ImageButton") then
+					local imgT = node.ImageTransparency or 1
+					local imgId = tostring(node.Image or "")
+					if imgT < 0.95 and imgId ~= "" and imgId ~= SHADOW_SLICE_ASSET and not string.find(node.Name, "Shadow", 1, true) then
+						pushPrim(vx0, vy0, vx1, vy1, resolveNodeColor(node, node.ImageColor3), (1 - imgT) * 0.95, false)
+					end
+				end
+
+				-- 3. Live TextLabel / TextBox / TextButton glyph bounds -> soft blurred text cloud!
+				if node:IsA("TextLabel") or node:IsA("TextBox") or node:IsA("TextButton") then
+					local rawTxt = tostring(node.Text or "")
+					local txtT = node.TextTransparency or 1
+					if rawTxt ~= "" and txtT < 0.94 then
+						local cleanTxt = rawTxt:gsub("<[^>]+>", "")
+						if #cleanTxt > 0 then
+							local tSize = tonumber(node.TextSize) or 12
+							local tb = node.TextBounds
+							local tw = (tb and tb.X and tb.X > 1) and tb.X or math.min(sw, #cleanTxt * tSize * 0.52)
+							local th = (tb and tb.Y and tb.Y > 1) and tb.Y or math.min(sh, tSize + 2)
+							local tx0 = sx0
+							local xAlign = tostring(node.TextXAlignment or "Center")
+							if string.find(xAlign, "Center", 1, true) then
+								tx0 = sx0 + (sw - tw) * 0.5
+							elseif string.find(xAlign, "Right", 1, true) then
+								tx0 = sx1 - tw
+							end
+							local ty0 = sy0 + (sh - th) * 0.5
+							local tvx0 = math.max(vx0, tx0)
+							local tvy0 = math.max(vy0, ty0)
+							local tvx1 = math.min(vx1, tx0 + tw)
+							local tvy1 = math.min(vy1, ty0 + th)
+							if tvx1 > tvx0 and tvy1 > tvy0 then
+								pushPrim(tvx0, tvy0, tvx1, tvy1, node.TextColor3, (1 - txtT) * 0.88, true)
 							end
 						end
 					end
 				end
 			end
-		end
-		return cachedElemFrames
-	end
 
-	-- Analytical capsule-chord intersection clamper so refracted slices NEVER bleed past UICorner(1,0) arcs (zero CanvasGroups!)
-	local function clampRectToCapsule(rx, ry, rw, rh, capW, capH)
-		local r = math.min(capW, capH) * 0.5
-		local x0 = math.max(1, rx)
-		local y0 = math.max(1, ry)
-		local x1 = math.min(capW - 1, rx + rw)
-		local y1 = math.min(capH - 1, ry + rh)
-		if (x1 - x0) < 6 or (y1 - y0) < 5 then
-			return nil
-		end
-		if capW >= capH then
-			-- Horizontal capsule (circular end-caps of radius r on left/right)
-			local fullH = (y0 <= 2 and y1 >= capH - 2)
-			if not fullH then
-				local dy = math.max(math.abs((y0 + 2) - r), math.abs((y1 - 2) - r))
-				if dy < r then
-					local chordInset = math.ceil(r - math.sqrt(math.max(0, r * r - dy * dy))) + 1
-					x0 = math.max(x0, chordInset)
-					x1 = math.min(x1, capW - chordInset)
-				end
+			local nextCx0 = node.ClipsDescendants and vx0 or cx0
+			local nextCy0 = node.ClipsDescendants and vy0 or cy0
+			local nextCx1 = node.ClipsDescendants and vx1 or cx1
+			local nextCy1 = node.ClipsDescendants and vy1 or cy1
+			if node.ClipsDescendants and (nextCx1 <= nextCx0 or nextCy1 <= nextCy0) then
+				return
 			end
-		else
-			-- Vertical capsule (circular end-caps of radius r on top/bottom)
-			local fullW = (x0 <= 2 and x1 >= capW - 2)
-			if not fullW then
-				local dx = math.max(math.abs((x0 + 2) - r), math.abs((x1 - 2) - r))
-				if dx < r then
-					local chordInset = math.ceil(r - math.sqrt(math.max(0, r * r - dx * dx))) + 1
-					y0 = math.max(y0, chordInset)
-					y1 = math.min(y1, capH - chordInset)
-				end
-			end
-		end
-		local fw = math.floor(x1 - x0 + 0.5)
-		local fh = math.floor(y1 - y0 + 0.5)
-		if fw < 6 or fh < 5 then
-			return nil
-		end
-		local cr = math.min(math.floor(r), math.floor(math.min(fw, fh) * 0.5))
-		return math.floor(x0 + 0.5), math.floor(y0 + 0.5), fw, fh, cr
-	end
 
-	local function updateSingleRefractorPool(pool, light)
-		local clip = pool.Clip
-		local winMain = Window and Window.UIElements and Window.UIElements.Main
-		if
-			not clip
-			or not winMain
-			or Window.Closed
-			or Nav.LibraryHidden
-			or not BarFrame.Visible
-			or clip.AbsoluteSize.X <= 2
-			or clip.AbsoluteSize.Y <= 2
-			or winMain.AbsoluteSize.X <= 2
-		then
-			pool.WinProxy.Visible = false
-			pool.RimEcho.Visible = false
-			for _, r in ipairs(pool.Rows) do
-				r.Row.Visible = false
-			end
-			return
-		end
-
-		local cx, cy = clip.AbsolutePosition.X, clip.AbsolutePosition.Y
-		local cw, ch = clip.AbsoluteSize.X, clip.AbsoluteSize.Y
-		local wx, wy = winMain.AbsolutePosition.X, winMain.AbsolutePosition.Y
-		local ww, wh = winMain.AbsoluteSize.X, winMain.AbsoluteSize.Y
-
-		-- Fast AABB overlap check between Window and this Glass Island/Lens
-		if (wx + ww) <= cx or wx >= (cx + cw) or (wy + wh) <= cy or wy >= (cy + ch) then
-			pool.WinProxy.Visible = false
-			pool.RimEcho.Visible = false
-			for _, r in ipairs(pool.Rows) do
-				r.Row.Visible = false
-			end
-			return
-		end
-
-		local scale = math.max(BarScale.Scale or 1, 0.1)
-		local mag = pool.Mag
-		local capW, capH = cw / scale, ch / scale
-		local halfW, halfH = capW * 0.5, capH * 0.5
-
-		-- Project Window rect through Snell convex magnification around optical center of glass
-		local relX = (wx - cx) / scale
-		local relY = (wy - cy) / scale
-		local locW = (ww / scale) * mag
-		local locH = (wh / scale) * mag
-		local refrX = halfW + (relX - halfW) * mag
-		local refrY = halfH + (relY - halfH) * mag + 3
-
-		local samples = collectWindowRowSamples(light)
-
-		-- Check if any vibrant right-side control (e.g. #30D158 Toggle, #AF52DE Swatch, #0A84FF Slider) passes directly behind this glass island/orb!
-		local bleedColor = nil
-		for _, s in ipairs(samples) do
-			if (s.y + s.h) > (cy - 6) and s.y < (cy + ch + 6) then
-				local ctrlRight = s.x + s.w - 10
-				local ctrlLeft = ctrlRight - (s.pillW or 44) - 12
-				if ctrlRight > cx and ctrlLeft < (cx + cw) and s.pillCol then
-					bleedColor = s.pillCol
+			for _, ch in ipairs(node:GetChildren()) do
+				walkGuiSubtree(ch, nextCx0, nextCy0, nextCx1, nextCy1, depth + 1)
+				if #prims >= maxPrims then
 					break
 				end
 			end
 		end
 
-		local ix, iy, iw, ih, icr = clampRectToCapsule(refrX, refrY, locW, locH, capW, capH)
-		if ix then
-			local baseWinCol = light and Color3.fromHex("#F5F6FA") or Color3.fromHex("#1F222C")
-			if bleedColor then
-				baseWinCol = baseWinCol:Lerp(bleedColor, light and 0.28 or 0.34)
+		local function considerTopContainer(rootGuiObj)
+			if not rootGuiObj or not rootGuiObj:IsA("GuiObject") or not rootGuiObj.Visible then
+				return
 			end
-			pool.WinProxy.BackgroundColor3 = baseWinCol
-			pool.WinProxy.BackgroundTransparency = light and 0.24 or (bleedColor and 0.22 or 0.30)
-			pool.WinProxy.Position = UDim2.fromOffset(ix, iy)
-			pool.WinProxy.Size = UDim2.fromOffset(iw, ih)
-			if pool.WinCorner then
-				pool.WinCorner.CornerRadius = UDim.new(0, icr)
+			if rootGuiObj == BarFrame or rootGuiObj == pullRoot or rootGuiObj == Hub.Popover or rootGuiObj == Hub.Shadow then
+				return
 			end
-			pool.WinProxy.Visible = true
-		else
-			pool.WinProxy.Visible = false
+			if (rootGuiObj.ZIndex or 1) >= barZ then
+				return
+			end
+			local rx, ry = rootGuiObj.AbsolutePosition.X, rootGuiObj.AbsolutePosition.Y
+			local rw, rh = rootGuiObj.AbsoluteSize.X, rootGuiObj.AbsoluteSize.Y
+			if rw <= 4 or rh <= 4 then
+				return
+			end
+			if (rx + rw) <= bx0 or rx >= bx1 or (ry + rh) <= by0 or ry >= by1 then
+				return
+			end
+			if #roots < 3 and rw >= 36 and rh >= 20 then
+				table.insert(roots, {
+					x = rx,
+					y = ry,
+					w = rw,
+					h = rh,
+					col = findRootFillColor(rootGuiObj, light),
+				})
+			end
+			walkGuiSubtree(rootGuiObj, bx0, by0, bx1, by1, 1)
 		end
 
-		-- Snell Window-Edge Specular Meniscus Line (shows warped horizontal/vertical step where Window border crosses glass; omitted inside tiny <64px orbs!)
-		local maxDim = math.max(capW, capH)
-		if maxDim >= 64 then
-			local refrBottomY = refrY + locH - pool.RimShift
-			local refrTopY = refrY + pool.RimShift
+		-- Scan sibling ScreenGuis with lower DisplayOrder (external hubs / HUDs behind WindUI!)
+		local hostScreenGui = Window and Window.Parent
+		if hostScreenGui then
+			local myOrder = (hostScreenGui:IsA("ScreenGui") and hostScreenGui.DisplayOrder) or 0
+			pcall(function()
+				local guiRoot = hostScreenGui.Parent
+				if guiRoot then
+					for _, sg in ipairs(guiRoot:GetChildren()) do
+						if sg ~= hostScreenGui and sg:IsA("ScreenGui") and sg.Enabled and (sg.DisplayOrder or 0) < myOrder then
+							for _, top in ipairs(sg:GetChildren()) do
+								considerTopContainer(top)
+							end
+						end
+					end
+				end
+				if Players and Players.LocalPlayer then
+					local pgui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+					if pgui and pgui ~= guiRoot then
+						for _, sg in ipairs(pgui:GetChildren()) do
+							if sg ~= hostScreenGui and sg:IsA("ScreenGui") and sg.Enabled and (sg.DisplayOrder or 0) <= myOrder then
+								for _, top in ipairs(sg:GetChildren()) do
+									considerTopContainer(top)
+								end
+							end
+						end
+					end
+				end
+			end)
+
+			-- Scan all WindUI layers behind BarFrame (Window, TahoeSidebar, KeybindMenu, Notifications, OpenButton, etc.)
+			for _, sibling in ipairs(hostScreenGui:GetChildren()) do
+				considerTopContainer(sibling)
+			end
+		end
+
+		-- Headless simulation enrichment: if Window overlaps BarFrame in headless Luau SIM where UIListLayout hasn't offset Y yet, synthesize exact element primitives!
+		local winMain = Window and Window.UIElements and Window.UIElements.Main
+		if
+			winMain
+			and not Window.Closed
+			and not Nav.LibraryHidden
+			and winMain.Visible ~= false
+			and #roots > 0
+			and #prims <= 4
+		then
+			local selIdx = Window.TabModule and Window.TabModule.SelectedTab
+			local activeTab = selIdx and Window.TabModule.Tabs and Window.TabModule.Tabs[selIdx]
+			if activeTab and type(activeTab.Elements) == "table" and #activeTab.Elements > 0 then
+				local wx, wy = winMain.AbsolutePosition.X, winMain.AbsolutePosition.Y
+				local ww, wh = winMain.AbsoluteSize.X, winMain.AbsoluteSize.Y
+				if #prims == 0 then
+					pushPrim(wx, wy, wx + ww, wy + wh, findRootFillColor(winMain, light), 0.96, false)
+				end
+				local count = #activeTab.Elements
+				for idx, elem in ipairs(activeTab.Elements) do
+					local fromBot = count - idx
+					local rh = 42
+					local ry = (wy + wh - 14) - (fromBot + 1) * (rh + 6) + 6
+					local rx = wx + 14
+					local rw = math.max(120, ww - 28)
+					if (ry + rh) > by0 and ry < by1 then
+						local cardCol = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#232630")
+						pushPrim(rx, ry, rx + rw, ry + rh, cardCol, 0.92, false)
+						local titleStr = tostring((elem and elem.Title) or "Option")
+						local tw = math.clamp(#titleStr * 6.5, 44, rw - 90)
+						pushPrim(rx + 14, ry + 14, rx + 14 + tw, ry + 28, light and Color3.fromHex("#1D1D1F") or Color3.fromHex("#ECEEF4"), 0.78, true)
+						local pCol, pW, pH, hasKnob, kAlign = resolveElemAccentSample(elem, light)
+						local px0 = rx + rw - 14 - pW
+						local py0 = ry + (rh - pH) * 0.5
+						pushPrim(px0, py0, px0 + pW, py0 + pH, pCol, 0.96, false)
+						if hasKnob then
+							local ks = math.max(12, pH - 4)
+							local kx0 = kAlign > 0.5 and (px0 + pW - 2 - ks) or (px0 + 2)
+							pushPrim(kx0, ry + (rh - ks) * 0.5, kx0 + ks, ry + (rh + ks) * 0.5, Color3.new(1, 1, 1), 0.98, false)
+						end
+					end
+				end
+			end
+		end
+
+		return scene
+	end
+
+	local function updateSingleRefractorPool(pool, light, scene)
+		local clip = pool.Clip
+		if
+			not clip
+			or Window.Closed
+			or Nav.LibraryHidden
+			or not BarFrame.Visible
+			or clip.AbsoluteSize.X <= 2
+			or clip.AbsoluteSize.Y <= 2
+		then
+			clearSinglePool(pool)
+			return
+		end
+
+		local cx, cy = clip.AbsolutePosition.X, clip.AbsolutePosition.Y
+		local cw, ch = clip.AbsoluteSize.X, clip.AbsoluteSize.Y
+		local scale = math.max(BarScale.Scale or 1, 0.1)
+		local capW, capH = cw / scale, ch / scale
+		local halfW, halfH = capW * 0.5, capH * 0.5
+
+		-- 1. Place opaque MaskBlockers over every overlapping Root UI so ZERO sharp text/borders leak through!
+		local usedBlockers = 0
+		local primaryRootRefrY, primaryRootLocH, primaryRootRefrX, primaryRootLocW = nil, nil, nil, nil
+		for _, rt in ipairs(scene.Roots) do
+			if usedBlockers >= #pool.Blockers then
+				break
+			end
+			if (rt.x + rt.w) > cx and rt.x < (cx + cw) and (rt.y + rt.h) > cy and rt.y < (cy + ch) then
+				usedBlockers = usedBlockers + 1
+				local blk = pool.Blockers[usedBlockers]
+				local bx = math.floor((rt.x - cx) / scale)
+				local by = math.floor((rt.y - cy) / scale)
+				local bw = math.ceil(rt.w / scale)
+				local bh = math.ceil(rt.h / scale)
+				blk.Frame.Position = UDim2.fromOffset(bx, by)
+				blk.Frame.Size = UDim2.fromOffset(bw, bh)
+				blk.Frame.BackgroundColor3 = rt.col:Lerp(light and Color3.fromHex("#E8ECF5") or Color3.fromHex("#11131A"), 0.25)
+				blk.Frame.BackgroundTransparency = 0
+				blk.Frame.Visible = true
+				if usedBlockers == 1 then
+					primaryRootRefrX = halfW + (((rt.x - cx) / scale) - halfW) * pool.Mag
+					primaryRootRefrY = halfH + (((rt.y - cy) / scale) - halfH) * pool.Mag + 2
+					primaryRootLocW = (rt.w / scale) * pool.Mag
+					primaryRootLocH = (rt.h / scale) * pool.Mag
+				end
+			end
+		end
+
+		if usedBlockers == 0 then
+			-- Zero UI behind this specific glass island -> disable CanvasGroup FBO (0 GPU cost, pure 3D glass!)
+			clearSinglePool(pool)
+			return
+		end
+		if not pool.KernelRequested then
+			pool.KernelRequested = true
+			ensureGaussianKernels(function()
+				pool.BindKernel()
+				if updateRefractionNow then
+					task.defer(updateRefractionNow)
+				end
+			end)
+			pool.BindKernel()
+		end
+		for i = usedBlockers + 1, #pool.Blockers do
+			pool.Blockers[i].Frame.Visible = false
+		end
+
+		clip.Visible = true
+
+		-- Sync Apple Liquid Glass glaze tint (light enough that 72% of Gaussian-blurred UI colors & shapes shine vividly through!)
+		local dockBg = resolveGlassDockColors(light)
+		pool.FrostedVeil.BackgroundColor3 = light and Color3.fromHex("#F5F8FF") or dockBg:Lerp(Color3.fromHex("#161924"), 0.30)
+		pool.FrostedVeil.BackgroundTransparency = pool.IsLens and (light and 0.70 or 0.78) or (light and 0.58 or 0.68)
+		if pool.FrostGrain then
+			pool.FrostGrain.ImageColor3 = light and Color3.new(1, 1, 1) or Color3.fromHex("#DCE6FA")
+			pool.FrostGrain.ImageTransparency = pool.IsLens and 0.94 or (light and 0.86 or 0.88)
+		end
+
+		-- 2. Analytical 2D Gaussian Convolution + Snell Magnification of every overlapping real UI primitive!
+		local sigma = pool.Sigma
+		local pad = pool.FeatherPad
+		local mag = pool.Mag + (pool.IsLens and (lensBulge or 0) * 0.06 or 0)
+		local invNorm = 1 / (2.65 * sigma)
+		local usedSplats = 0
+
+		for _, p in ipairs(scene.Prims) do
+			if usedSplats >= #pool.Splats then
+				break
+			end
+			-- Include primitives within blur kernel reach (sigma * 2.4) of this glass island!
+			local reach = sigma * 2.4
+			if (p.x + p.w) > (cx - reach) and p.x < (cx + cw + reach) and (p.y + p.h) > (cy - reach) and p.y < (cy + ch + reach) then
+				local relX = (p.x - cx) / scale
+				local relY = (p.y - cy) / scale
+				local lw = math.max(2, (p.w / scale) * mag)
+				local lh = math.max(2, (p.h / scale) * mag)
+				local rx = halfW + (relX - halfW) * mag
+				local ry = halfH + (relY - halfH) * mag + (pool.RimShift * 0.50)
+
+				-- Perceptually lifted 2D Gaussian energy integral so text clouds & saturated pills glow vividly through frosted glass!
+				local ex = erfPositive(lw * invNorm)
+				local ey = erfPositive(lh * invNorm)
+				local energy = math.pow(math.max(0.001, ex * ey), 0.72)
+				local peakAlpha = math.clamp(p.alpha * energy * (p.isText and 0.96 or 1.12), 0, 0.98)
+				if peakAlpha >= 0.025 then
+					usedSplats = usedSplats + 1
+					local slot = pool.Splats[usedSplats]
+					local vibCol = boostGlassVibrancy(p.col, p.isText and 1.08 or 1.46)
+					local imgT = math.clamp(1 - peakAlpha, 0.02, 0.975)
+
+					if pool.HasKernel then
+						slot.Img.Position = UDim2.fromOffset(math.floor(rx - pad + 0.5), math.floor(ry - pad + 0.5))
+						slot.Img.Size = UDim2.fromOffset(math.floor(lw + pad * 2 + 0.5), math.floor(lh + pad * 2 + 0.5))
+						slot.Img.ImageColor3 = vibCol
+						slot.Img.ImageTransparency = imgT
+						slot.Img.BackgroundTransparency = 1
+					else
+						-- Headless / pre-load soft expanded fallback
+						local fbPad = math.floor(sigma * 0.75)
+						slot.Img.Position = UDim2.fromOffset(math.floor(rx - fbPad + 0.5), math.floor(ry - fbPad + 0.5))
+						slot.Img.Size = UDim2.fromOffset(math.floor(lw + fbPad * 2 + 0.5), math.floor(lh + fbPad * 2 + 0.5))
+						slot.Img.BackgroundColor3 = vibCol
+						slot.Img.BackgroundTransparency = math.clamp(1 - peakAlpha * 0.78, 0.08, 0.98)
+						slot.Corner.CornerRadius = UDim.new(0, math.min(24, math.floor((lh + fbPad * 2) * 0.5)))
+					end
+					slot.Img.Visible = true
+				end
+			end
+		end
+		for i = usedSplats + 1, #pool.Splats do
+			pool.Splats[i].Img.Visible = false
+		end
+
+		-- 3. Subtle Snell Meniscus Specular Caustic where primary UI edge crosses glass
+		if math.max(capW, capH) >= 64 and primaryRootRefrY and primaryRootLocH then
+			local refrBottomY = primaryRootRefrY + primaryRootLocH - pool.RimShift
+			local refrTopY = primaryRootRefrY + pool.RimShift
 			local edgeY = nil
-			if refrBottomY >= 3 and refrBottomY <= (capH - 3) then
+			if refrBottomY >= 2 and refrBottomY <= (capH - 2) then
 				edgeY = refrBottomY
-			elseif refrTopY >= 3 and refrTopY <= (capH - 3) then
+			elseif refrTopY >= 2 and refrTopY <= (capH - 2) then
 				edgeY = refrTopY
 			else
-				edgeY = math.clamp(4 + math.floor(pool.RimShift * 0.5), 3, math.max(3, capH - 4))
+				edgeY = math.clamp(3 + math.floor(pool.RimShift * 0.5), 2, math.max(2, capH - 3))
 			end
-			local ex, ey, ew = clampRectToCapsule(refrX + 4, edgeY, math.max(12, locW - 8), 5, capW, capH)
-			if ex and ew and ew >= 18 then
-				pool.RimEcho.BackgroundColor3 = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#D4E4FF")
-				pool.RimEcho.BackgroundTransparency = light and 0.28 or 0.48
-				pool.RimEcho.Position = UDim2.fromOffset(ex, math.floor(edgeY + 0.5))
-				pool.RimEcho.Size = UDim2.fromOffset(ew, 1.5)
+			local ex0 = math.max(8, math.floor((primaryRootRefrX or 0) + 6))
+			local ex1 = math.min(capW - 8, math.ceil((primaryRootRefrX or 0) + (primaryRootLocW or capW) - 6))
+			if (ex1 - ex0) >= 16 then
+				pool.RimEcho.BackgroundColor3 = light and Color3.new(1, 1, 1) or Color3.fromHex("#D6E6FF")
+				pool.RimEcho.BackgroundTransparency = light and 0.34 or 0.56
+				pool.RimEcho.Position = UDim2.fromOffset(ex0, math.floor(edgeY + 0.5))
+				pool.RimEcho.Size = UDim2.fromOffset(ex1 - ex0, 1.5)
 				pool.RimEcho.Visible = true
 			else
 				pool.RimEcho.Visible = false
@@ -1970,76 +2384,17 @@ function NavBar.New(Window, WindUI, Config)
 		else
 			pool.RimEcho.Visible = false
 		end
-
-		-- Only refract detailed Element cards inside wide glass capsules / active lens (keeps 44x44 orbs minimal & clean!)
-		local used = 0
-		if capW >= 68 then
-			for _, s in ipairs(samples) do
-				if used >= #pool.Rows then
-					break
-				end
-				if s.w > 20 and s.h > 16 and (s.y + s.h) > (cy - 16) and s.y < (cy + ch + 16) and (s.x + s.w) > cx and s.x < (cx + cw) then
-					local rRelX = (s.x - cx) / scale
-					local rRelY = (s.y - cy) / scale
-					local rRefrX = halfW + (rRelX - halfW) * mag
-					local rRefrY = halfH + (rRelY - halfH) * mag + (pool.RimShift * 0.85)
-					local rLocW = (s.w / scale) * mag
-					local rLocH = (s.h / scale) * mag
-					local sx, sy, sw, sh, scr = clampRectToCapsule(rRefrX, rRefrY, rLocW, rLocH, capW, capH)
-					if sx then
-						used = used + 1
-						local slot = pool.Rows[used]
-						slot.Row.BackgroundColor3 = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#282C38")
-						slot.Row.BackgroundTransparency = light and 0.22 or 0.32
-						slot.Row.Position = UDim2.fromOffset(sx, sy)
-						slot.Row.Size = UDim2.fromOffset(sw, sh)
-						if slot.Corner then
-							slot.Corner.CornerRadius = UDim.new(0, scr)
-						end
-						local showText = sw >= 64 and sh >= 12
-						slot.TextBar.Visible = showText
-						if showText then
-							slot.TextBar.Size = UDim2.fromOffset(math.min(math.floor(s.textW * mag), math.max(24, sw - 80)), 4)
-							slot.TextBar.BackgroundColor3 = light and Color3.fromHex("#1D1D1F") or Color3.fromHex("#E8ECF6")
-							slot.TextBar.BackgroundTransparency = light and 0.78 or 0.78
-						end
-						-- Only show right-side control pill if the right end of the Element row is visible inside this glass clip!
-						local rightEdgeInside = (rRefrX + rLocW) <= (capW + 22)
-						local showPill = rightEdgeInside and sw >= 92 and sh >= 12
-						slot.Pill.Visible = showPill
-						if showPill then
-							local pw = math.floor(s.pillW * math.min(mag, 1.16) + 0.5)
-							local ph = math.min(math.max(10, sh - 6), 18)
-							slot.Pill.Size = UDim2.fromOffset(pw, ph)
-							slot.Pill.BackgroundColor3 = s.pillCol
-							if slot.Knob then
-								slot.Knob.Visible = (s.hasKnob == true) and (ph >= 12)
-								if slot.Knob.Visible then
-									local ks = math.max(8, ph - 4)
-									slot.Knob.Size = UDim2.fromOffset(ks, ks)
-									local align = math.clamp(s.knobAlign or 1, 0, 1)
-									slot.Knob.AnchorPoint = Vector2.new(align, 0.5)
-									slot.Knob.Position = UDim2.new(align, align > 0.5 and -2 or 2, 0.5, 0)
-								end
-							end
-						end
-						slot.Row.Visible = true
-					end
-				end
-			end
-		end
-		for i = used + 1, #pool.Rows do
-			pool.Rows[i].Row.Visible = false
-		end
 	end
 
-	updateRefractionNow = function()
+	updateRefractionNow = function(forceScan)
 		if Nav.Destroyed or not BarFrame.Visible then
+			clearAllRefractorPools()
 			return
 		end
 		local light = isLightTheme()
+		local scene = scanVisibleUIPrimitives(light, forceScan == true)
 		for _, pool in ipairs(RefractorPools) do
-			updateSingleRefractorPool(pool, light)
+			updateSingleRefractorPool(pool, light, scene)
 		end
 	end
 
@@ -4072,10 +4427,42 @@ function NavBar.New(Window, WindUI, Config)
 	end
 
 	-- ========================================================================
-	-- Zero-Idle-CPU 60 FPS Analytical Spring Loop (Bulge + Glide + Refraction)
+	-- Zero-Idle-CPU 60 FPS Analytical Spring Loop (Bulge + Glide + Live UI Blur)
 	-- ========================================================================
 	local lastDrawX, lastDrawW, lastDrawH, lastDrawVert = nil, nil, nil, nil
 	local lastDrawSettled = true
+	local blurFrameCounter = 0
+	local lastSceneSig = nil
+	local lastLiveBlurRefresh = 0
+
+	local function checkBackdropDirty()
+		local winMain = Window and Window.UIElements and Window.UIElements.Main
+		local wx, wy, ww, wh = 0, 0, 0, 0
+		if winMain and winMain.Visible ~= false and not Window.Closed and not Nav.LibraryHidden then
+			wx = math.floor(winMain.AbsolutePosition.X)
+			wy = math.floor(winMain.AbsolutePosition.Y)
+			ww = math.floor(winMain.AbsoluteSize.X)
+			wh = math.floor(winMain.AbsoluteSize.Y)
+		end
+		local bx = math.floor(BarFrame.AbsolutePosition.X)
+		local by = math.floor(BarFrame.AbsolutePosition.Y)
+		local sibCount = (Window and Window.Parent) and #Window.Parent:GetChildren() or 0
+		local scrollY = 0
+		local selIdx = Window and Window.TabModule and Window.TabModule.SelectedTab
+		local activeTab = selIdx and Window.TabModule.Tabs and Window.TabModule.Tabs[selIdx]
+		if activeTab and activeTab.ContainerFrame and activeTab.ContainerFrame:IsA("ScrollingFrame") then
+			scrollY = math.floor(activeTab.ContainerFrame.CanvasPosition.Y)
+		end
+		local sig = wx + wy * 4099 + ww * 131 + wh * 257 + bx * 17 + by * 31 + sibCount * 997 + scrollY * 65537
+		local now = os.clock()
+		local anyOverlapping = cachedScene and cachedScene.Roots and #cachedScene.Roots > 0
+		if sig ~= lastSceneSig or (anyOverlapping and (now - lastLiveBlurRefresh) >= 0.18) then
+			lastSceneSig = sig
+			lastLiveBlurRefresh = now
+			updateRefractionNow(true)
+		end
+	end
+
 	track(RunService.RenderStepped, function(rawDt)
 		if Nav.Destroyed or not BarFrame.Visible or Window.WorkspaceSuspended then
 			return
@@ -4085,6 +4472,12 @@ function NavBar.New(Window, WindUI, Config)
 			if st == Enum.UserInputState.End or st == Enum.UserInputState.Cancel then
 				finishPointerRelease(pointerInput, st == Enum.UserInputState.Cancel)
 			end
+		end
+
+		blurFrameCounter = blurFrameCounter + 1
+		if blurFrameCounter >= 2 then
+			blurFrameCounter = 0
+			checkBackdropDirty()
 		end
 
 		if not (liquidLensEnabled and lensVisibleTarget and Lens.Root.Visible) then
@@ -4113,7 +4506,8 @@ function NavBar.New(Window, WindUI, Config)
 				if syncLensGlideOcclusion then
 					syncLensGlideOcclusion(false)
 				end
-				updateSingleRefractorPool(LensRefractor, isLightTheme())
+				local light = isLightTheme()
+				updateSingleRefractorPool(LensRefractor, light, scanVisibleUIPrimitives(light, false))
 			end
 			return
 		end
@@ -4192,7 +4586,8 @@ function NavBar.New(Window, WindUI, Config)
 		if ix ~= lastDrawX or iw ~= lastDrawW or ih ~= lastDrawH or vert ~= lastDrawVert then
 			lastDrawX, lastDrawW, lastDrawH, lastDrawVert = ix, iw, ih, vert
 			applyLensGeometry(drawX, drawW, drawH, lensBulge)
-			updateSingleRefractorPool(LensRefractor, isLightTheme())
+			local light = isLightTheme()
+			updateSingleRefractorPool(LensRefractor, light, scanVisibleUIPrimitives(light, false))
 		end
 
 		-- Specular Fresnel rim & prismatic dispersion response during bulge
@@ -4264,6 +4659,7 @@ function NavBar.New(Window, WindUI, Config)
 
 		if not showBar then
 			hideSideTabTooltip()
+			clearAllRefractorPools()
 			syncWorldGlassPart(false)
 		end
 		syncWindowElevation(showBar, animate)

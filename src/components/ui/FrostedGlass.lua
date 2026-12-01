@@ -163,6 +163,8 @@ function FrostedGlass.PreloadGlassAssets()
 	FrostedGlass.GetAsset("glass_condensation_frost")
 	FrostedGlass.GetAsset("glass_condensation_sheen")
 	FrostedGlass.GetAsset("navbar_glass_lens")
+	FrostedGlass.GetAsset("glass_gaussian_soft")
+	FrostedGlass.GetAsset("glass_gaussian_lens")
 end
 
 -- =========================================================================
