@@ -25,7 +25,7 @@ local function cloneValue(v)
 	return copy
 end
 
--- Lightweight fuzzy + substring matcher (returns true if query matches text)
+-- Lightweight fuzzy + substring matcher
 local function fuzzyMatch(haystack, query)
 	if query == "" then
 		return true
@@ -34,7 +34,6 @@ local function fuzzyMatch(haystack, query)
 	if string.find(h, query, 1, true) then
 		return true
 	end
-	-- Ordered character subsequence fuzzy match
 	local qi = 1
 	local qlen = #query
 	for hi = 1, #h do
@@ -60,10 +59,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	end
 
 	local showMultiActions = (Type == "Dropdown" and Dropdown.Multi == true and Dropdown.MultiActions == true)
-	local multiBarHeight = 26
+	local multiBarHeight = 22
 	local menuCorner = Element.MenuCorner or 14
 	local menuPad = Element.MenuPadding or 6
-	local searchH = Element.SearchBarHeight or 30
+	local searchH = Element.SearchBarHeight or 28
 	local openToken = 0
 	local backdropHandle = nil
 	local destroyed = false
@@ -93,8 +92,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	local MenuShadow = New("ImageLabel", {
 		Name = "Shadow",
-		Size = UDim2.new(1, 34, 1, 34),
-		Position = UDim2.new(0.5, 0, 0.5, 8),
+		Size = UDim2.new(1, 32, 1, 32),
+		Position = UDim2.new(0.5, 0, 0.5, 7),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
 		Image = "rbxassetid://8992230677",
@@ -111,9 +110,9 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	local EmptyStateLabel = New("TextLabel", {
 		Name = "EmptyState",
-		Size = UDim2.new(1, 0, 0, 36),
+		Size = UDim2.new(1, 0, 0, 34),
 		BackgroundTransparency = 1,
-		Text = "No matching options",
+		Text = "No matching items",
 		TextSize = 12,
 		TextTransparency = 0.48,
 		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
@@ -130,7 +129,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		AutomaticCanvasSize = "Y",
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		BackgroundTransparency = 1,
-		ScrollBarImageTransparency = 0.68,
+		ScrollBarImageTransparency = 0.72,
 		ZIndex = 4,
 		ThemeTag = {
 			ScrollBarImageColor3 = "Text",
@@ -154,7 +153,6 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		ScrollList,
 	})
 
-	-- Inner content wrapper above condensation glass layers (ZIndex 4)
 	local ContentContainer = New("Frame", {
 		Name = "Content",
 		Size = UDim2.fromScale(1, 1),
@@ -170,13 +168,13 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		}),
 		New("UIListLayout", {
 			FillDirection = "Vertical",
-			Padding = UDim.new(0, 5),
+			Padding = UDim.new(0, 4),
 			SortOrder = "LayoutOrder",
 		}),
 		ListFrame,
 	})
 
-	-- Native Frame (zero CanvasGroup!) with Frosted Condensation Mirror Surface + 2-line bevel
+	-- Pure native Frame (zero CanvasGroup!) with Clean Frosted Glass + 2-line stroke
 	Dropdown.UIElements.Menu = New("Frame", {
 		Name = "ProDropdownPanel",
 		Size = UDim2.new(1, 0, 1, 0),
@@ -196,18 +194,16 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		Variant = "Panel",
 		LayerZIndex = 2,
 		InnerZIndex = 12,
+		Inset = 2,
 		StartHidden = true,
-		BaseTransparency = FrostedGlass.IsLightTheme() and 0.08 or 0.11,
-		FrostTransparency = FrostedGlass.IsLightTheme() and 0.72 or 0.80,
-		SheenTransparency = FrostedGlass.IsLightTheme() and 0.64 or 0.76,
 	})
 	Dropdown.UIElements.CondensationSurface = condensationSurface
 
-	local baseMenuWidth = math.max(196, (Dropdown.MenuWidth or 196) + 34)
+	local baseMenuWidth = math.max(226, (Dropdown.MenuWidth or 214) + 28)
 
 	Dropdown.UIElements.MenuCanvas = New("Frame", {
 		Name = "ProDropdownCanvas",
-		Size = UDim2.new(0, baseMenuWidth, 0, 300),
+		Size = UDim2.new(0, baseMenuWidth, 0, 240),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(-10, 0, -10, 0),
 		Visible = false,
@@ -221,7 +217,6 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		Dropdown.UIElements.Menu,
 	})
 
-	-- Live theme sync for condensation glass panel
 	local function syncMenuTheme()
 		if destroyed or not Dropdown.UIElements.Menu or not Dropdown.UIElements.Menu.Parent then
 			return
@@ -238,10 +233,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	local function getHeaderOffset()
 		local off = 0
 		if SearchBarFrame and SearchBarFrame.Visible then
-			off = off + searchH + 5
+			off = off + searchH + 4
 		end
 		if MultiActionsBar and MultiActionsBar.Visible then
-			off = off + multiBarHeight + 5
+			off = off + multiBarHeight + 4
 		end
 		return off
 	end
@@ -259,7 +254,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				count += 1
 				local h = child.Size.Y.Offset
 				if h <= 0 then
-					h = 30
+					h = 34
 				end
 				total += h
 			end
@@ -279,24 +274,32 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end
 
+	local function getSafeBottomReserve()
+		if Config.Window and Config.Window.LayoutMode == "NewForm" then
+			return 64
+		end
+		return 18
+	end
+
 	local function RecalculateListSize()
 		syncListFrameHeight()
 		local liveScale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
 		MenuScale.Scale = liveScale
 
 		local guiHeight = Config.WindUI.DropdownGui.AbsoluteSize.Y
-		local maxLogicalFromScreen = guiHeight > 0 and math.floor((guiHeight - 36) / liveScale) or 350
-		local MaxHeight = math.clamp(maxLogicalFromScreen, 130, 350)
+		local reservePx = getSafeBottomReserve() + 28
+		local maxLogicalFromScreen = guiHeight > 0 and math.floor((guiHeight - reservePx) / liveScale) or 248
+		local MaxHeight = math.clamp(maxLogicalFromScreen, 130, 248)
 
 		local measuredY = Dropdown.UIElements.UIListLayout.AbsoluteContentSize.Y / liveScale
 		local ContentY = measuredY > 0 and measuredY or getEstimatedContentY()
 		local headerOffset = getHeaderOffset() + (menuPad * 2)
-		local TotalY = math.max(48, math.ceil(ContentY + headerOffset))
+		local TotalY = math.max(46, math.ceil(ContentY + headerOffset))
 
-		local targetWidth = math.max(196, (Dropdown.MenuWidth or 196) + 34)
+		local targetWidth = math.max(226, (Dropdown.MenuWidth or 214) + 28)
 		local guiWidth = Config.WindUI.DropdownGui.AbsoluteSize.X
 		if guiWidth > 0 then
-			local maxLogicalWidth = math.max(150, math.floor((guiWidth - 24) / liveScale))
+			local maxLogicalWidth = math.max(160, math.floor((guiWidth - 24) / liveScale))
 			targetWidth = math.min(targetWidth, maxLogicalWidth)
 		end
 		if TotalY > MaxHeight then
@@ -333,12 +336,13 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 
 		local margin = 12
+		local bottomMargin = getSafeBottomReserve()
 		local gap = math.max(6, math.floor(menuPad * liveScale))
 
 		local screenLeft = guiPos.X + margin
 		local screenRight = guiPos.X + guiSize.X - margin
 		local screenTop = math.max(margin, guiPos.Y + margin)
-		local screenBottom = guiPos.Y + guiSize.Y - margin
+		local screenBottom = guiPos.Y + guiSize.Y - bottomMargin
 
 		local desiredRightX = button.AbsolutePosition.X + button.AbsoluteSize.X
 		local minRightX = screenLeft + menuWidth
@@ -379,19 +383,20 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	local function syncMultiCounter()
 		local count = DropdownModule:GetSelectedCount()
 		if MultiCountText then
-			MultiCountText.Text = tostring(count) .. " sel"
+			MultiCountText.Text = tostring(count) .. " selected"
 		end
+		local showBadge = Dropdown.Multi and count > 0
 		if Dropdown.UIElements.MultiCountBadge and Dropdown.UIElements.MultiCountLabel then
-			local showBadge = Dropdown.Multi and count > 0
 			Dropdown.UIElements.MultiCountBadge.Visible = showBadge
 			Dropdown.UIElements.MultiCountLabel.Text = tostring(count)
-			if Dropdown.UIElements.Dropdown then
-				local tl = Dropdown.UIElements.Dropdown.Frame.Frame.TextLabel
-				local hasDot = Dropdown.UIElements.PillColorDot and Dropdown.UIElements.PillColorDot.Visible
-				local rightReserve = showBadge and 46 or 24
-				local leftReserve = hasDot and 13 or 0
-				tl.Size = UDim2.new(1, -(rightReserve + leftReserve), 1, 0)
-			end
+		end
+		if Dropdown.UIElements.PillInnerPadding then
+			Dropdown.UIElements.PillInnerPadding.PaddingRight = UDim.new(0, showBadge and 50 or 28)
+		end
+		if Dropdown.UIElements.Dropdown then
+			local tl = Dropdown.UIElements.Dropdown.Frame.Frame.TextLabel
+			local hasDot = Dropdown.UIElements.PillColorDot and Dropdown.UIElements.PillColorDot.Visible
+			tl.Size = UDim2.new(1, hasDot and -13 or 0, 1, 0)
 		end
 	end
 
@@ -482,6 +487,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end
 
+	-- Authentic restrained macOS NSMenu row visual (NO loud stacked bordered blue cards!)
 	local function applyTabVisual(tab, animate, isHovered, isKeyFocused)
 		if not tab or not tab.UIElements or not tab.UIElements.TabItem then
 			return
@@ -511,9 +517,9 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		if tab.Locked then
 			setProp(item, { BackgroundTransparency = 1 })
 			setProp(stroke, { Transparency = 1 })
-			setProp(titleLabel, { TextTransparency = 0.62 })
+			setProp(titleLabel, { TextTransparency = 0.64 })
 			if iconObj and iconObj.ImageLabel then
-				setProp(iconObj.ImageLabel, { ImageTransparency = 0.62 })
+				setProp(iconObj.ImageLabel, { ImageTransparency = 0.64 })
 			end
 			setProp(checkIcon, { ImageTransparency = 1 })
 			item.Active = false
@@ -521,33 +527,39 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 
 		item.Active = true
-		if tab.Selected then
+		if isKeyFocused then
 			item.BackgroundColor3 = primary
-			setProp(item, { BackgroundTransparency = isLight and 0.84 or 0.80 })
+			setProp(item, { BackgroundTransparency = isLight and 0.84 or 0.82 })
 			if stroke then
 				stroke.Color = primary
-				setProp(stroke, { Transparency = isLight and 0.64 or 0.58 })
+				setProp(stroke, { Transparency = 0.64 })
 			end
 			setProp(titleLabel, { TextTransparency = 0 })
 			if iconObj and iconObj.ImageLabel then
 				setProp(iconObj.ImageLabel, { ImageTransparency = 0 })
 			end
-			setProp(checkIcon, { ImageTransparency = 0 })
-		elseif isKeyFocused or isHovered then
+			setProp(checkIcon, { ImageTransparency = tab.Selected and 0 or 1 })
+		elseif tab.Selected then
 			item.BackgroundColor3 = isLight and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(255, 255, 255)
-			setProp(item, { BackgroundTransparency = isKeyFocused and (isLight and 0.88 or 0.86) or (isLight and 0.92 or 0.90) })
-			if stroke then
-				stroke.Color = isKeyFocused and primary or (isLight and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(255, 255, 255))
-				setProp(stroke, { Transparency = isKeyFocused and 0.52 or 0.88 })
+			setProp(item, { BackgroundTransparency = isHovered and (isLight and 0.90 or 0.89) or (isLight and 0.93 or 0.92) })
+			setProp(stroke, { Transparency = 1 })
+			setProp(titleLabel, { TextTransparency = 0 })
+			if iconObj and iconObj.ImageLabel then
+				setProp(iconObj.ImageLabel, { ImageTransparency = 0 })
 			end
+			setProp(checkIcon, { ImageTransparency = 0 })
+		elseif isHovered then
+			item.BackgroundColor3 = isLight and Color3.fromRGB(0, 0, 0) or Color3.fromRGB(255, 255, 255)
+			setProp(item, { BackgroundTransparency = isLight and 0.92 or 0.91 })
+			setProp(stroke, { Transparency = 1 })
 			setProp(titleLabel, { TextTransparency = 0.04 })
 			if iconObj and iconObj.ImageLabel then
 				setProp(iconObj.ImageLabel, { ImageTransparency = 0.04 })
 			end
 			setProp(checkIcon, { ImageTransparency = 1 })
 		else
-			local idleTitleTrans = Type == "Dropdown" and 0.16 or 0.04
-			local idleIconTrans = Type == "Dropdown" and 0.18 or 0.04
+			local idleTitleTrans = Type == "Dropdown" and 0.14 or 0.04
+			local idleIconTrans = Type == "Dropdown" and 0.16 or 0.04
 			setProp(item, { BackgroundTransparency = 1 })
 			setProp(stroke, { Transparency = 1 })
 			setProp(titleLabel, { TextTransparency = idleTitleTrans })
@@ -594,8 +606,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				SearchCountLabel.Text = tostring(matched) .. "/" .. tostring(total)
 				SearchCountLabel.Visible = true
 			else
-				SearchCountLabel.Text = tostring(total)
-				SearchCountLabel.Visible = total >= 6
+				SearchCountLabel.Text = ""
+				SearchCountLabel.Visible = false
 			end
 		end
 		if SearchClearBtn then
@@ -630,14 +642,12 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			if tab and tab.UIElements and tab.UIElements.TabItem then
 				local itemName = tab.Name
 				local isLocked = false
-
 				for _, lockedItem in next, lockedItems do
 					if itemName == lockedItem then
 						isLocked = true
 						break
 					end
 				end
-
 				tab.Locked = isLocked
 				applyTabVisual(tab, true)
 			end
@@ -709,7 +719,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		local searchStroke = New("UIStroke", {
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Transparency = 0.82,
+			Transparency = 0.84,
 			ThemeTag = { Color = "Outline" },
 		})
 
@@ -720,17 +730,17 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			Image = searchIconData and searchIconData[1] or "",
 			ImageRectSize = searchIconData and searchIconData[2] and searchIconData[2].ImageRectSize or Vector2.zero,
 			ImageRectOffset = searchIconData and searchIconData[2] and searchIconData[2].ImageRectPosition or Vector2.zero,
-			ImageTransparency = 0.38,
+			ImageTransparency = 0.42,
 			LayoutOrder = 1,
 			ThemeTag = { ImageColor3 = "Text" },
 		})
 
 		SearchTextBox = New("TextBox", {
 			Name = "SearchInput",
-			Size = UDim2.new(1, -66, 1, 0),
+			Size = UDim2.new(1, -64, 1, 0),
 			BackgroundTransparency = 1,
 			Text = "",
-			PlaceholderText = "Search...",
+			PlaceholderText = "Search",
 			TextSize = 12,
 			TextXAlignment = "Left",
 			ClearTextOnFocus = false,
@@ -745,13 +755,14 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 		SearchCountLabel = New("TextLabel", {
 			Name = "MatchCount",
-			Size = UDim2.fromOffset(30, 16),
+			Size = UDim2.fromOffset(28, 16),
 			BackgroundTransparency = 1,
 			Text = "",
 			TextSize = 10,
 			TextXAlignment = "Right",
 			TextTransparency = 0.45,
-			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+			Visible = false,
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 			LayoutOrder = 3,
 			ThemeTag = { TextColor3 = "Text" },
 		})
@@ -801,7 +812,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			New("UIListLayout", {
 				FillDirection = "Horizontal",
 				VerticalAlignment = "Center",
-				Padding = UDim.new(0, 5),
+				Padding = UDim.new(0, 6),
 				SortOrder = "LayoutOrder",
 			}),
 			searchIcon,
@@ -812,11 +823,11 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 		Creator.AddSignal(SearchTextBox.Focused, function()
 			local primary = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
-			Tween(searchStroke, 0.12, { Color = primary, Transparency = 0.25 }):Play()
+			Tween(searchStroke, 0.12, { Color = primary, Transparency = 0.28 }):Play()
 		end)
 		Creator.AddSignal(SearchTextBox.FocusLost, function()
 			local outline = Creator.GetThemeProperty("Outline", Creator.Theme) or Color3.new(1, 1, 1)
-			Tween(searchStroke, 0.14, { Color = outline, Transparency = 0.82 }):Play()
+			Tween(searchStroke, 0.14, { Color = outline, Transparency = 0.84 }):Play()
 		end)
 		Creator.AddSignal(SearchTextBox:GetPropertyChangedSignal("Text"), function()
 			updateFilter(SearchTextBox.Text)
@@ -827,56 +838,60 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end)
 	end
 
+	-- Clean quiet macOS inline Multi-Select toolbar (zero bulky bubble buttons!)
 	local function ensureMultiActionsBar()
 		if not showMultiActions or MultiActionsBar then
 			return
 		end
 
-		local function makeMiniPill(label, width, order, onClick)
-			local btnStroke = New("UIStroke", {
-				Thickness = 1,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Transparency = 0.84,
-				ThemeTag = { Color = "Outline" },
-			})
+		local function makeTextAction(label, width, order, onClick)
 			local btn = New("TextButton", {
 				Name = "Multi_" .. label,
 				Size = UDim2.new(0, width, 1, 0),
-				BackgroundTransparency = 0.90,
+				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				Text = label,
 				TextSize = 11,
-				TextTransparency = 0.15,
+				TextTransparency = 0.34,
 				FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 				AutoButtonColor = false,
 				LayoutOrder = order,
-				ThemeTag = {
-					BackgroundColor3 = "Text",
-					TextColor3 = "Text",
-				},
-			}, {
-				New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-				btnStroke,
+				ThemeTag = { TextColor3 = "Text" },
 			})
 			Creator.AddSignal(btn.MouseEnter, function()
-				Tween(btn, 0.10, { BackgroundTransparency = 0.82, TextTransparency = 0 }):Play()
+				local primary = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
+				Tween(btn, 0.10, { TextColor3 = primary, TextTransparency = 0 }):Play()
 			end)
 			Creator.AddSignal(btn.MouseLeave, function()
-				Tween(btn, 0.10, { BackgroundTransparency = 0.90, TextTransparency = 0.15 }):Play()
+				local textCol = Creator.GetThemeProperty("Text", Creator.Theme) or Color3.new(1, 1, 1)
+				Tween(btn, 0.10, { TextColor3 = textCol, TextTransparency = 0.34 }):Play()
 			end)
 			Creator.AddSignal(btn.MouseButton1Click, onClick)
 			return btn
 		end
 
+		local function makeDotSep(order)
+			return New("TextLabel", {
+				Size = UDim2.fromOffset(8, 16),
+				BackgroundTransparency = 1,
+				Text = "·",
+				TextSize = 11,
+				TextTransparency = 0.62,
+				FontFace = Font.new(Creator.Font, Enum.FontWeight.Bold),
+				LayoutOrder = order,
+				ThemeTag = { TextColor3 = "Text" },
+			})
+		end
+
 		MultiCountText = New("TextLabel", {
 			Name = "SelectedCounter",
-			Size = UDim2.new(1, -148, 1, 0),
+			Size = UDim2.new(1, -138, 1, 0),
 			BackgroundTransparency = 1,
-			Text = "0 sel",
+			Text = "0 selected",
 			TextSize = 10,
 			TextXAlignment = "Right",
-			TextTransparency = 0.42,
-			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+			TextTransparency = 0.46,
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 			LayoutOrder = 10,
 			ThemeTag = { TextColor3 = "Text" },
 		})
@@ -889,28 +904,40 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			ZIndex = 5,
 			Parent = ContentContainer,
 		}, {
-			New("UIListLayout", {
-				FillDirection = "Horizontal",
-				Padding = UDim.new(0, 4),
-				VerticalAlignment = "Center",
-				SortOrder = "LayoutOrder",
+			New("Frame", {
+				Name = "Row",
+				Size = UDim2.new(1, 0, 1, -1),
+				BackgroundTransparency = 1,
+			}, {
+				New("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+				New("UIListLayout", {
+					FillDirection = "Horizontal",
+					Padding = UDim.new(0, 1),
+					VerticalAlignment = "Center",
+					SortOrder = "LayoutOrder",
+				}),
+				makeTextAction("All", 22, 1, function()
+					if DropdownModule.SelectAll then DropdownModule:SelectAll() end
+				end),
+				makeDotSep(2),
+				makeTextAction("Invert", 36, 3, function()
+					if DropdownModule.InvertSelection then DropdownModule:InvertSelection() end
+				end),
+				makeDotSep(4),
+				makeTextAction("Clear", 34, 5, function()
+					if DropdownModule.ClearSelection then DropdownModule:ClearSelection() end
+				end),
+				MultiCountText,
 			}),
-			makeMiniPill("All", 38, 1, function()
-				if DropdownModule.SelectAll then
-					DropdownModule:SelectAll()
-				end
-			end),
-			makeMiniPill("Invert", 46, 2, function()
-				if DropdownModule.InvertSelection then
-					DropdownModule:InvertSelection()
-				end
-			end),
-			makeMiniPill("Clear", 44, 3, function()
-				if DropdownModule.ClearSelection then
-					DropdownModule:ClearSelection()
-				end
-			end),
-			MultiCountText,
+			New("Frame", {
+				Name = "BottomLine",
+				Size = UDim2.new(1, -8, 0, 1),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, 0),
+				BorderSizePixel = 0,
+				BackgroundTransparency = 0.88,
+				ThemeTag = { BackgroundColor3 = "Outline" },
+			}),
 		})
 	end
 
@@ -954,7 +981,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.5),
 						BorderSizePixel = 0,
-						BackgroundTransparency = 0.86,
+						BackgroundTransparency = 0.88,
 						ThemeTag = { BackgroundColor3 = "Outline" },
 					}),
 				})
@@ -962,19 +989,19 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			elseif typeof(Tab) == "table" and Tab.Type == "Header" then
 				local hdr = New("TextLabel", {
 					Name = "Header_" .. tostring(rowOrder),
-					Size = UDim2.new(1, 0, 0, 20),
+					Size = UDim2.new(1, 0, 0, 19),
 					BackgroundTransparency = 1,
-					Text = string.upper(tostring(Tab.Title or "")),
+					Text = tostring(Tab.Title or ""),
 					TextSize = 10,
 					TextXAlignment = "Left",
-					TextTransparency = 0.45,
+					TextTransparency = 0.48,
 					FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
 					LayoutOrder = rowOrder,
 					ThemeTag = { TextColor3 = "Text" },
 					Parent = ScrollList,
 				}, {
 					New("UIPadding", {
-						PaddingLeft = UDim.new(0, 9),
+						PaddingLeft = UDim.new(0, 10),
 						PaddingTop = UDim.new(0, 4),
 					}),
 				})
@@ -997,17 +1024,12 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				if TabMain.Color then
 					SwatchDot = New("Frame", {
 						Name = "ColorSwatch",
-						Size = UDim2.fromOffset(8, 8),
+						Size = UDim2.fromOffset(7, 7),
 						BackgroundColor3 = TabMain.Color,
 						BorderSizePixel = 0,
 						LayoutOrder = 1,
 					}, {
 						New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-						New("UIStroke", {
-							Thickness = 1,
-							Color = Color3.new(1, 1, 1),
-							Transparency = 0.65,
-						}),
 					})
 				end
 
@@ -1017,23 +1039,24 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					local isz = TabMain.IconSize or Element.TabIcon or 15
 					TabIcon.Size = UDim2.fromOffset(isz, isz)
 					if TabIcon.ImageLabel then
-						TabIcon.ImageLabel.ImageTransparency = Type == "Dropdown" and 0.18 or 0.04
+						TabIcon.ImageLabel.ImageTransparency = Type == "Dropdown" and 0.16 or 0.04
 					end
 					TabIcon.LayoutOrder = 2
 					TabMain.UIElements.TabIcon = TabIcon
 				end
 
+				-- Right-aligned trailing slot (Badge + Checkmark aligned cleanly on every row!)
 				local BadgeFrame = nil
 				local badgeWidth = 0
 				if TabMain.Badge and tostring(TabMain.Badge) ~= "" then
 					local bText = tostring(TabMain.Badge)
-					badgeWidth = math.clamp(#bText * 6 + 14, 24, 68)
+					badgeWidth = math.clamp(#bText * 6 + 10, 22, 46)
 					BadgeFrame = New("Frame", {
 						Name = "ItemBadge",
-						Size = UDim2.fromOffset(badgeWidth, 16),
-						BackgroundTransparency = 0.88,
+						Size = UDim2.fromOffset(badgeWidth, 15),
+						BackgroundTransparency = 0.90,
 						BorderSizePixel = 0,
-						LayoutOrder = 900,
+						LayoutOrder = 1,
 						ThemeTag = { BackgroundColor3 = "Text" },
 					}, {
 						New("UICorner", { CornerRadius = UDim.new(0, 99) }),
@@ -1041,8 +1064,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 							Size = UDim2.fromScale(1, 1),
 							BackgroundTransparency = 1,
 							Text = bText,
-							TextSize = 10,
-							TextTransparency = 0.25,
+							TextSize = 9,
+							TextTransparency = 0.30,
 							TextTruncate = "AtEnd",
 							FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
 							ThemeTag = { TextColor3 = "Text" },
@@ -1051,28 +1074,51 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				end
 
 				local CheckIcon = nil
+				local checkSlotW = 0
 				if Type == "Dropdown" and checkIconData then
+					checkSlotW = 14
 					CheckIcon = New("ImageLabel", {
 						Name = "CheckIcon",
-						Size = UDim2.fromOffset(13, 13),
+						Size = UDim2.fromOffset(12, 12),
 						BackgroundTransparency = 1,
 						Image = checkIconData[1],
 						ImageRectSize = checkIconData[2].ImageRectSize,
 						ImageRectOffset = checkIconData[2].ImageRectPosition,
 						ImageTransparency = 1,
-						LayoutOrder = 1000,
-						ThemeTag = {
-							ImageColor3 = "Primary",
-						},
+						LayoutOrder = 2,
+						ThemeTag = { ImageColor3 = "Primary" },
 					})
 					TabMain.UIElements.CheckIcon = CheckIcon
 				end
 
-				local padStep = Element.TabPadding or 8
-				local titleReserve = (SwatchDot and (padStep + 8) or 0)
+				local rightSlotW = (badgeWidth > 0 and badgeWidth or 0)
+					+ (checkSlotW > 0 and checkSlotW or 0)
+					+ ((badgeWidth > 0 and checkSlotW > 0) and 6 or 0)
+
+				local RightSlot = nil
+				if rightSlotW > 0 then
+					RightSlot = New("Frame", {
+						Name = "RightSlot",
+						Size = UDim2.fromOffset(rightSlotW, 18),
+						BackgroundTransparency = 1,
+						LayoutOrder = 999,
+					}, {
+						New("UIListLayout", {
+							FillDirection = "Horizontal",
+							HorizontalAlignment = "Right",
+							VerticalAlignment = "Center",
+							Padding = UDim.new(0, 6),
+							SortOrder = "LayoutOrder",
+						}),
+						BadgeFrame,
+						CheckIcon,
+					})
+				end
+
+				local padStep = 8
+				local titleReserve = (SwatchDot and (padStep + 7) or 0)
 					+ (TabIcon and (padStep + (TabMain.IconSize or Element.TabIcon or 15)) or 0)
-					+ (BadgeFrame and (padStep + badgeWidth) or 0)
-					+ (CheckIcon and (padStep + 13) or 0)
+					+ (rightSlotW > 0 and (padStep + rightSlotW) or 0)
 
 				local tabStroke = New("UIStroke", {
 					Name = "ItemStroke",
@@ -1088,12 +1134,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					Text = tostring(TabMain.Name),
 					TextXAlignment = "Left",
 					FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
-					ThemeTag = {
-						TextColor3 = "Text",
-					},
+					ThemeTag = { TextColor3 = "Text" },
 					TextSize = 13,
 					BackgroundTransparency = 1,
-					TextTransparency = Type == "Dropdown" and 0.16 or 0.04,
+					TextTransparency = Type == "Dropdown" and 0.14 or 0.04,
 					TextTruncate = "AtEnd",
 					LayoutOrder = 1,
 					AutomaticSize = "Y",
@@ -1103,7 +1147,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 				TabMain.UIElements.TabItem = New("TextButton", {
 					Name = "Option_" .. tostring(Index),
-					Size = UDim2.new(1, 0, 0, TabMain.Desc and 0 or 30),
+					Size = UDim2.new(1, 0, 0, TabMain.Desc and 0 or 29),
 					AutomaticSize = TabMain.Desc and "Y" or "None",
 					BackgroundColor3 = Color3.new(1, 1, 1),
 					BackgroundTransparency = 1,
@@ -1124,7 +1168,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 						BackgroundTransparency = 1,
 					}, {
 						TabMain.Desc and New("UISizeConstraint", {
-							MinSize = Vector2.new(0, 32),
+							MinSize = Vector2.new(0, 34),
 						}) or nil,
 						New("UIListLayout", {
 							Padding = UDim.new(0, padStep),
@@ -1134,7 +1178,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 						}),
 						New("UIPadding", {
 							PaddingTop = UDim.new(0, 5),
-							PaddingLeft = UDim.new(0, 9),
+							PaddingLeft = UDim.new(0, 10),
 							PaddingRight = UDim.new(0, 9),
 							PaddingBottom = UDim.new(0, 5),
 						}),
@@ -1152,12 +1196,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 								Text = TabMain.Desc or "",
 								TextXAlignment = "Left",
 								FontFace = Font.new(Creator.Font, Enum.FontWeight.Regular),
-								ThemeTag = {
-									TextColor3 = "Text",
-								},
+								ThemeTag = { TextColor3 = "Text" },
 								TextSize = 11,
 								BackgroundTransparency = 1,
-								TextTransparency = Type == "Dropdown" and 0.46 or 0.34,
+								TextTransparency = Type == "Dropdown" and 0.48 or 0.36,
 								LayoutOrder = 2,
 								AutomaticSize = "Y",
 								TextWrapped = true,
@@ -1171,8 +1213,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 								SortOrder = "LayoutOrder",
 							}),
 						}),
-						BadgeFrame,
-						CheckIcon,
+						RightSlot,
 					}),
 				})
 
@@ -1214,12 +1255,12 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 				if not TabMain.Locked then
 					Creator.AddSignal(TabMain.UIElements.TabItem.MouseEnter, function()
-						if not TabMain.Locked and not TabMain.Selected then
+						if not TabMain.Locked then
 							applyTabVisual(TabMain, true, true, false)
 						end
 					end)
 					Creator.AddSignal(TabMain.UIElements.TabItem.MouseLeave, function()
-						if not TabMain.Locked and not TabMain.Selected then
+						if not TabMain.Locked then
 							applyTabVisual(TabMain, true, false, false)
 						end
 					end)
@@ -1414,12 +1455,11 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		openToken += 1
 		local token = openToken
 
-		-- Frosted condensation backdrop blur behind open dropdown
 		if Dropdown.BackdropBlur ~= false and not backdropHandle then
 			backdropHandle = FrostedGlass.AcquireBackdropBlur(Config.Window, {
-				BlurSize = 8,
+				BlurSize = 9,
 				ZIndex = 910,
-				VeilTransparency = FrostedGlass.IsLightTheme() and 0.56 or 0.54,
+				VeilTransparency = FrostedGlass.IsLightTheme() and 0.44 or 0.46,
 				BlockClicks = false,
 			})
 		end
@@ -1443,7 +1483,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			Size = UDim2.new(1, 0, 1, 0),
 		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		Tween(MenuShadow, 0.18, {
-			ImageTransparency = FrostedGlass.IsLightTheme() and 0.72 or 0.52,
+			ImageTransparency = FrostedGlass.IsLightTheme() and 0.76 or 0.54,
 		}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
 
 		task.spawn(function()
@@ -1497,8 +1537,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end)
 
-	-- Keyboard navigation (Up / Down / Enter / Escape) + Click-outside dismiss
-	Creator.AddSignal(UserInputService.InputBegan, function(Input, gameProcessed)
+	Creator.AddSignal(UserInputService.InputBegan, function(Input)
 		if destroyed then
 			return
 		end

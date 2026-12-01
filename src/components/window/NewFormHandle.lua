@@ -12,9 +12,9 @@ local Tween = Creator.Tween
 local FrostedGlass = require("../ui/FrostedGlass")
 
 local TRAFFIC_COLORS = {
-	Color3.fromHex("#FF5F57"), -- Coral Red (Close / Destroy)
-	Color3.fromHex("#FEBC2E"), -- Solar Amber (Hide / Minimize)
-	Color3.fromHex("#28C840"), -- Emerald Green (Fullscreen / Zoom)
+	Color3.fromHex("#FF5F57"), -- Coral Red (Close)
+	Color3.fromHex("#FEBC2E"), -- Solar Amber (Hide)
+	Color3.fromHex("#28C840"), -- Emerald Green (Fullscreen)
 }
 
 local function resolveHandleIcon(sfName, fallback)
@@ -37,10 +37,10 @@ end
 function NewFormHandleModule.New(Window, NewFormDragBar)
 	FrostedGlass.PreloadGlassAssets()
 
-	-- Top-Center Dynamic Glass Pill (• • •) -> Frosted 2-Line Action Pill (ZERO CanvasGroups!)
+	-- Special Top-Center Dynamic Glass Bar (• • •) -> Frosted 2-Line Action Pill (ZERO CanvasGroups!)
 	local NewFormHandleRoot = New("Frame", {
 		Name = "NewFormWindowHandle",
-		Size = UDim2.new(1, 0, 0, 56),
+		Size = UDim2.new(1, 0, 0, 58),
 		Position = UDim2.new(0, 0, 0, 0),
 		BackgroundTransparency = 1,
 		Visible = Window.LayoutMode == "NewForm",
@@ -48,17 +48,17 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		Parent = Window.UIElements.Main.Main,
 	})
 
-	local REST_PILL_W, REST_PILL_H = 50, 16
-	local HOVER_PILL_W, HOVER_PILL_H = 62, 18
-	local TRAY_W, TRAY_H = 138, 30
+	local REST_PILL_W, REST_PILL_H = 62, 19
+	local HOVER_PILL_W, HOVER_PILL_H = 76, 21
+	local TRAY_W, TRAY_H = 152, 32
 
 	local nfDots = {}
 	local function makeDot(order)
 		local dot = New("Frame", {
 			Name = "Dot" .. tostring(order),
 			Size = UDim2.fromOffset(5, 5),
-			BackgroundColor3 = Color3.fromHex("#B6BECB"),
-			BackgroundTransparency = 0.20,
+			BackgroundColor3 = Color3.fromHex("#CBD3E0"),
+			BackgroundTransparency = 0.14,
 			BorderSizePixel = 0,
 			LayoutOrder = order,
 			ZIndex = 4,
@@ -74,41 +74,64 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		VerticalAlignment = "Center",
 		HorizontalAlignment = "Center",
 		SortOrder = "LayoutOrder",
-		Padding = UDim.new(0, 5),
+		Padding = UDim.new(0, 6),
 	})
 
 	local DotsTopGlint = New("Frame", {
 		Name = "TopGlint",
-		Size = UDim2.new(1, -16, 0, 1),
+		Size = UDim2.new(1, -18, 0, 1),
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 1),
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.72,
+		BackgroundTransparency = 0.68,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, {
 		New("UIGradient", {
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.25, 0.2),
+				NumberSequenceKeypoint.new(0.22, 0.2),
 				NumberSequenceKeypoint.new(0.5, 0),
-				NumberSequenceKeypoint.new(0.75, 0.2),
+				NumberSequenceKeypoint.new(0.78, 0.2),
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 		}),
 	})
 
+	-- Subtle floating shadow directly under the resting • • • glass bar
+	local DotsShadow = New("ImageLabel", {
+		Name = "DotsShadow",
+		Size = UDim2.fromOffset(REST_PILL_W + 18, REST_PILL_H + 14),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 2),
+		BackgroundTransparency = 1,
+		Image = "rbxassetid://8992230677",
+		ImageColor3 = Color3.new(0, 0, 0),
+		ImageTransparency = 0.78,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(99, 99, 99, 99),
+		ZIndex = 1,
+	})
+
+	-- Resting capsule: crisp frosted glass with 2-line Fresnel rim (1px gap via Inset=2)
 	local DotsPill = New("Frame", {
 		Name = "DotsPill",
 		Size = UDim2.fromOffset(REST_PILL_W, REST_PILL_H),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundColor3 = Color3.fromRGB(24, 27, 34),
-		BackgroundTransparency = 0.68,
+		BackgroundTransparency = 0.42,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+		New("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(224, 230, 240)),
+			}),
+		}),
 		DotsTopGlint,
 		New("Frame", {
 			Name = "DotsRow",
@@ -123,17 +146,17 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		}),
 	})
 
-	-- Signature 2-line optical bevel on the resting • • • capsule
 	local DotsDoubleStroke = FrostedGlass.ApplyDoubleStroke(DotsPill, 99, {
 		Variant = "Handle",
 		InnerZIndex = 5,
+		Inset = 2,
 	})
 
 	local DotsHitArea = New("TextButton", {
 		Name = "DotsHitArea",
-		Size = UDim2.fromOffset(82, 24),
+		Size = UDim2.fromOffset(92, 26),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 3),
+		Position = UDim2.new(0.5, 0, 0, 5),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Text = "",
@@ -142,6 +165,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		ZIndex = 122,
 		Parent = NewFormHandleRoot,
 	}, {
+		DotsShadow,
 		DotsPill,
 	})
 
@@ -150,7 +174,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		Name = "NewFormControlTrayShadow",
 		Size = UDim2.fromOffset(TRAY_W + 28, TRAY_H + 22),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -2),
+		Position = UDim2.new(0.5, 0, 0, -1),
 		BackgroundTransparency = 1,
 		Image = "rbxassetid://8992230677",
 		ImageColor3 = Color3.new(0, 0, 0),
@@ -190,7 +214,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 
 		local btn = New("TextButton", {
 			Name = name,
-			Size = UDim2.fromOffset(26, 22),
+			Size = UDim2.fromOffset(28, 22),
 			BackgroundColor3 = accentCol,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -311,15 +335,15 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		ZIndex = 8,
 	}, {
 		New("UIPadding", {
-			PaddingLeft = UDim.new(0, 6),
-			PaddingRight = UDim.new(0, 6),
+			PaddingLeft = UDim.new(0, 8),
+			PaddingRight = UDim.new(0, 8),
 		}),
 		New("UIListLayout", {
 			FillDirection = "Horizontal",
 			VerticalAlignment = "Center",
 			HorizontalAlignment = "Center",
 			SortOrder = "LayoutOrder",
-			Padding = UDim.new(0, 4),
+			Padding = UDim.new(0, 5),
 		}),
 		DestroyTrayBtn,
 		HideTrayBtn,
@@ -328,13 +352,13 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		KeybindTrayBtn,
 	})
 
-	-- PURE NATIVE Frame (ZERO CanvasGroup!) with Frosted Condensation Surface + 2-Line Bevel
+	-- PURE NATIVE Frame (ZERO CanvasGroup!) with Clean Frosted Mirror Glass + 2-Line Bevel
 	local ControlTray = New("Frame", {
 		Name = "NewFormControlTray",
 		Size = UDim2.fromOffset(TRAY_W, TRAY_H),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -4),
-		BackgroundColor3 = Color3.fromRGB(24, 27, 34),
+		Position = UDim2.new(0.5, 0, 0, -2),
+		BackgroundColor3 = Color3.fromRGB(22, 24, 30),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
@@ -352,6 +376,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		Variant = "Handle",
 		LayerZIndex = 2,
 		InnerZIndex = 12,
+		Inset = 2,
 		StartHidden = true,
 	})
 
@@ -361,23 +386,28 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 	local function setDotsVisual(engaged, duration)
 		local dur = duration or 0.16
 		local light = FrostedGlass.IsLightTheme()
-		local restDotCol = light and Color3.fromHex("#6C7280") or Color3.fromHex("#B6BECB")
-		local restBgT = light and 0.56 or 0.68
-		local activeBgT = light and 0.30 or 0.42
+		local restDotCol = light and Color3.fromHex("#646B78") or Color3.fromHex("#CBD3E0")
+		local restBgT = light and 0.30 or 0.42
+		local activeBgT = light and 0.14 or 0.22
 
-		DotsDoubleStroke:SetHover(engaged and 0.9 or 0, dur)
+		DotsDoubleStroke:SetHover(engaged and 0.95 or 0, dur)
 		Tween(DotsPill, dur, {
 			Size = engaged and UDim2.fromOffset(HOVER_PILL_W, HOVER_PILL_H) or UDim2.fromOffset(REST_PILL_W, REST_PILL_H),
 			BackgroundTransparency = engaged and activeBgT or restBgT,
 		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-		DotsLayout.Padding = UDim.new(0, engaged and 7 or 5)
+		Tween(DotsShadow, dur, {
+			Size = engaged and UDim2.fromOffset(HOVER_PILL_W + 20, HOVER_PILL_H + 16) or UDim2.fromOffset(REST_PILL_W + 18, REST_PILL_H + 14),
+			ImageTransparency = engaged and (light and 0.80 or 0.66) or (light and 0.88 or 0.78),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+		DotsLayout.Padding = UDim.new(0, engaged and 8 or 6)
 
 		for i, dot in ipairs(nfDots) do
 			Tween(dot, dur, {
 				Size = engaged and UDim2.fromOffset(6, 6) or UDim2.fromOffset(5, 5),
 				BackgroundColor3 = engaged and TRAFFIC_COLORS[i] or restDotCol,
-				BackgroundTransparency = engaged and 0.02 or 0.22,
+				BackgroundTransparency = engaged and 0 or 0.14,
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		end
 	end
@@ -388,14 +418,15 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		end
 		local light = FrostedGlass.IsLightTheme()
 		DotsPill.BackgroundColor3 = light and Color3.fromRGB(248, 250, 254) or Color3.fromRGB(24, 27, 34)
-		DotsTopGlint.BackgroundTransparency = light and 0.28 or 0.72
+		DotsTopGlint.BackgroundTransparency = light and 0.24 or 0.68
 		DotsDoubleStroke:ApplyTheme(false)
 		TrayGlass:ApplyTheme(false)
 		TrayDivider.BackgroundColor3 = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
 
 		if not nfHovered and not nfPulling then
-			local restDotCol = light and Color3.fromHex("#6C7280") or Color3.fromHex("#B6BECB")
-			DotsPill.BackgroundTransparency = light and 0.56 or 0.68
+			local restDotCol = light and Color3.fromHex("#646B78") or Color3.fromHex("#CBD3E0")
+			DotsPill.BackgroundTransparency = light and 0.30 or 0.42
+			DotsShadow.ImageTransparency = light and 0.88 or 0.78
 			for _, d in ipairs(nfDots) do
 				d.BackgroundColor3 = restDotCol
 			end
@@ -428,22 +459,22 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		syncFullscreenTrayIcon()
 
 		DotsHitArea.Visible = false
-		DotsHitArea.Position = UDim2.new(0.5, 0, 0, 3)
+		DotsHitArea.Position = UDim2.new(0.5, 0, 0, 5)
 
 		ControlTray.Visible = true
 		TrayShadow.Visible = true
 		local light = FrostedGlass.IsLightTheme()
-		local shadowTargetT = light and 0.80 or 0.62
+		local shadowTargetT = light and 0.78 or 0.58
 		local icoCol = light and Color3.fromHex("#1D1D1F") or Color3.fromHex("#EBEBF0")
 		local icoTargetT = light and 0.10 or 0.06
 		local divTargetT = light and 0.86 or 0.82
 
 		if animate == false then
 			ControlTray.Size = UDim2.fromOffset(TRAY_W, TRAY_H)
-			ControlTray.Position = UDim2.new(0.5, 0, 0, 5)
+			ControlTray.Position = UDim2.new(0.5, 0, 0, 6)
 			TrayScale.Scale = 1
 			TrayGlass:SetVisibleState(true, 0)
-			TrayShadow.Position = UDim2.new(0.5, 0, 0, -2)
+			TrayShadow.Position = UDim2.new(0.5, 0, 0, -1)
 			TrayShadow.ImageTransparency = shadowTargetT
 			TrayDivider.BackgroundTransparency = divTargetT
 			for _, entry in ipairs(trayIconImgs) do
@@ -453,21 +484,21 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 				end
 			end
 		else
-			ControlTray.Size = UDim2.fromOffset(66, 22)
-			ControlTray.Position = UDim2.new(0.5, 0, 0, -2)
-			TrayScale.Scale = 0.90
-			TrayShadow.Position = UDim2.new(0.5, 0, 0, -9)
+			ControlTray.Size = UDim2.fromOffset(72, 22)
+			ControlTray.Position = UDim2.new(0.5, 0, 0, 2)
+			TrayScale.Scale = 0.92
+			TrayShadow.Position = UDim2.new(0.5, 0, 0, -6)
 			TrayShadow.ImageTransparency = 1
 			TrayDivider.BackgroundTransparency = 1
 
 			TrayGlass:SetVisibleState(true, 0.20)
 			Tween(ControlTray, 0.24, {
 				Size = UDim2.fromOffset(TRAY_W, TRAY_H),
-				Position = UDim2.new(0.5, 0, 0, 5),
+				Position = UDim2.new(0.5, 0, 0, 6),
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-			Tween(TrayScale, 0.26, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+			Tween(TrayScale, 0.24, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
 			Tween(TrayShadow, 0.22, {
-				Position = UDim2.new(0.5, 0, 0, -2),
+				Position = UDim2.new(0.5, 0, 0, -1),
 				ImageTransparency = shadowTargetT,
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			Tween(TrayDivider, 0.20, { BackgroundTransparency = divTargetT }):Play()
@@ -492,13 +523,13 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		nfHovered = false
 
 		DotsHitArea.Visible = true
-		DotsHitArea.Position = UDim2.new(0.5, 0, 0, 3)
+		DotsHitArea.Position = UDim2.new(0.5, 0, 0, 5)
 		setDotsVisual(false, animate == false and 0 or 0.16)
 
 		if animate == false or not ControlTray.Visible then
 			ControlTray.Visible = false
 			TrayGlass:SetVisibleState(false, 0)
-			TrayScale.Scale = 0.90
+			TrayScale.Scale = 0.92
 			TrayShadow.Visible = false
 			TrayShadow.ImageTransparency = 1
 			TrayDivider.BackgroundTransparency = 1
@@ -510,10 +541,10 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		else
 			TrayGlass:SetVisibleState(false, 0.15)
 			Tween(ControlTray, 0.16, {
-				Size = UDim2.fromOffset(66, 20),
-				Position = UDim2.new(0.5, 0, 0, -3),
+				Size = UDim2.fromOffset(72, 20),
+				Position = UDim2.new(0.5, 0, 0, 0),
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
-			Tween(TrayScale, 0.16, { Scale = 0.90 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+			Tween(TrayScale, 0.16, { Scale = 0.92 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
 			Tween(TrayShadow, 0.14, { ImageTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
 			Tween(TrayDivider, 0.12, { BackgroundTransparency = 1 }):Play()
 			for _, entry in ipairs(trayIconImgs) do
@@ -561,7 +592,6 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		end
 	end)
 
-	-- Dragging UP on expanded ControlTray tucks it back smoothly
 	local nfTrayDraggingUp = false
 	local nfTrayDragInput = nil
 	local nfTrayDragStartY = 0
@@ -587,7 +617,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			end
 			local dy = input.Position.Y - nfPullStartY
 			local pullPx = math.clamp(dy, 0, 24)
-			DotsHitArea.Position = UDim2.new(0.5, 0, 0, 3 + math.floor(pullPx * 0.45))
+			DotsHitArea.Position = UDim2.new(0.5, 0, 0, 5 + math.floor(pullPx * 0.45))
 			if dy >= 10 then
 				nfPulling = false
 				nfPullInput = nil
@@ -619,7 +649,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 				nfPulling = false
 				nfPullInput = nil
 				if not nfTrayExpanded then
-					Tween(DotsHitArea, 0.18, { Position = UDim2.new(0.5, 0, 0, 3) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					Tween(DotsHitArea, 0.18, { Position = UDim2.new(0.5, 0, 0, 5) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 					setDotsVisual(nfHovered, 0.14)
 				end
 			end

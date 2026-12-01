@@ -22,7 +22,7 @@ local Element = {
 
 -- =========================================================================
 -- EXACT 45-DEGREE INSCRIBED TRIANGLE + 360-DEGREE HUE RING GEOMETRY
---   Must match assets/colorwheel_ring.png, colortriangle_hue.png & shade.png
+--   Matches assets/colorwheel_ring.png, colortriangle_hue.png & shade.png
 -- =========================================================================
 local R_IN = 0.376
 local R_OUT = 0.482
@@ -59,7 +59,6 @@ local function triangleBarycentric(px, py)
 	return wC, wW, wB
 end
 
--- Exact clamped barycentric projection: any normalized (px, py) -> exact (S, V) in [0, 1]
 local function pointToTriangleSV(px, py)
 	local wC, wW, wB = triangleBarycentric(px, py)
 	if wC < 0 or wW < 0 or wB < 0 then
@@ -92,7 +91,6 @@ local function pointToTriangleSV(px, py)
 	return S, V
 end
 
--- Exact inverse: (S, V) -> normalized (x, y) inside the 45° triangle
 local function svToTriangleXY(S, V)
 	local wC = V * S
 	local wW = V * (1 - S)
@@ -110,7 +108,6 @@ local function xyToRingHue(nx, ny)
 	return ((ang - ANG_C) / (math.pi * 2)) % 1
 end
 
--- Expose pure geometry helpers for automated testing & precision verification
 Element._PointToTriangleSV = pointToTriangleSV
 Element._SVToTriangleXY = svToTriangleXY
 Element._HueToRingXY = hueToRingXY
@@ -208,7 +205,7 @@ local function persistSavedColors(WindUI, Window, list)
 end
 
 local function createMacThumb(initialX, sizePx)
-	local sz = sizePx or 15
+	local sz = sizePx or 14
 	return New("Frame", {
 		Name = "Thumb",
 		Size = UDim2.fromOffset(sz, sz),
@@ -220,68 +217,18 @@ local function createMacThumb(initialX, sizePx)
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		New("UIStroke", {
-			Thickness = 1.2,
+			Thickness = 1.1,
 			Color = Color3.fromHex("#000000"),
 			Transparency = 0.62,
 		}),
 	})
 end
 
-local function makeReadoutPill(parent, labelText, order)
-	local valLabel = New("TextLabel", {
-		Name = "Value",
-		Size = UDim2.new(1, -20, 1, 0),
-		Position = UDim2.fromOffset(18, 0),
-		BackgroundTransparency = 1,
-		Text = "0",
-		TextSize = 11,
-		TextXAlignment = "Right",
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
-		ThemeTag = { TextColor3 = "Text" },
-	})
-
-	New("Frame", {
-		Name = "Readout_" .. labelText,
-		Size = UDim2.new(1, 0, 0, 21),
-		BorderSizePixel = 0,
-		LayoutOrder = order,
-		ThemeTag = {
-			BackgroundColor3 = "LabelBackground",
-			BackgroundTransparency = "LabelBackgroundTransparency",
-		},
-		Parent = parent,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 6) }),
-		New("UIStroke", {
-			Thickness = 1,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Transparency = 0.86,
-			ThemeTag = { Color = "Outline" },
-		}),
-		New("UIPadding", {
-			PaddingLeft = UDim.new(0, 6),
-			PaddingRight = UDim.new(0, 6),
-		}),
-		New("TextLabel", {
-			Size = UDim2.fromOffset(14, 21),
-			BackgroundTransparency = 1,
-			Text = labelText,
-			TextSize = 10,
-			TextTransparency = 0.45,
-			TextXAlignment = "Left",
-			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
-			ThemeTag = { TextColor3 = "Text" },
-		}),
-		valLabel,
-	})
-
-	return valLabel
-end
-
 -- =========================================================================
--- MODE 1: 360° HUE RING + 45° SATURATION-VALUE TRIANGLE (with Spectrum fallback)
+-- MODE 1: CENTERED 360° HUE RING + 45° SATURATION-VALUE TRIANGLE
+--   Pure uncluttered studio centerpiece (zero AI-slop side dashboard!)
 -- =========================================================================
-local function buildWheelMode(parent, Colorpicker, initialColor, initialTransparency, Connections, beginDrag, getPointerPos)
+local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPointerPos)
 	local WheelGroup = New("Frame", {
 		Name = "WheelGroup",
 		Size = UDim2.fromScale(1, 1),
@@ -291,37 +238,17 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 		Parent = parent,
 	})
 
-	-- Left: 156x156 360° Hue Ring + 45° Inscribed Color Triangle
-	local WHEEL_SZ = 156
+	local WHEEL_SZ = 158
 	local WheelStage = New("Frame", {
 		Name = "WheelStage",
 		Size = UDim2.fromOffset(WHEEL_SZ, WHEEL_SZ),
-		Position = UDim2.fromOffset(0, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundTransparency = 1,
 		Active = true,
 		Visible = false,
 		ZIndex = 5,
 		Parent = WheelGroup,
-	})
-
-	-- Subtle recessed frosted ring backing plate behind the wheel
-	New("Frame", {
-		Name = "WheelWell",
-		Size = UDim2.fromScale(0.97, 0.97),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.88,
-		BorderSizePixel = 0,
-		ZIndex = 5,
-		Parent = WheelStage,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		New("UIStroke", {
-			Thickness = 1,
-			Transparency = 0.84,
-			ThemeTag = { Color = "Outline" },
-		}),
 	})
 
 	local RingImg = New("ImageLabel", {
@@ -353,7 +280,6 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 		Parent = WheelStage,
 	})
 
-	-- Circular Hue indicator on the 360° ring
 	local hInitX, hInitY = hueToRingXY(Colorpicker.Hue)
 	local RingCursor = New("Frame", {
 		Name = "HueRingCursor",
@@ -366,11 +292,7 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 		Parent = WheelStage,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		New("UIStroke", {
-			Thickness = 2.2,
-			Color = Color3.new(1, 1, 1),
-			Transparency = 0,
-		}),
+		New("UIStroke", { Thickness = 2.2, Color = Color3.new(1, 1, 1), Transparency = 0 }),
 		New("Frame", {
 			Size = UDim2.new(1, 4, 1, 4),
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -378,15 +300,10 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 			BackgroundTransparency = 1,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIStroke", {
-				Thickness = 1,
-				Color = Color3.new(0, 0, 0),
-				Transparency = 0.55,
-			}),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(0, 0, 0), Transparency = 0.55 }),
 		}),
 	})
 
-	-- Double-ring SV indicator inside the 45° triangle
 	local tInitX, tInitY = svToTriangleXY(Colorpicker.Sat, Colorpicker.Vib)
 	local TriCursor = New("Frame", {
 		Name = "TriangleSVCursor",
@@ -399,11 +316,7 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 		Parent = WheelStage,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		New("UIStroke", {
-			Thickness = 2,
-			Color = Color3.new(1, 1, 1),
-			Transparency = 0,
-		}),
+		New("UIStroke", { Thickness = 2, Color = Color3.new(1, 1, 1), Transparency = 0 }),
 		New("Frame", {
 			Size = UDim2.new(1, 4, 1, 4),
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -411,19 +324,14 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 			BackgroundTransparency = 1,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIStroke", {
-				Thickness = 1,
-				Color = Color3.new(0, 0, 0),
-				Transparency = 0.58,
-			}),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(0, 0, 0), Transparency = 0.58 }),
 		}),
 	})
 
-	-- Clean fallback spectrum (shown only when getcustomasset is unavailable / offline)
+	-- Clean fallback spectrum (only visible if offline / no getcustomasset)
 	local FallbackStage = New("Frame", {
 		Name = "FallbackSpectrumStage",
-		Size = UDim2.fromOffset(WHEEL_SZ, WHEEL_SZ),
-		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Visible = true,
 		ZIndex = 5,
@@ -450,7 +358,7 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 
 	local FallbackSatMap = New("ImageLabel", {
 		Name = "Spectrum",
-		Size = UDim2.new(1, 0, 0, 130),
+		Size = UDim2.new(1, 0, 0, 134),
 		Image = "rbxassetid://4155801252",
 		BackgroundColor3 = Color3.fromHSV(Colorpicker.Hue, 1, 1),
 		BorderSizePixel = 0,
@@ -458,7 +366,7 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 		LayoutOrder = 1,
 		Parent = FallbackStage,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 9) }),
+		New("UICorner", { CornerRadius = UDim.new(0, 8) }),
 		New("UIStroke", {
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -508,7 +416,6 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 	Colorpicker.UIElements.Triangle45Hue = TriHueImg
 	Colorpicker.UIElements.Triangle45Shade = TriShadeImg
 
-	-- Bind 4x Retina Wheel + 45° Triangle assets
 	local loadedFlags = { ring = false, hue = false, shade = false }
 	local function checkWheelReady()
 		if loadedFlags.ring and loadedFlags.hue and loadedFlags.shade then
@@ -541,102 +448,6 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 		end
 	end)
 
-	-- Right Column (78px wide): Split New / Original Preview + H° / S% / V% live readout
-	local SideCol = New("Frame", {
-		Name = "InspectorCol",
-		Size = UDim2.new(1, -(WHEEL_SZ + 10), 1, 0),
-		Position = UDim2.fromOffset(WHEEL_SZ + 10, 0),
-		BackgroundTransparency = 1,
-		ZIndex = 5,
-		Parent = WheelGroup,
-	}, {
-		New("UIListLayout", {
-			FillDirection = "Vertical",
-			Padding = UDim.new(0, 6),
-			SortOrder = "LayoutOrder",
-		}),
-	})
-
-	local NewPreviewFill = New("Frame", {
-		Name = "NewColor",
-		Size = UDim2.new(1, 0, 0.56, 0),
-		BackgroundColor3 = initialColor,
-		BackgroundTransparency = initialTransparency or 0,
-		BorderSizePixel = 0,
-		ZIndex = 2,
-	})
-
-	local OrigPreviewBtn = New("TextButton", {
-		Name = "OriginalColorReset",
-		Size = UDim2.new(1, 0, 0.44, 0),
-		Position = UDim2.new(0, 0, 0.56, 0),
-		BackgroundColor3 = initialColor,
-		BackgroundTransparency = initialTransparency or 0,
-		BorderSizePixel = 0,
-		Text = "ORIG",
-		TextSize = 8,
-		TextTransparency = 0.25,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.Bold),
-		AutoButtonColor = false,
-		ZIndex = 2,
-	})
-
-	-- Contrast-safe label color on Original preview half
-	local origLum = initialColor.R * 0.299 + initialColor.G * 0.587 + initialColor.B * 0.114
-	OrigPreviewBtn.TextColor3 = origLum > 0.56 and Color3.fromRGB(22, 24, 28) or Color3.fromRGB(246, 248, 252)
-
-	New("Frame", {
-		Name = "SplitPreview",
-		Size = UDim2.new(1, 0, 0, 52),
-		BackgroundTransparency = 1,
-		ClipsDescendants = true,
-		LayoutOrder = 1,
-		Parent = SideCol,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 9) }),
-		New("UIStroke", {
-			Thickness = 1,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Transparency = 0.74,
-			ThemeTag = { Color = "Outline" },
-		}),
-		New("ImageLabel", {
-			Image = "rbxassetid://14204231522",
-			ImageTransparency = 0.45,
-			ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(8, 8),
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 1,
-		}),
-		NewPreviewFill,
-		OrigPreviewBtn,
-	})
-
-	table.insert(Connections, OrigPreviewBtn.MouseButton1Click:Connect(function()
-		Colorpicker:SetHSVFromRGB(initialColor)
-		Colorpicker.Transparency = initialTransparency
-		Colorpicker:Update()
-	end))
-
-	local HValLabel = makeReadoutPill(SideCol, "H", 2)
-	local SValLabel = makeReadoutPill(SideCol, "S", 3)
-	local VValLabel = makeReadoutPill(SideCol, "V", 4)
-
-	local degBadge = New("TextLabel", {
-		Name = "TriBadge",
-		Size = UDim2.new(1, 0, 0, 14),
-		BackgroundTransparency = 1,
-		Text = "45° Tri • HSV",
-		TextSize = 9,
-		TextTransparency = 0.46,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
-		LayoutOrder = 5,
-		ThemeTag = { TextColor3 = "Text" },
-		Parent = SideCol,
-	})
-
-	-- Drag updaters for 360° Hue Ring & 45° Triangle
 	local function updateHueRing(input)
 		local px, py = getPointerPos(input)
 		local spanX = math.max(WheelStage.AbsoluteSize.X, 1)
@@ -703,7 +514,7 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 		UpdateTriSV = updateTriSV,
 		UpdateFallbackSatVib = updateFallbackSatVib,
 		UpdateFallbackHue = updateFallbackHue,
-		SyncVisuals = function(Hue, Sat, Vib, currentColor, pureHue, transparency)
+		SyncVisuals = function(Hue, Sat, Vib, currentColor, pureHue)
 			TriHueImg.ImageColor3 = pureHue
 			local rx, ry = hueToRingXY(Hue)
 			RingCursor.Position = UDim2.fromScale(rx, ry)
@@ -717,20 +528,12 @@ local function buildWheelMode(parent, Colorpicker, initialColor, initialTranspar
 			SatCursor.Position = UDim2.new(Sat, 0, 1 - Vib, 0)
 			SatCursor.BackgroundColor3 = currentColor
 			FallbackHueThumb.Position = UDim2.new(Hue, 0, 0.5, 0)
-
-			NewPreviewFill.BackgroundColor3 = currentColor
-			NewPreviewFill.BackgroundTransparency = transparency or 0
-
-			HValLabel.Text = tostring(math.floor(Hue * 360 + 0.5)) .. "°"
-			SValLabel.Text = tostring(math.floor(Sat * 100 + 0.5)) .. "%"
-			VValLabel.Text = tostring(math.floor(Vib * 100 + 0.5)) .. "%"
-			degBadge.Text = "45° Tri • #" .. currentColor:ToHex():upper()
 		end,
 	}
 end
 
 -- =========================================================================
--- MODE 2: APP-GRADE RGB SLIDERS + EDITABLE 0..255 BOXES + LIVE HSV SUMMARY
+-- MODE 2: CLEAN APP-GRADE RGB SLIDERS + EDITABLE 0..255 INPUTS
 -- =========================================================================
 local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPointerPos)
 	local RgbGroup = New("Frame", {
@@ -744,20 +547,14 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 		New("UIListLayout", {
 			FillDirection = "Vertical",
 			VerticalAlignment = "Center",
-			Padding = UDim.new(0, 11),
+			Padding = UDim.new(0, 13),
 			SortOrder = "LayoutOrder",
 		}),
 	})
 
 	local RgbControls = {}
-	local CHANNEL_BADGE_COLORS = {
-		R = Color3.fromHex("#FF453A"),
-		G = Color3.fromHex("#30D158"),
-		B = Color3.fromHex("#0A84FF"),
-	}
-
 	local function createRgbChannelRow(key, order)
-		local thumb = createMacThumb(0, 15)
+		local thumb = createMacThumb(0, 14)
 		local grad = New("UIGradient", {
 			Rotation = 0,
 			Color = ColorSequence.new(Color3.new(0, 0, 0), Color3.new(1, 1, 1)),
@@ -780,7 +577,7 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 			TextSize = 11,
 			TextXAlignment = "Center",
 			ClearTextOnFocus = false,
-			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 			ThemeTag = { TextColor3 = "Text" },
 		})
 
@@ -802,7 +599,7 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 
 		local rail = New("Frame", {
 			Name = "ThumbRail",
-			Size = UDim2.new(1, -15, 1, 0),
+			Size = UDim2.new(1, -14, 1, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			BackgroundTransparency = 1,
@@ -812,14 +609,14 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 
 		local sliderArea = New("Frame", {
 			Name = "Slider_" .. key,
-			Size = UDim2.new(1, -66, 0, 24),
-			Position = UDim2.fromOffset(24, 0),
+			Size = UDim2.new(1, -60, 0, 22),
+			Position = UDim2.fromOffset(18, 0),
 			BackgroundTransparency = 1,
 			Active = true,
 		}, {
 			New("Frame", {
 				Name = "Track",
-				Size = UDim2.new(1, 0, 0, 10),
+				Size = UDim2.new(1, 0, 0, 8),
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				BackgroundColor3 = Color3.new(1, 1, 1),
@@ -830,7 +627,7 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 				New("UIStroke", {
 					Thickness = 1,
 					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					Transparency = 0.80,
+					Transparency = 0.82,
 					ThemeTag = { Color = "Outline" },
 				}),
 			}),
@@ -839,36 +636,28 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 
 		New("Frame", {
 			Name = "Row_" .. key,
-			Size = UDim2.new(1, 0, 0, 24),
+			Size = UDim2.new(1, 0, 0, 22),
 			BackgroundTransparency = 1,
 			LayoutOrder = order,
 			Parent = RgbGroup,
 		}, {
-			New("Frame", {
-				Name = "Badge_" .. key,
-				Size = UDim2.fromOffset(18, 18),
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 0, 0.5, 0),
-				BackgroundColor3 = CHANNEL_BADGE_COLORS[key],
-				BackgroundTransparency = 0.82,
-				BorderSizePixel = 0,
-			}, {
-				New("UICorner", { CornerRadius = UDim.new(0, 5) }),
-				New("TextLabel", {
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 1,
-					Text = key,
-					TextSize = 10,
-					TextColor3 = CHANNEL_BADGE_COLORS[key],
-					FontFace = Font.new(Creator.Font, Enum.FontWeight.Bold),
-				}),
+			New("TextLabel", {
+				Size = UDim2.fromOffset(14, 22),
+				BackgroundTransparency = 1,
+				Text = key,
+				TextSize = 11,
+				TextTransparency = 0.42,
+				TextXAlignment = "Left",
+				FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+				ThemeTag = { TextColor3 = "Text" },
 			}),
 			sliderArea,
 			numFrame,
 		})
 
 		table.insert(Connections, numBox.Focused:Connect(function()
-			Tween(boxStroke, 0.12, { Color = CHANNEL_BADGE_COLORS[key], Transparency = 0.2 }):Play()
+			local primary = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
+			Tween(boxStroke, 0.12, { Color = primary, Transparency = 0.25 }):Play()
 		end))
 		table.insert(Connections, numBox.FocusLost:Connect(function()
 			local outline = Creator.GetThemeProperty("Outline", Creator.Theme) or Color3.new(1, 1, 1)
@@ -893,38 +682,18 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 	createRgbChannelRow("G", 2)
 	createRgbChannelRow("B", 3)
 
-	-- Live CSS / HSV summary pill at bottom of RGB tab
+	-- Quiet borderless HSV readout line
 	local RgbSummaryText = New("TextLabel", {
 		Name = "RgbSummary",
-		Size = UDim2.new(1, -12, 1, 0),
-		Position = UDim2.fromOffset(6, 0),
+		Size = UDim2.new(1, 0, 0, 16),
 		BackgroundTransparency = 1,
-		Text = "rgb(255, 255, 255)  •  H 0°",
+		Text = "H 0°  ·  S 0%  ·  V 100%",
 		TextSize = 10,
-		TextTransparency = 0.34,
+		TextTransparency = 0.48,
 		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
-		ThemeTag = { TextColor3 = "Text" },
-	})
-
-	New("Frame", {
-		Name = "RgbSummaryPill",
-		Size = UDim2.new(1, 0, 0, 24),
-		BorderSizePixel = 0,
 		LayoutOrder = 4,
-		ThemeTag = {
-			BackgroundColor3 = "LabelBackground",
-			BackgroundTransparency = "LabelBackgroundTransparency",
-		},
+		ThemeTag = { TextColor3 = "Text" },
 		Parent = RgbGroup,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 7) }),
-		New("UIStroke", {
-			Thickness = 1,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Transparency = 0.88,
-			ThemeTag = { Color = "Outline" },
-		}),
-		RgbSummaryText,
 	})
 
 	local function updateRgbChannel(channelKey, input)
@@ -977,10 +746,7 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 			)
 
 			RgbSummaryText.Text = string.format(
-				"rgb(%d, %d, %d)  •  H %d°  S %d%%  V %d%%",
-				rgb.R,
-				rgb.G,
-				rgb.B,
+				"H %d°  ·  S %d%%  ·  V %d%%",
 				math.floor(Hue * 360 + 0.5),
 				math.floor(Sat * 100 + 0.5),
 				math.floor(Vib * 100 + 0.5)
@@ -990,7 +756,7 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 end
 
 -- =========================================================================
--- MODE 3: LIVE COLOR HARMONIES + MACOS SYSTEM PALETTE
+-- MODE 3: CLEAN LIVE HARMONIES + MACOS SYSTEM SWATCHES
 -- =========================================================================
 local function buildPaletteMode(parent, Colorpicker, Connections)
 	local PaletteGroup = New("Frame", {
@@ -1003,7 +769,8 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 	}, {
 		New("UIListLayout", {
 			FillDirection = "Vertical",
-			Padding = UDim.new(0, 7),
+			VerticalAlignment = "Center",
+			Padding = UDim.new(0, 8),
 			SortOrder = "LayoutOrder",
 		}),
 	})
@@ -1011,11 +778,11 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 	New("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 12),
 		BackgroundTransparency = 1,
-		Text = "LIVE HARMONIES",
-		TextSize = 9,
+		Text = "Harmonies",
+		TextSize = 10,
 		TextXAlignment = "Left",
 		TextTransparency = 0.46,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 		LayoutOrder = 1,
 		ThemeTag = { TextColor3 = "Text" },
 		Parent = PaletteGroup,
@@ -1023,7 +790,7 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 
 	local HarmonyRow = New("Frame", {
 		Name = "HarmonyRow",
-		Size = UDim2.new(1, 0, 0, 42),
+		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundTransparency = 1,
 		LayoutOrder = 2,
 		Parent = PaletteGroup,
@@ -1032,7 +799,7 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 			FillDirection = "Horizontal",
 			HorizontalAlignment = "Center",
 			VerticalAlignment = "Center",
-			Padding = UDim.new(0, 5),
+			Padding = UDim.new(0, 6),
 			SortOrder = "LayoutOrder",
 		}),
 	})
@@ -1050,22 +817,22 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 		local sc = New("UIScale", { Scale = 1 })
 		local swatch = New("Frame", {
 			Name = "Swatch",
-			Size = UDim2.new(1, 0, 0, 26),
+			Size = UDim2.new(1, 0, 0, 22),
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BorderSizePixel = 0,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(0, 7) }),
+			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
 			New("UIStroke", {
 				Thickness = 1,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Transparency = 0.78,
+				Transparency = 0.80,
 				ThemeTag = { Color = "Outline" },
 			}),
 		})
 
 		local btn = New("TextButton", {
 			Name = "Harmony_" .. def.Name,
-			Size = UDim2.fromOffset(44, 42),
+			Size = UDim2.fromOffset(41, 38),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Text = "",
@@ -1076,12 +843,12 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 			sc,
 			swatch,
 			New("TextLabel", {
-				Size = UDim2.new(1, 0, 0, 13),
-				Position = UDim2.fromOffset(0, 29),
+				Size = UDim2.new(1, 0, 0, 12),
+				Position = UDim2.fromOffset(0, 25),
 				BackgroundTransparency = 1,
 				Text = def.Name,
 				TextSize = 9,
-				TextTransparency = 0.4,
+				TextTransparency = 0.45,
 				FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 				ThemeTag = { TextColor3 = "Text" },
 			}),
@@ -1105,11 +872,11 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 	New("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 12),
 		BackgroundTransparency = 1,
-		Text = "MACOS SYSTEM COLORS",
-		TextSize = 9,
+		Text = "System",
+		TextSize = 10,
 		TextXAlignment = "Left",
 		TextTransparency = 0.46,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 		LayoutOrder = 3,
 		ThemeTag = { TextColor3 = "Text" },
 		Parent = PaletteGroup,
@@ -1117,14 +884,14 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 
 	local GridFrame = New("Frame", {
 		Name = "SystemGrid",
-		Size = UDim2.new(1, 0, 0, 68),
+		Size = UDim2.new(1, 0, 0, 62),
 		BackgroundTransparency = 1,
 		LayoutOrder = 4,
 		Parent = PaletteGroup,
 	}, {
 		New("UIGridLayout", {
-			CellSize = UDim2.fromOffset(30, 30),
-			CellPadding = UDim2.fromOffset(5, 6),
+			CellSize = UDim2.fromOffset(28, 28),
+			CellPadding = UDim2.fromOffset(6, 6),
 			HorizontalAlignment = "Center",
 			SortOrder = "LayoutOrder",
 		}),
@@ -1143,11 +910,11 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 			Parent = GridFrame,
 		}, {
 			sc,
-			New("UICorner", { CornerRadius = UDim.new(0, 7) }),
+			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
 			New("UIStroke", {
 				Thickness = 1,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Transparency = 0.78,
+				Transparency = 0.80,
 				ThemeTag = { Color = "Outline" },
 			}),
 		})
@@ -1176,7 +943,7 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 end
 
 -- =========================================================================
--- MAIN PRO COLORPICKER DIALOG
+-- MAIN PRO COLORPICKER DIALOG (Pixel-aligned, Zero Double-Box Overflow!)
 -- =========================================================================
 function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	FrostedGlass.PreloadColorAssets()
@@ -1218,8 +985,8 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	local ColorpickerFrame = ColorpickerModule.Create(nil, "Dialog", Window, WindUI, Window.UIElements.Main.Main)
 	Colorpicker.ColorpickerFrame = ColorpickerFrame
 
-	-- Pro studio panel geometry (268px wide)
-	local panelWidth = 268
+	-- Compact, balanced macOS NSColorPanel geometry (256px wide)
+	local panelWidth = 256
 	local innerPad = 12
 	local rowGap = 8
 	local contentWidth = panelWidth - (innerPad * 2)
@@ -1235,83 +1002,105 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	local mainContainer = ColorpickerFrame.UIElements.MainContainer
 	local mainCorner = mainContainer:FindFirstChildOfClass("UICorner")
 	if mainCorner then
-		mainCorner.CornerRadius = UDim.new(0, 16)
+		mainCorner.CornerRadius = UDim.new(0, 15)
 	end
-	-- Replace plain Dialog border with Condensation Glass 2-line optical surface
 	local oldStroke = mainContainer:FindFirstChildOfClass("UIStroke")
 	if oldStroke then
 		oldStroke:Destroy()
 	end
 
-	local condensationSurface = FrostedGlass.ApplyCondensationSurface(mainContainer, 16, {
+	-- IMPORTANT: Never place oversized shadow inside AutomaticSize MainContainer!
+	-- Put shadow as a sibling inside FullScreen synced to MainContainer size.
+	local condensationSurface = FrostedGlass.ApplyCondensationSurface(mainContainer, 15, {
 		Variant = "Panel",
 		LayerZIndex = 1,
 		InnerZIndex = 20,
+		Inset = 2,
 		StartHidden = true,
-		BaseTransparency = FrostedGlass.IsLightTheme() and 0.10 or 0.13,
-		FrostTransparency = FrostedGlass.IsLightTheme() and 0.68 or 0.76,
-		SheenTransparency = FrostedGlass.IsLightTheme() and 0.60 or 0.70,
+		BaseTransparency = FrostedGlass.IsLightTheme() and 0.08 or 0.10,
 	})
 	Colorpicker.UIElements.CondensationSurface = condensationSurface
 
-	-- Preserve frosted condensation glass translucency when Dialog:Open() / Dialog:Close() runs
-	local origDialogOpen = ColorpickerFrame.Open
-	function ColorpickerFrame:Open()
-		origDialogOpen(self)
-		task.defer(function()
-			if not cleanedUp and mainContainer and mainContainer.Parent then
-				condensationSurface:SetVisibleState(true, 0.18)
-			end
-		end)
-	end
-	local origDialogClose = ColorpickerFrame.Close
-	function ColorpickerFrame:Close()
-		condensationSurface:SetVisibleState(false, 0.14)
-		return origDialogClose(self)
-	end
-
-	-- Grounded macOS window shadow under frosted dialog
-	New("ImageLabel", {
-		Name = "CondensationShadow",
-		Size = UDim2.new(1, 38, 1, 38),
-		Position = UDim2.new(0.5, 0, 0.5, 8),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		Image = "rbxassetid://8992230677",
-		ImageColor3 = Color3.new(0, 0, 0),
-		ImageTransparency = FrostedGlass.IsLightTheme() and 0.74 or 0.48,
-		ScaleType = Enum.ScaleType.Slice,
-		SliceCenter = Rect.new(99, 99, 99, 99),
-		ZIndex = 0,
-		Parent = mainContainer,
-	})
-
-	-- Frosted condensation mist veil on FullScreen backdrop + ref-counted 3D BlurEffect
-	local backdropBlurHandle = FrostedGlass.AcquireBackdropBlur(Window, {
-		BlurSize = 10,
-		ShowWindowVeil = false,
-	})
+	local dialogShadow = nil
 	if ColorpickerFrame.UIElements.FullScreen then
 		local fs = ColorpickerFrame.UIElements.FullScreen
 		fs.ClipsDescendants = true
+
+		dialogShadow = New("ImageLabel", {
+			Name = "CondensationShadow",
+			Size = UDim2.fromOffset(panelWidth + 36, 330),
+			Position = UDim2.new(0.5, 0, 0.5, 7),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Image = "rbxassetid://8992230677",
+			ImageColor3 = Color3.new(0, 0, 0),
+			ImageTransparency = 1,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(99, 99, 99, 99),
+			ZIndex = 9998,
+			Parent = fs,
+		})
+
+		local function syncShadowBounds()
+			if not dialogShadow or not dialogShadow.Parent or not mainContainer or not mainContainer.Parent then
+				return
+			end
+			local s = mainContainer.AbsoluteSize
+			if s.X > 0 and s.Y > 0 then
+				local liveScale = (Creator.GetLiveScale and Creator.GetLiveScale()) or 1
+				dialogShadow.Size = UDim2.fromOffset(
+					math.floor(s.X / math.max(liveScale, 0.1) + 34),
+					math.floor(s.Y / math.max(liveScale, 0.1) + 34)
+				)
+			end
+		end
+		table.insert(Connections, mainContainer:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncShadowBounds))
+
+		-- Clean uniform micro-frost backdrop veil (ZERO smoky clouds!)
 		local fsFrost = New("ImageLabel", {
 			Name = "BackdropCondensationMist",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Image = "",
-			ImageColor3 = FrostedGlass.IsLightTheme() and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(205, 224, 252),
+			ImageColor3 = FrostedGlass.IsLightTheme() and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(224, 234, 248),
 			ImageTransparency = 1,
 			ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(220, 220),
+			TileSize = UDim2.fromOffset(96, 96),
 			ZIndex = 1,
 			Parent = fs,
 		})
 		FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
 			if not cleanedUp and fsFrost and fsFrost.Parent then
 				fsFrost.Image = assetId
-				Tween(fsFrost, 0.2, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.54 or 0.68 }):Play()
+				Tween(fsFrost, 0.18, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.84 or 0.88 }):Play()
 			end
 		end)
+	end
+
+	local backdropBlurHandle = FrostedGlass.AcquireBackdropBlur(Window, {
+		BlurSize = 10,
+		ShowWindowVeil = false,
+	})
+
+	local origDialogOpen = ColorpickerFrame.Open
+	function ColorpickerFrame:Open()
+		origDialogOpen(self)
+		task.defer(function()
+			if not cleanedUp and mainContainer and mainContainer.Parent then
+				condensationSurface:SetVisibleState(true, 0.18)
+				if dialogShadow and dialogShadow.Parent then
+					Tween(dialogShadow, 0.18, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.78 or 0.54 }):Play()
+				end
+			end
+		end)
+	end
+	local origDialogClose = ColorpickerFrame.Close
+	function ColorpickerFrame:Close()
+		condensationSurface:SetVisibleState(false, 0.14)
+		if dialogShadow and dialogShadow.Parent then
+			Tween(dialogShadow, 0.12, { ImageTransparency = 1 }):Play()
+		end
+		return origDialogClose(self)
 	end
 
 	New("UIListLayout", {
@@ -1327,15 +1116,11 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	local function stopEyedropper(restorePanel)
 		isPicking = false
 		for _, c in next, pickConnections do
-			pcall(function()
-				c:Disconnect()
-			end)
+			pcall(function() c:Disconnect() end)
 		end
 		pickConnections = {}
 		if pickOverlay then
-			pcall(function()
-				pickOverlay:Destroy()
-			end)
+			pcall(function() pickOverlay:Destroy() end)
 			pickOverlay = nil
 		end
 		if restorePanel and not cleanedUp then
@@ -1345,6 +1130,9 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			end
 			if ColorpickerFrame.UIElements.MainContainer then
 				ColorpickerFrame.UIElements.MainContainer.Visible = true
+			end
+			if dialogShadow then
+				dialogShadow.Visible = true
 			end
 		end
 	end
@@ -1366,9 +1154,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			WindUI.CurrentInput = nil
 		end
 		for _, Conn in next, Connections do
-			pcall(function()
-				Conn:Disconnect()
-			end)
+			pcall(function() Conn:Disconnect() end)
 		end
 		Connections = {}
 	end
@@ -1406,10 +1192,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		if isPicking then
 			return
 		end
-		if
-			input.UserInputType ~= Enum.UserInputType.MouseButton1
-			and input.UserInputType ~= Enum.UserInputType.Touch
-		then
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
 		if WindUI.CurrentInput and WindUI.CurrentInput ~= CurInput then
@@ -1423,8 +1206,8 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		updater(input)
 	end
 
-	-- 1. macOS Pro Header: Title + 3-Way Pill Segmented Control [ 45° | RGB | Swatch ]
-	local SEG_W = 42
+	-- 1. Clean Header: Title + Compact Pill Segmented Switch [ Wheel | RGB | Swatch ]
+	local SEG_W = 44
 	local SegThumb = New("Frame", {
 		Name = "Thumb",
 		Size = UDim2.fromOffset(SEG_W, 17),
@@ -1440,7 +1223,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		New("UIStroke", {
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Transparency = 0.84,
+			Transparency = 0.85,
 			ThemeTag = { Color = "SegmentedThumbBorder" },
 		}),
 	})
@@ -1453,7 +1236,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			BackgroundTransparency = 1,
 			Text = label,
 			TextSize = 10,
-			TextTransparency = isDefault and 0 or 0.45,
+			TextTransparency = isDefault and 0 or 0.46,
 			FontFace = Font.new(Creator.Font, isDefault and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium),
 			AutoButtonColor = false,
 			ZIndex = 3,
@@ -1461,9 +1244,9 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		})
 	end
 
-	local WheelTabBtn = makeSegBtn("WheelTab", "45°", 2, true)
+	local WheelTabBtn = makeSegBtn("WheelTab", "Wheel", 2, true)
 	local RgbTabBtn = makeSegBtn("RgbTab", "RGB", 2 + SEG_W, false)
-	local PaletteTabBtn = makeSegBtn("PaletteTab", "Tone", 2 + SEG_W * 2, false)
+	local PaletteTabBtn = makeSegBtn("PaletteTab", "Swatch", 2 + SEG_W * 2, false)
 
 	local ModeSegmented = New("Frame", {
 		Name = "ModeSwitch",
@@ -1498,7 +1281,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	}, {
 		New("TextLabel", {
 			Name = "Title",
-			Size = UDim2.new(1, -(SEG_W * 3 + 10), 1, 0),
+			Size = UDim2.new(1, -(SEG_W * 3 + 12), 1, 0),
 			BackgroundTransparency = 1,
 			Text = Colorpicker.Title,
 			TextSize = 12,
@@ -1511,16 +1294,16 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	})
 	Colorpicker.UIElements.Title = HeaderRow
 
-	-- 2. Fixed-Height Studio Picker Body (156px) — zero jump between 45° Wheel / RGB / Palette
+	-- 2. Fixed-Height Picker Body (160px) — centered Wheel, RGB Sliders, or Swatches
 	local PickerBody = New("Frame", {
 		Name = "PickerBody",
-		Size = UDim2.new(1, 0, 0, 156),
+		Size = UDim2.new(1, 0, 0, 160),
 		BackgroundTransparency = 1,
 		LayoutOrder = 2,
 		Parent = ColorpickerFrame.UIElements.Main,
 	})
 
-	local wheelMode = buildWheelMode(PickerBody, Colorpicker, initialColor, initialTransparency, Connections, beginDrag, getPointerPos)
+	local wheelMode = buildWheelMode(PickerBody, Colorpicker, Connections, beginDrag, getPointerPos)
 	local rgbMode = buildRgbMode(PickerBody, Colorpicker, Connections, beginDrag, getPointerPos)
 	local paletteMode = buildPaletteMode(PickerBody, Colorpicker, Connections)
 
@@ -1545,7 +1328,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		}
 		for _, item in ipairs(tabs) do
 			local active = (mode == item.Key)
-			item.Btn.TextTransparency = active and 0 or 0.45
+			item.Btn.TextTransparency = active and 0 or 0.46
 			item.Btn.FontFace = Font.new(Creator.Font, active and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium)
 		end
 	end
@@ -1560,7 +1343,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	-- 3. Optional Opacity Slider
 	local TransparencySlider, TransparencyDrag, TransparencyColor
 	if IsTransparency then
-		TransparencyDrag = createMacThumb(1 - (Colorpicker.Transparency or 0), 15)
+		TransparencyDrag = createMacThumb(1 - (Colorpicker.Transparency or 0), 14)
 		TransparencyColor = New("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Colorpicker.Default,
@@ -1578,7 +1361,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 
 		TransparencySlider = New("Frame", {
 			Name = "AlphaSliderRow",
-			Size = UDim2.new(1, 0, 0, 18),
+			Size = UDim2.new(1, 0, 0, 16),
 			BackgroundTransparency = 1,
 			Active = true,
 			LayoutOrder = 3,
@@ -1586,7 +1369,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		}, {
 			New("Frame", {
 				Name = "Track",
-				Size = UDim2.new(1, 0, 0, 9),
+				Size = UDim2.new(1, 0, 0, 8),
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				BackgroundTransparency = 1,
@@ -1613,7 +1396,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			}),
 			New("Frame", {
 				Name = "ThumbRail",
-				Size = UDim2.new(1, -15, 1, 0),
+				Size = UDim2.new(1, -14, 1, 0),
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				BackgroundTransparency = 1,
@@ -1623,22 +1406,30 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		})
 	end
 
-	-- 4. Controls Strip: Active Well (reset) + Eyedropper + HEX (+ A%)
+	-- 4. Clean Controls Row: Split New/Old Well (tap to reset) + Eyedropper + HEX (+ A%)
 	local stripGap = 6
-	local wellW = 30
-	local pipetteW = 26
+	local wellW = 34
+	local pipetteW = 24
 	local alphaW = IsTransparency and 46 or 0
 	local hexW = contentWidth - wellW - pipetteW - alphaW - (stripGap * (IsTransparency and 3 or 2))
 
 	local ActiveWellFill = New("Frame", {
 		Name = "Fill",
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.new(0.55, 0, 1, 0),
 		BackgroundColor3 = Colorpicker.Default,
 		BackgroundTransparency = Colorpicker.Transparency or 0,
 		BorderSizePixel = 0,
 		ZIndex = 2,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+	})
+
+	local OriginalWellHalf = New("Frame", {
+		Name = "OriginalHalf",
+		Size = UDim2.new(0.45, 0, 1, 0),
+		Position = UDim2.fromScale(0.55, 0),
+		BackgroundColor3 = initialColor,
+		BackgroundTransparency = initialTransparency or 0,
+		BorderSizePixel = 0,
+		ZIndex = 2,
 	})
 
 	local ActiveWellBtn = New("TextButton", {
@@ -1646,6 +1437,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		Size = UDim2.fromOffset(wellW, 24),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		Text = "",
 		AutoButtonColor = false,
 		LayoutOrder = 1,
@@ -1654,7 +1446,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		New("UIStroke", {
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Transparency = 0.72,
+			Transparency = 0.74,
 			ThemeTag = { Color = "Outline" },
 		}),
 		New("ImageLabel", {
@@ -1665,10 +1457,9 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 1,
-		}, {
-			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 		}),
 		ActiveWellFill,
+		OriginalWellHalf,
 	})
 
 	local PipetteIcon = Creator.Image(
@@ -1679,7 +1470,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		"Colorpicker",
 		true
 	)
-	PipetteIcon.Size = UDim2.fromOffset(13, 13)
+	PipetteIcon.Size = UDim2.fromOffset(12, 12)
 	PipetteIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	PipetteIcon.Position = UDim2.fromScale(0.5, 0.5)
 
@@ -1690,7 +1481,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		Text = "",
 		AutoButtonColor = false,
 		LayoutOrder = 2,
-		BackgroundTransparency = 0.90,
+		BackgroundTransparency = 0.91,
 		ThemeTag = { BackgroundColor3 = "Outline" },
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
@@ -1704,10 +1495,10 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	})
 
 	table.insert(Connections, PipetteBtn.MouseEnter:Connect(function()
-		Tween(PipetteBtn, 0.1, { BackgroundTransparency = 0.82 }):Play()
+		Tween(PipetteBtn, 0.1, { BackgroundTransparency = 0.83 }):Play()
 	end))
 	table.insert(Connections, PipetteBtn.MouseLeave:Connect(function()
-		Tween(PipetteBtn, 0.1, { BackgroundTransparency = 0.90 }):Play()
+		Tween(PipetteBtn, 0.1, { BackgroundTransparency = 0.91 }):Play()
 	end))
 
 	local function makeInlineInput(initialValue, width, order)
@@ -1751,7 +1542,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 
 		table.insert(Connections, tb.Focused:Connect(function()
 			local primary = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
-			Tween(stroke, 0.12, { Color = primary, Transparency = 0.2 }):Play()
+			Tween(stroke, 0.12, { Color = primary, Transparency = 0.25 }):Play()
 		end))
 		table.insert(Connections, tb.FocusLost:Connect(function()
 			local outline = Creator.GetThemeProperty("Outline", Creator.Theme) or Color3.fromHex("#FFFFFF")
@@ -1791,12 +1582,12 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	})
 	Colorpicker.UIElements.Inputs = ControlsStrip
 
-	-- 5. Hairline Divider + Saved Colors Shelf (9 slots)
+	-- 5. Hairline Divider + Refined 9-Slot Saved Colors Shelf (18px dots)
 	New("Frame", {
 		Name = "SavedDivider",
 		Size = UDim2.new(1, 0, 0, 1),
 		BorderSizePixel = 0,
-		BackgroundTransparency = 0.86,
+		BackgroundTransparency = 0.88,
 		LayoutOrder = 5,
 		ThemeTag = { BackgroundColor3 = "WindowDivider" },
 		Parent = ColorpickerFrame.UIElements.Main,
@@ -1804,7 +1595,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 
 	local SavedShelf = New("Frame", {
 		Name = "SavedShelf",
-		Size = UDim2.new(1, 0, 0, 22),
+		Size = UDim2.new(1, 0, 0, 19),
 		BackgroundTransparency = 1,
 		LayoutOrder = 6,
 		Parent = ColorpickerFrame.UIElements.Main,
@@ -1813,7 +1604,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			FillDirection = "Horizontal",
 			HorizontalAlignment = "Center",
 			VerticalAlignment = "Center",
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 7),
 			SortOrder = "LayoutOrder",
 		}),
 	})
@@ -1840,7 +1631,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 				local slotScale = New("UIScale", { Scale = 1 })
 				local slotBtn = New("TextButton", {
 					Name = "Saved_" .. tostring(i),
-					Size = UDim2.fromOffset(21, 21),
+					Size = UDim2.fromOffset(18, 18),
 					BackgroundColor3 = col,
 					BorderSizePixel = 0,
 					Text = "",
@@ -1853,7 +1644,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 					New("UIStroke", {
 						Thickness = 1,
 						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-						Transparency = 0.78,
+						Transparency = 0.80,
 						ThemeTag = { Color = "Outline" },
 					}),
 				})
@@ -1910,17 +1701,17 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			"Colorpicker",
 			true
 		)
-		PlusIcon.Size = UDim2.fromOffset(11, 11)
+		PlusIcon.Size = UDim2.fromOffset(10, 10)
 		PlusIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 		PlusIcon.Position = UDim2.fromScale(0.5, 0.5)
 
 		local AddBtn = New("TextButton", {
 			Name = "SaveColorBtn",
-			Size = UDim2.fromOffset(21, 21),
+			Size = UDim2.fromOffset(18, 18),
 			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
-			BackgroundTransparency = 0.90,
+			BackgroundTransparency = 0.92,
 			LayoutOrder = filledCount + 1,
 			ThemeTag = { BackgroundColor3 = "Outline" },
 			Parent = SavedShelf,
@@ -1929,17 +1720,17 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			New("UIStroke", {
 				Thickness = 1,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Transparency = 0.82,
+				Transparency = 0.84,
 				ThemeTag = { Color = "Outline" },
 			}),
 			PlusIcon,
 		})
 
 		table.insert(shelfConnections, AddBtn.MouseEnter:Connect(function()
-			Tween(AddBtn, 0.1, { BackgroundTransparency = 0.82 }):Play()
+			Tween(AddBtn, 0.1, { BackgroundTransparency = 0.84 }):Play()
 		end))
 		table.insert(shelfConnections, AddBtn.MouseLeave:Connect(function()
-			Tween(AddBtn, 0.1, { BackgroundTransparency = 0.90 }):Play()
+			Tween(AddBtn, 0.1, { BackgroundTransparency = 0.92 }):Play()
 		end))
 		table.insert(shelfConnections, AddBtn.MouseButton1Click:Connect(function()
 			local currentColor = Color3.fromHSV(Colorpicker.Hue, Colorpicker.Sat, Colorpicker.Vib)
@@ -1960,9 +1751,9 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		for i = filledCount + 2, MAX_SAVED_SLOTS do
 			New("Frame", {
 				Name = "EmptySlot_" .. tostring(i),
-				Size = UDim2.fromOffset(21, 21),
+				Size = UDim2.fromOffset(18, 18),
 				BorderSizePixel = 0,
-				BackgroundTransparency = 0.95,
+				BackgroundTransparency = 0.96,
 				LayoutOrder = i,
 				ThemeTag = { BackgroundColor3 = "Outline" },
 				Parent = SavedShelf,
@@ -1971,7 +1762,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 				New("UIStroke", {
 					Thickness = 1,
 					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					Transparency = 0.89,
+					Transparency = 0.90,
 					ThemeTag = { Color = "Outline" },
 				}),
 			})
@@ -1986,10 +1777,10 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	end))
 	rebuildSavedShelf()
 
-	-- 6. Compact macOS Action Footer (Cancel + Apply)
+	-- 6. Slim macOS Dialog Action Footer (Cancel + Apply)
 	local ButtonsContent = New("Frame", {
 		Name = "Actions",
-		Size = UDim2.new(1, 0, 0, 27),
+		Size = UDim2.new(1, 0, 0, 24),
 		BackgroundTransparency = 1,
 		LayoutOrder = 7,
 		Parent = ColorpickerFrame.UIElements.Main,
@@ -2001,11 +1792,11 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		}),
 	})
 
-	local CancelBtn = CreateButton("Cancel", nil, closeCancel, "Secondary", ButtonsContent, nil, false, 99)
+	local CancelBtn = CreateButton("Cancel", nil, closeCancel, "Secondary", ButtonsContent, nil, false, 7)
 	CancelBtn.Size = UDim2.new(0.5, -3, 1, 0)
 	CancelBtn.AutomaticSize = "None"
 
-	local ApplyBtn = CreateButton("Apply", nil, closeApply, "Primary", ButtonsContent, nil, false, 99)
+	local ApplyBtn = CreateButton("Apply", nil, closeApply, "Primary", ButtonsContent, nil, false, 7)
 	ApplyBtn.Size = UDim2.new(0.5, -3, 1, 0)
 	ApplyBtn.AutomaticSize = "None"
 
@@ -2029,7 +1820,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		local currentColor = Color3.fromHSV(Hue, Sat, Vib)
 		local pureHue = Color3.fromHSV(Hue, 1, 1)
 
-		wheelMode.SyncVisuals(Hue, Sat, Vib, currentColor, pureHue, Colorpicker.Transparency)
+		wheelMode.SyncVisuals(Hue, Sat, Vib, currentColor, pureHue)
 		rgbMode.SyncVisuals(Hue, Sat, Vib, currentColor)
 		paletteMode.SyncVisuals(Hue, Sat, Vib)
 
@@ -2144,6 +1935,9 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 
 		if ColorpickerFrame.UIElements.MainContainer then
 			ColorpickerFrame.UIElements.MainContainer.Visible = false
+		end
+		if dialogShadow then
+			dialogShadow.Visible = false
 		end
 		if ColorpickerFrame.UIElements.FullScreen then
 			ColorpickerFrame.UIElements.FullScreen.BackgroundTransparency = 1
@@ -2330,7 +2124,6 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		end
 	end))
 
-	-- Escape key dismiss + click outside backdrop dismiss
 	table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
 		if isPicking or cleanedUp then return end
 		if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.Escape then
@@ -2393,7 +2186,7 @@ function Element:New(Config)
 		Tags = Config.Tags,
 	})
 
-	-- Pro macOS Capsule NSColorWell with 2-line optical bezel
+	-- Clean macOS Capsule NSColorWell with crisp 2-line optical bezel
 	local SwatchFill = New("Frame", {
 		Name = "SwatchFill",
 		Size = UDim2.fromScale(1, 1),
@@ -2443,6 +2236,7 @@ function Element:New(Config)
 	local wellDoubleStroke = FrostedGlass.ApplyDoubleStroke(Colorpicker.UIElements.Colorpicker, 99, {
 		Variant = "Pill",
 		InnerZIndex = 4,
+		Inset = 2,
 	})
 	if Creator.OnThemeChange then
 		Creator:OnThemeChange(function()

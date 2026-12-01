@@ -15,7 +15,7 @@ local Element = {
 	MenuCorner = 14,
 	MenuPadding = 6,
 	TabPadding = 8,
-	SearchBarHeight = 30,
+	SearchBarHeight = 28,
 	TabIcon = 15,
 }
 
@@ -60,7 +60,7 @@ function Element:New(Config)
 		Locked = Config.Locked or false,
 		LockedTitle = Config.LockedTitle,
 		Values = valuesList,
-		MenuWidth = Config.MenuWidth or 196,
+		MenuWidth = Config.MenuWidth or 214,
 		Value = Config.Value,
 		DefaultValue = cloneValue(Config.Value),
 		AllowNone = Config.AllowNone,
@@ -79,7 +79,7 @@ function Element:New(Config)
 		Opened = false,
 		Tabs = {},
 
-		Width = Config.Width or 146,
+		Width = Config.Width or 154,
 	}
 
 	if Dropdown.Multi and not Dropdown.Value then
@@ -109,8 +109,9 @@ function Element:New(Config)
 
 	if not isMenu then
 		-- =====================================================================
-		-- MACOS PRO CAPSULE PILL TRIGGER (Corner 99 + Double-Line Fresnel Stroke)
-		-- Preserves .Frame.Frame.TextLabel path for 100% backward compatibility
+		-- MACOS PRO CAPSULE PILL TRIGGER (Corner 99 + True 2-Line Fresnel Stroke)
+		-- IMPORTANT: Inner bevel ring lives in pillHolder (NOT inside innerPill's
+		-- UIListLayout) so text & dot stay cleanly padded inside the capsule!
 		-- =====================================================================
 		local pillColorDot = New("Frame", {
 			Name = "ColorDot",
@@ -121,11 +122,6 @@ function Element:New(Config)
 			LayoutOrder = 1,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIStroke", {
-				Thickness = 1,
-				Color = Color3.new(1, 1, 1),
-				Transparency = 0.65,
-			}),
 		})
 
 		local valueTextLabel = New("TextLabel", {
@@ -133,7 +129,7 @@ function Element:New(Config)
 			BackgroundTransparency = 1,
 			TextSize = 12,
 			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
-			Size = UDim2.new(1, -24, 1, 0),
+			Size = UDim2.new(1, 0, 1, 0),
 			TextXAlignment = "Left",
 			TextTruncate = "AtEnd",
 			LayoutOrder = 2,
@@ -141,6 +137,11 @@ function Element:New(Config)
 				TextColor3 = "Text",
 			},
 			Text = "--",
+		})
+
+		local innerPadding = New("UIPadding", {
+			PaddingLeft = UDim.new(0, 11),
+			PaddingRight = UDim.new(0, 28),
 		})
 
 		local multiCountLabel = New("TextLabel", {
@@ -155,13 +156,13 @@ function Element:New(Config)
 
 		local multiCountBadge = New("Frame", {
 			Name = "MultiCountBadge",
-			Size = UDim2.fromOffset(18, 15),
-			Position = UDim2.new(1, -25, 0.5, 0),
+			Size = UDim2.fromOffset(18, 16),
+			Position = UDim2.new(1, -27, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
 			BorderSizePixel = 0,
-			BackgroundTransparency = 0.12,
+			BackgroundTransparency = 0.14,
 			Visible = false,
-			ZIndex = 4,
+			ZIndex = 5,
 			ThemeTag = { BackgroundColor3 = "Primary" },
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
@@ -174,7 +175,7 @@ function Element:New(Config)
 			ImageRectOffset = DropdownIconData and DropdownIconData[2] and DropdownIconData[2].ImageRectPosition or Vector2.zero,
 			ImageRectSize = DropdownIconData and DropdownIconData[2] and DropdownIconData[2].ImageRectSize or Vector2.zero,
 			Size = UDim2.fromOffset(10, 10),
-			Position = UDim2.new(0.5, 0, 0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.5),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundTransparency = 1,
 			ThemeTag = { ImageColor3 = "Text" },
@@ -183,48 +184,22 @@ function Element:New(Config)
 		local popBadge = New("Frame", {
 			Name = "PopUpBadge",
 			Size = UDim2.fromOffset(18, 18),
-			Position = UDim2.new(1, -4, 0.5, 0),
+			Position = UDim2.new(1, -5, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
 			BorderSizePixel = 0,
-			BackgroundTransparency = 0.86,
-			ZIndex = 4,
+			BackgroundTransparency = 0.88,
+			ZIndex = 5,
 			ThemeTag = { BackgroundColor3 = "Text" },
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIStroke", {
-				Thickness = 1,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Transparency = 0.86,
-				ThemeTag = { Color = "Outline" },
-			}),
 			popBadgeIcon,
-		})
-
-		local pillGlint = New("Frame", {
-			Name = "TopGlint",
-			Size = UDim2.new(1, -22, 0, 1),
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 1),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.78,
-			BorderSizePixel = 0,
-			ZIndex = 3,
-		}, {
-			New("UIGradient", {
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 1),
-					NumberSequenceKeypoint.new(0.25, 0.15),
-					NumberSequenceKeypoint.new(0.5, 0),
-					NumberSequenceKeypoint.new(0.75, 0.15),
-					NumberSequenceKeypoint.new(1, 1),
-				}),
-			}),
 		})
 
 		local innerPill = New("Frame", {
 			Name = "Frame",
 			Size = UDim2.fromScale(1, 1),
 			BorderSizePixel = 0,
+			ClipsDescendants = true,
 			ZIndex = 1,
 			ThemeTag = {
 				BackgroundColor3 = "LabelBackground",
@@ -232,17 +207,7 @@ function Element:New(Config)
 			},
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-			New("UIGradient", {
-				Rotation = 90,
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(238, 242, 248)),
-				}),
-			}),
-			New("UIPadding", {
-				PaddingLeft = UDim.new(0, 11),
-				PaddingRight = UDim.new(0, 8),
-			}),
+			innerPadding,
 			New("UIListLayout", {
 				FillDirection = "Horizontal",
 				Padding = UDim.new(0, 6),
@@ -254,28 +219,29 @@ function Element:New(Config)
 			valueTextLabel,
 		})
 
-		-- Apply authentic 2-line optical Fresnel stroke around Corner-99 pill
-		local pillDoubleStroke = FrostedGlass.ApplyDoubleStroke(innerPill, 99, {
-			Variant = "Pill",
-			InnerZIndex = 3,
-		})
-
 		local pillHolder = New("Frame", {
 			Name = "Frame",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 		}, {
 			innerPill,
-			pillGlint,
 			multiCountBadge,
 			popBadge,
+		})
+
+		-- True 2-line stroke (outer line on innerPill, inner line with 1px gap on pillHolder — ZERO UIListLayout conflict!)
+		local pillDoubleStroke = FrostedGlass.ApplyDoubleStroke(innerPill, 99, {
+			Variant = "Pill",
+			InnerParent = pillHolder,
+			InnerZIndex = 3,
+			Inset = 2,
 		})
 
 		local pillScale = New("UIScale", { Scale = 1 })
 
 		Dropdown.UIElements.Dropdown = New("TextButton", {
 			Name = "MacProDropdownPill",
-			Size = UDim2.new(0, Dropdown.Width, 0, 26),
+			Size = UDim2.new(0, Dropdown.Width, 0, 28),
 			Position = UDim2.new(1, 0, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
 			BackgroundTransparency = 1,
@@ -291,6 +257,7 @@ function Element:New(Config)
 		})
 
 		Dropdown.UIElements.PillInner = innerPill
+		Dropdown.UIElements.PillInnerPadding = innerPadding
 		Dropdown.UIElements.PillDoubleStroke = pillDoubleStroke
 		Dropdown.UIElements.PopUpBadge = popBadge
 		Dropdown.UIElements.PopUpBadgeIcon = popBadgeIcon
@@ -302,9 +269,7 @@ function Element:New(Config)
 			if not innerPill or not innerPill.Parent then
 				return
 			end
-			local isLight = FrostedGlass.IsLightTheme()
 			pillDoubleStroke:ApplyTheme(false)
-			pillGlint.BackgroundTransparency = isLight and 0.25 or 0.78
 		end
 		syncPillTheme()
 		if Creator.OnThemeChange then
@@ -317,10 +282,10 @@ function Element:New(Config)
 				Tween(popBadge, 0.14, { BackgroundColor3 = primary, BackgroundTransparency = 0.14 }):Play()
 				Tween(popBadgeIcon, 0.14, { ImageColor3 = Color3.new(1, 1, 1) }):Play()
 				pillDoubleStroke:SetHover(1.0, 0.14)
-				Tween(pillDoubleStroke.OuterStroke, 0.14, { Color = primary, Transparency = 0.34 }):Play()
+				Tween(pillDoubleStroke.OuterStroke, 0.14, { Color = primary, Transparency = 0.30 }):Play()
 			else
 				local textCol = Creator.GetThemeProperty("Text", Creator.Theme) or Color3.new(1, 1, 1)
-				Tween(popBadge, 0.14, { BackgroundColor3 = textCol, BackgroundTransparency = 0.86 }):Play()
+				Tween(popBadge, 0.14, { BackgroundColor3 = textCol, BackgroundTransparency = 0.88 }):Play()
 				Tween(popBadgeIcon, 0.14, { ImageColor3 = textCol }):Play()
 				pillDoubleStroke:SetHover(0, 0.14)
 				pillDoubleStroke:ApplyTheme(true)
@@ -332,14 +297,14 @@ function Element:New(Config)
 				return
 			end
 			if not Dropdown.Opened then
-				Tween(popBadge, 0.12, { BackgroundTransparency = 0.76 }):Play()
+				Tween(popBadge, 0.12, { BackgroundTransparency = 0.78 }):Play()
 				pillDoubleStroke:SetHover(0.7, 0.12)
 			end
 		end)
 		Creator.AddSignal(Dropdown.UIElements.Dropdown.MouseLeave, function()
 			Tween(pillScale, 0.12, { Scale = 1 }):Play()
 			if not Dropdown.Opened then
-				Tween(popBadge, 0.12, { BackgroundTransparency = 0.86 }):Play()
+				Tween(popBadge, 0.12, { BackgroundTransparency = 0.88 }):Play()
 				pillDoubleStroke:SetHover(0, 0.12)
 			end
 		end)

@@ -15,16 +15,16 @@ local Tween = Creator.Tween
 
 local BASE_ASSET_URL = "https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/main/assets/"
 
-local ASSET_VERSION = "v1"
+local ASSET_VERSION = "v2"
 
--- Shared session cache across reloads
+-- Shared session cache across reloads (version-keyed so updated PNGs invalidate stale cache)
 local function getGlobalCache()
 	local ok, env = pcall(function()
 		return getgenv and getgenv()
 	end)
 	if ok and type(env) == "table" then
-		env.__WindUI_ProAssets = env.__WindUI_ProAssets or {}
-		return env.__WindUI_ProAssets
+		env.__WindUI_ProAssets_v2 = env.__WindUI_ProAssets_v2 or {}
+		return env.__WindUI_ProAssets_v2
 	end
 	FrostedGlass._LocalCache = FrostedGlass._LocalCache or {}
 	return FrostedGlass._LocalCache
@@ -165,23 +165,28 @@ function FrostedGlass.PreloadGlassAssets()
 end
 
 -- =========================================================================
--- DOUBLE-LINE OPTICAL BEVEL STROKE ("Stroke 2 Line")
---   Line 1: Outer Fresnel rim (top-lit vertical gradient)
---   Line 2: 1px inset inner hairline glass ring (subtle specular depth)
+-- DOUBLE-LINE OPTICAL BEVEL STROKE ("Stroke 2 Line" with crisp 1px gap)
+--   Line 1: Outer crisp Fresnel rim on target frame
+--   Line 2: 2px-inset inner optical hairline ring (1px visible gap between
+--           outer and inner strokes). Parented to opts.InnerParent if provided
+--           so it NEVER interferes with any UIListLayout!
 -- =========================================================================
 function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 	opts = opts or {}
 	local isPill = (cornerRadius or 0) >= 90
-	local outerRadius = isPill and UDim.new(0, 99) or UDim.new(0, cornerRadius or 12)
-	local innerRadius = isPill and UDim.new(0, 99) or UDim.new(0, math.max(2, (cornerRadius or 12) - 1))
+	local radius = cornerRadius or 12
+	local inset = opts.Inset or 2
+	local outerRadius = isPill and UDim.new(0, 99) or UDim.new(0, radius)
+	local innerRadius = isPill and UDim.new(0, 99) or UDim.new(0, math.max(2, radius - inset))
 	local innerZ = opts.InnerZIndex or ((frame.ZIndex or 1) + 4)
+	local innerParent = opts.InnerParent or frame
 
 	local outerGrad = New("UIGradient", {
 		Rotation = 90,
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.45, 0.28),
-			NumberSequenceKeypoint.new(1, 0.56),
+			NumberSequenceKeypoint.new(0.45, 0.24),
+			NumberSequenceKeypoint.new(1, 0.48),
 		}),
 	})
 
@@ -190,7 +195,7 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 		Thickness = opts.OuterThickness or 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.new(1, 1, 1),
-		Transparency = opts.StartHidden and 1 or 0.72,
+		Transparency = opts.StartHidden and 1 or 0.66,
 		Parent = frame,
 	}, {
 		outerGrad,
@@ -199,9 +204,9 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 	local innerGrad = New("UIGradient", {
 		Rotation = 90,
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.35, 0.42),
-			NumberSequenceKeypoint.new(1, 0.18),
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.40, 0.36),
+			NumberSequenceKeypoint.new(1, 0.20),
 		}),
 	})
 
@@ -210,19 +215,19 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 		Thickness = opts.InnerThickness or 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.new(1, 1, 1),
-		Transparency = opts.StartHidden and 1 or 0.84,
+		Transparency = opts.StartHidden and 1 or 0.80,
 	}, {
 		innerGrad,
 	})
 
 	local innerRing = New("Frame", {
 		Name = "ProInnerBevelRing",
-		Size = UDim2.new(1, -2, 1, -2),
-		Position = UDim2.fromOffset(1, 1),
+		Size = UDim2.new(1, -(inset * 2), 1, -(inset * 2)),
+		Position = UDim2.fromOffset(inset, inset),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = innerZ,
-		Parent = frame,
+		Parent = innerParent,
 	}, {
 		New("UICorner", { CornerRadius = innerRadius }),
 		innerStroke,
@@ -241,22 +246,22 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 		local boost = ctrl._hoverBoost
 		if opts.Variant == "Pill" then
 			if isLight then
-				return math.clamp(0.76 - boost * 0.20, 0.35, 0.96), math.clamp(0.54 - boost * 0.16, 0.20, 0.96)
+				return math.clamp(0.70 - boost * 0.22, 0.34, 0.96), math.clamp(0.40 - boost * 0.16, 0.16, 0.96)
 			else
-				return math.clamp(0.70 - boost * 0.22, 0.28, 0.96), math.clamp(0.84 - boost * 0.14, 0.50, 0.96)
+				return math.clamp(0.62 - boost * 0.24, 0.24, 0.96), math.clamp(0.80 - boost * 0.18, 0.44, 0.96)
 			end
 		elseif opts.Variant == "Handle" then
 			if isLight then
-				return math.clamp(0.72 - boost * 0.18, 0.36, 0.96), math.clamp(0.56 - boost * 0.14, 0.24, 0.96)
+				return math.clamp(0.68 - boost * 0.20, 0.32, 0.96), math.clamp(0.42 - boost * 0.16, 0.18, 0.96)
 			else
-				return math.clamp(0.68 - boost * 0.22, 0.30, 0.96), math.clamp(0.82 - boost * 0.16, 0.48, 0.96)
+				return math.clamp(0.60 - boost * 0.24, 0.24, 0.96), math.clamp(0.78 - boost * 0.18, 0.42, 0.96)
 			end
 		else
 			-- Popover / Dialog panel
 			if isLight then
-				return math.clamp(0.78 - boost * 0.14, 0.40, 0.96), math.clamp(0.45 - boost * 0.10, 0.22, 0.96)
+				return math.clamp(0.72 - boost * 0.14, 0.38, 0.96), math.clamp(0.36 - boost * 0.10, 0.18, 0.96)
 			else
-				return math.clamp(0.66 - boost * 0.16, 0.30, 0.96), math.clamp(0.83 - boost * 0.12, 0.52, 0.96)
+				return math.clamp(0.62 - boost * 0.16, 0.28, 0.96), math.clamp(0.80 - boost * 0.14, 0.46, 0.96)
 			end
 		end
 	end
@@ -265,10 +270,10 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 		local isLight = FrostedGlass.IsLightTheme()
 		if opts.Variant == "Pill" or opts.Variant == "Handle" then
 			outerStroke.Color = isLight and Color3.fromHex("#1D1D1F") or Color3.fromHex("#DCE6F5")
-			innerStroke.Color = isLight and Color3.fromHex("#FFFFFF") or Color3.fromHex("#88A4C8")
+			innerStroke.Color = isLight and Color3.fromHex("#FFFFFF") or Color3.fromHex("#A8C0E0")
 		else
 			outerStroke.Color = isLight and Color3.fromHex("#2C2C32") or Color3.fromHex("#D8E4F8")
-			innerStroke.Color = isLight and Color3.fromHex("#FFFFFF") or Color3.fromHex("#9CB4D8")
+			innerStroke.Color = isLight and Color3.fromHex("#FFFFFF") or Color3.fromHex("#ACC2E2")
 		end
 
 		if ctrl._hidden then
@@ -323,9 +328,9 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 end
 
 -- =========================================================================
--- FROSTED CONDENSATION MIRROR SURFACE ("Hiệu ứng gương ngưng tụ")
---   Zero CanvasGroups! Pure native Frame + async-cached velvety frost grain
---   + diagonal cooled-mirror sheen + 1px TopMeniscus + 2-line Fresnel rim.
+-- CLEAN MICRO-FROST MIRROR SURFACE ("Kính ngưng tụ" — Zero Smoke Clouds!)
+--   Zero CanvasGroups! Pure native Frame + ultra-fine uniform silica grain
+--   + silky diagonal mirror refraction + 1px TopMeniscus + 2-line Fresnel rim.
 -- =========================================================================
 function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 	opts = opts or {}
@@ -357,11 +362,11 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		New("UICorner", { CornerRadius = UDim.new(0, isPill and 99 or radius) }),
 	})
 
-	-- Subtle fallback optical mist sheen (visible immediately even before PNG cache resolves)
+	-- Clean diagonal satin reflection fallback (visible before/without PNG load)
 	local fallbackGlaze = New("Frame", {
 		Name = "MirrorGlazeFallback",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(236, 244, 255),
+		BackgroundColor3 = Color3.fromRGB(242, 247, 255),
 		BackgroundTransparency = startHidden and 1 or 0.94,
 		BorderSizePixel = 0,
 		ZIndex = layerZ,
@@ -370,34 +375,35 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		New("UIGradient", {
 			Rotation = 128,
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.15),
-				NumberSequenceKeypoint.new(0.32, 0.72),
-				NumberSequenceKeypoint.new(0.55, 0.94),
-				NumberSequenceKeypoint.new(0.80, 0.78),
-				NumberSequenceKeypoint.new(1, 0.42),
+				NumberSequenceKeypoint.new(0, 0.25),
+				NumberSequenceKeypoint.new(0.35, 0.78),
+				NumberSequenceKeypoint.new(0.65, 0.96),
+				NumberSequenceKeypoint.new(1, 0.60),
 			}),
 		}),
 	})
 
+	-- Ultra-fine uniform micro-frost silica grain (ZERO cloudy blotches)
 	local frostGrain = New("ImageLabel", {
 		Name = "CondensationFrostGrain",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Image = "",
-		ImageColor3 = Color3.fromRGB(238, 246, 255),
+		ImageColor3 = Color3.fromRGB(240, 246, 255),
 		ImageTransparency = 1,
 		ScaleType = Enum.ScaleType.Tile,
-		TileSize = UDim2.fromOffset(192, 192),
+		TileSize = UDim2.fromOffset(96, 96),
 		ZIndex = layerZ,
 		Parent = glassClip,
 	})
 
+	-- Silky diagonal mirror sheen overlay
 	local mirrorSheen = New("ImageLabel", {
 		Name = "CondensationMirrorSheen",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Image = "",
-		ImageColor3 = Color3.fromRGB(244, 250, 255),
+		ImageColor3 = Color3.fromRGB(246, 250, 255),
 		ImageTransparency = 1,
 		ScaleType = Enum.ScaleType.Stretch,
 		ZIndex = layerZ + 1,
@@ -411,7 +417,7 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 1),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = startHidden and 1 or 0.76,
+		BackgroundTransparency = startHidden and 1 or 0.74,
 		BorderSizePixel = 0,
 		ZIndex = layerZ + 2,
 		Parent = glassClip,
@@ -430,6 +436,7 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 	local doubleStroke = FrostedGlass.ApplyDoubleStroke(frame, radius, {
 		Variant = opts.Variant or "Panel",
 		InnerZIndex = opts.InnerZIndex or (layerZ + 8),
+		Inset = opts.Inset or 2,
 		StartHidden = startHidden,
 	})
 
@@ -449,21 +456,21 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 	local function getVisualTargets(isLight)
 		if opts.Variant == "Handle" then
 			return {
-				bgColor = isLight and Color3.fromRGB(248, 250, 254) or Color3.fromRGB(24, 27, 34),
-				bgT = isLight and 0.12 or 0.14,
-				frostT = isLight and 0.76 or 0.84,
-				sheenT = isLight and 0.68 or 0.78,
-				glazeT = isLight and 0.86 or 0.92,
-				meniscusT = isLight and 0.25 or 0.72,
+				bgColor = isLight and Color3.fromRGB(248, 250, 254) or Color3.fromRGB(22, 24, 30),
+				bgT = isLight and 0.10 or 0.12,
+				frostT = isLight and 0.86 or 0.90,
+				sheenT = isLight and 0.72 or 0.82,
+				glazeT = isLight and 0.88 or 0.94,
+				meniscusT = isLight and 0.25 or 0.70,
 			}
 		end
 		return {
-			bgColor = isLight and Color3.fromRGB(246, 249, 254) or Color3.fromRGB(22, 25, 32),
-			bgT = opts.BaseTransparency or (isLight and 0.11 or 0.13),
-			frostT = opts.FrostTransparency or (isLight and 0.74 or 0.83),
-			sheenT = opts.SheenTransparency or (isLight and 0.66 or 0.78),
-			glazeT = isLight and 0.88 or 0.93,
-			meniscusT = isLight and 0.22 or 0.74,
+			bgColor = isLight and Color3.fromRGB(246, 249, 254) or Color3.fromRGB(21, 23, 29),
+			bgT = opts.BaseTransparency or (isLight and 0.08 or 0.10),
+			frostT = opts.FrostTransparency or (isLight and 0.84 or 0.89),
+			sheenT = opts.SheenTransparency or (isLight and 0.70 or 0.82),
+			glazeT = isLight and 0.90 or 0.94,
+			meniscusT = isLight and 0.22 or 0.72,
 		}
 	end
 
@@ -474,9 +481,9 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		local isLight = FrostedGlass.IsLightTheme()
 		local t = getVisualTargets(isLight)
 		frame.BackgroundColor3 = t.bgColor
-		frostGrain.ImageColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 234, 255)
-		mirrorSheen.ImageColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(230, 242, 255)
-		fallbackGlaze.BackgroundColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(225, 238, 255)
+		frostGrain.ImageColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(230, 238, 252)
+		mirrorSheen.ImageColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(238, 245, 255)
+		fallbackGlaze.BackgroundColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(235, 243, 255)
 		doubleStroke:ApplyTheme(animate)
 
 		if not surface._visible then
@@ -552,7 +559,6 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		end
 	end
 
-	-- Async bind condensation frost & sheen PNG assets
 	FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
 		if not frostGrain or not frostGrain.Parent then
 			return
@@ -561,7 +567,7 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		surface._frostLoaded = true
 		if surface._visible then
 			local t = getVisualTargets(FrostedGlass.IsLightTheme())
-			Tween(frostGrain, 0.20, { ImageTransparency = t.frostT }):Play()
+			Tween(frostGrain, 0.18, { ImageTransparency = t.frostT }):Play()
 		end
 	end)
 
@@ -573,7 +579,7 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		surface._sheenLoaded = true
 		if surface._visible then
 			local t = getVisualTargets(FrostedGlass.IsLightTheme())
-			Tween(mirrorSheen, 0.20, { ImageTransparency = t.sheenT }):Play()
+			Tween(mirrorSheen, 0.18, { ImageTransparency = t.sheenT }):Play()
 		end
 	end)
 
@@ -582,10 +588,9 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 end
 
 -- =========================================================================
--- REF-COUNTED BACKDROP BLUR + FROSTED WINDOW SCRIM
---   Blurs the 3D scene behind Roblox UI (Lighting BlurEffect, smooth 0 -> 9)
---   AND lays a frosted condensation mist veil over the UI behind the open
---   Dropdown / Colorpicker so background elements recede cleanly!
+-- REF-COUNTED BACKDROP BLUR + CLEAN UNIFORM FROSTED VEIL (Zero Smoke!)
+--   Blurs the 3D scene via Lighting.BlurEffect + lays a smooth, even satin
+--   frosted glass veil with ultra-fine micro-frost grain over the UI behind.
 -- =========================================================================
 local activeBlurCount = 0
 local blurEffect = nil
@@ -622,10 +627,9 @@ end
 
 function FrostedGlass.AcquireBackdropBlur(Window, opts)
 	opts = opts or {}
-	local targetBlurSize = opts.BlurSize or 9
+	local targetBlurSize = opts.BlurSize or 10
 	local released = false
 
-	-- 1. Ref-counted 3D Lighting BlurEffect
 	activeBlurCount = activeBlurCount + 1
 	blurCloseToken = blurCloseToken + 1
 	local b = ensureBlurEffect()
@@ -636,7 +640,6 @@ function FrostedGlass.AcquireBackdropBlur(Window, opts)
 		end)
 	end
 
-	-- 2. Localized frosted mist scrim over the WindUI window behind the popover
 	local veil = nil
 	local veilFrost = nil
 	local host = opts.Host
@@ -644,19 +647,19 @@ function FrostedGlass.AcquireBackdropBlur(Window, opts)
 
 	if host and host.Parent and opts.ShowWindowVeil ~= false then
 		local isLight = FrostedGlass.IsLightTheme()
-		local veilColor = isLight and Color3.fromRGB(232, 238, 248) or Color3.fromRGB(10, 13, 20)
-		local targetVeilT = opts.VeilTransparency or (isLight and 0.44 or 0.48)
-		local targetFrostT = isLight and 0.56 or 0.70
+		local veilColor = isLight and Color3.fromRGB(236, 240, 248) or Color3.fromRGB(11, 13, 18)
+		local targetVeilT = opts.VeilTransparency or (isLight and 0.42 or 0.44)
+		local targetFrostT = isLight and 0.84 or 0.88
 
 		veilFrost = New("ImageLabel", {
 			Name = "BackdropFrostMist",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Image = "",
-			ImageColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(206, 222, 248),
+			ImageColor3 = isLight and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(224, 234, 248),
 			ImageTransparency = 1,
 			ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(220, 220),
+			TileSize = UDim2.fromOffset(96, 96),
 			ZIndex = 1,
 		})
 
