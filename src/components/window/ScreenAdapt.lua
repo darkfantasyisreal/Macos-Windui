@@ -203,7 +203,11 @@ function ScreenAdapt.Attach(Window, Config, deps)
 	end
 
 	local function applyAutoSidebar(devClass)
-		if not state.AutoSidebar or Window.LayoutMode ~= "Classic" or lastDevClass == devClass then
+		if Window.LayoutMode == "NewForm" then
+			lastDevClass = nil
+			return
+		end
+		if not state.AutoSidebar or lastDevClass == devClass then
 			lastDevClass = devClass
 			return
 		end

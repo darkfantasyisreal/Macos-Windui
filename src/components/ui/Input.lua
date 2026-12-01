@@ -174,8 +174,8 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 		Size = UDim2.new(1, 0, 1, 0),
 		Name = "Frame",
 		BorderSizePixel = 0,
-		BackgroundColor3 = isCapsule and (isLight and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2B2C32")) or nil,
-		BackgroundTransparency = isCapsule and (isLight and 0.02 or 0.06) or nil,
+		BackgroundColor3 = isCapsule and (isLight and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2C2D33")) or nil,
+		BackgroundTransparency = isCapsule and (isLight and 0.01 or 0.04) or nil,
 		ThemeTag = not isCapsule and {
 			BackgroundColor3 = "LabelBackground",
 			BackgroundTransparency = "LabelBackgroundTransparency",
@@ -188,16 +188,16 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 			Name = "InputStroke",
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Color = isCapsule and (isLight and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")) or nil,
-			Transparency = isCapsule and (isLight and 0.25 or 0.85) or 0.85,
+			Color = isCapsule and (isLight and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")) or nil,
+			Transparency = isCapsule and (isLight and 0.25 or 0.90) or 0.85,
 			ThemeTag = not isCapsule and {
 				Color = "Outline",
 			} or nil,
 		}) or nil,
 		New("UIPadding", {
 			PaddingTop = UDim.new(0, Type ~= "Textarea" and 0 or 9),
-			PaddingLeft = UDim.new(0, isCapsule and 12 or 9),
-			PaddingRight = UDim.new(0, isCapsule and 12 or 9),
+			PaddingLeft = UDim.new(0, isCapsule and 14 or 9),
+			PaddingRight = UDim.new(0, isCapsule and 14 or 9),
 			PaddingBottom = UDim.new(0, Type ~= "Textarea" and 0 or 9),
 		}),
 		New("UIListLayout", {
@@ -235,11 +235,11 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 			end
 			local l = Creator.IsThemeDark and (not Creator.IsThemeDark(Creator.Theme))
 				or (string.find(string.lower(tostring(Creator.Theme or "")), "light", 1, true) ~= nil)
-			InputInner.BackgroundColor3 = l and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2B2C32")
-			InputInner.BackgroundTransparency = l and 0.02 or 0.06
+			InputInner.BackgroundColor3 = l and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2C2D33")
+			InputInner.BackgroundTransparency = l and 0.01 or 0.04
 			if capsStroke then
-				capsStroke.Color = l and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")
-				capsStroke.Transparency = l and 0.25 or 0.85
+				capsStroke.Color = l and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
+				capsStroke.Transparency = l and 0.25 or 0.90
 			end
 		end)
 	end

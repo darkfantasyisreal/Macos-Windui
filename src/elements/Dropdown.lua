@@ -257,10 +257,10 @@ function Element:New(Config)
 				return
 			end
 			local light = isLightTheme()
-			local bg = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2B2C32")
-			local bgT = light and 0.02 or 0.06
-			local strokeCol = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")
-			local strokeT = light and 0.25 or 0.86
+			local bg = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2C2D33")
+			local bgT = light and 0.01 or 0.04
+			local strokeCol = light and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
+			local strokeT = light and 0.25 or 0.90
 			if Dropdown.Opened then
 				strokeCol = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
 				strokeT = 0.28
@@ -289,8 +289,8 @@ function Element:New(Config)
 				Tween(chevronIcon, 0.18, { Rotation = 180, ImageTransparency = 0 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 				Tween(pillStroke, 0.14, { Color = primary, Transparency = 0.28 }):Play()
 			else
-				local strokeCol = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")
-				local strokeT = light and 0.25 or 0.86
+				local strokeCol = light and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
+				local strokeT = light and 0.25 or 0.90
 				Tween(chevronIcon, 0.16, { Rotation = 0, ImageTransparency = 0.16 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 				Tween(pillStroke, 0.14, { Color = strokeCol, Transparency = strokeT }):Play()
 			end

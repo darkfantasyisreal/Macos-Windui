@@ -2234,7 +2234,7 @@ end
 
 function Element._CreatePaletteWell(opts)
 	local wellW = opts.Width or 48
-	local wellH = opts.Height or 24
+	local wellH = opts.Height or 26
 	local initColor = opts.Color or Color3.new(1, 1, 1)
 	local initTrans = opts.Transparency
 
@@ -2268,9 +2268,9 @@ function Element._CreatePaletteWell(opts)
 		or Creator.Icon("palette")
 	local PaletteIcon = New("ImageLabel", {
 		Name = "PaletteIcon",
-		Size = UDim2.fromOffset(14, 14),
+		Size = UDim2.fromOffset(15, 15),
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 7, 0.5, 0),
+		Position = UDim2.new(0, 8, 0.5, 0),
 		BackgroundTransparency = 1,
 		Image = paletteData and paletteData[1] or "",
 		ImageRectOffset = paletteData and paletteData[2] and paletteData[2].ImageRectPosition or Vector2.zero,
@@ -2284,7 +2284,7 @@ function Element._CreatePaletteWell(opts)
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = isLightTheme() and Color3.fromHex("#C8CCD6") or Color3.fromHex("#FFFFFF"),
-		Transparency = isLightTheme() and 0.25 or 0.78,
+		Transparency = isLightTheme() and 0.28 or 0.88,
 	})
 
 	local SwatchScale = New("UIScale", { Scale = 1 })
@@ -2327,7 +2327,7 @@ function Element._CreatePaletteWell(opts)
 		end
 		local light = isLightTheme()
 		WellStroke.Color = light and Color3.fromHex("#C8CCD6") or Color3.fromHex("#FFFFFF")
-		WellStroke.Transparency = light and 0.25 or 0.78
+		WellStroke.Transparency = light and 0.28 or 0.88
 		syncVisual(SwatchFill.BackgroundColor3, SwatchFill.BackgroundTransparency)
 	end
 	if Creator.OnThemeChange then

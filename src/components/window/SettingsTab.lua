@@ -656,46 +656,45 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			New("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.45, BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 		})
 
-		-- Tahoe Top Floating Capsule Tab Track Preview
-		local miniTahoeBar = New("Frame", {
-			Name = "MiniTahoeBar",
-			Size = UDim2.new(1, -12, 0, 11),
-			Position = UDim2.new(0.5, 0, 0, 4),
-			AnchorPoint = Vector2.new(0.5, 0),
-			BackgroundTransparency = 1,
+		-- Tahoe Floating Inset Left Sidebar Preview
+		local miniTahoeSidebar = New("Frame", {
+			Name = "MiniTahoeSidebar",
+			Size = UDim2.new(0, 40, 1, -8),
+			Position = UDim2.fromOffset(4, 4),
+			BackgroundColor3 = Color3.fromHex("#252730"),
+			BorderSizePixel = 0,
 			Visible = false,
 			ZIndex = 5,
 			Parent = miniWin,
 		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 5) }),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.88 }),
 			New("Frame", {
 				Name = "Dots",
-				Size = UDim2.fromOffset(18, 6),
-				Position = UDim2.new(0, 0, 0.5, 0),
-				AnchorPoint = Vector2.new(0, 0.5),
+				Size = UDim2.fromOffset(16, 5),
+				Position = UDim2.fromOffset(4, 4),
 				BackgroundTransparency = 1,
 			}, {
 				New("UIListLayout", { FillDirection = "Horizontal", VerticalAlignment = "Center", Padding = UDim.new(0, 2) }),
-				New("Frame", { Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#FF5F57"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
-				New("Frame", { Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#FEBC2E"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
-				New("Frame", { Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#28C840"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+				New("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.fromHex("#FF5F57"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+				New("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.fromHex("#FEBC2E"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+				New("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.fromHex("#28C840"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 			}),
 			New("Frame", {
-				Name = "CapsuleTrack",
-				Size = UDim2.fromOffset(78, 10),
-				Position = UDim2.fromScale(0.5, 0.5),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				BackgroundColor3 = Color3.fromHex("#2C2E36"),
+				Name = "ActiveTab",
+				Size = UDim2.new(1, -8, 0, 7),
+				Position = UDim2.fromOffset(4, 13),
+				BackgroundColor3 = Color3.fromHex("#0A84FF"),
 				BorderSizePixel = 0,
-			}, {
-				New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-				New("Frame", {
-					Size = UDim2.fromOffset(26, 7),
-					Position = UDim2.new(0, 2, 0.5, 0),
-					AnchorPoint = Vector2.new(0, 0.5),
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BorderSizePixel = 0,
-				}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
-			}),
+			}, { New("UICorner", { CornerRadius = UDim.new(0, 3) }) }),
+			New("Frame", {
+				Name = "IdleTab",
+				Size = UDim2.new(1, -8, 0, 7),
+				Position = UDim2.fromOffset(4, 23),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.88,
+				BorderSizePixel = 0,
+			}, { New("UICorner", { CornerRadius = UDim.new(0, 3) }) }),
 		})
 
 		-- Mini Content Cards inside Window
@@ -843,7 +842,7 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			MiniTopbar = miniTopbar,
 			MiniSidebar = miniSidebar,
 			MiniDots = miniDots,
-			MiniTahoeBar = miniTahoeBar,
+			MiniTahoeSidebar = miniTahoeSidebar,
 			MiniBody = miniBody,
 			MiniDock = miniDock,
 			DockLayout = dockLayout,
@@ -883,8 +882,9 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 		previewRefs.MiniSidebar.Visible = isClassic
 		previewRefs.MiniDots.Visible = isNF
 		previewRefs.MiniDock.Visible = isNF
-		if previewRefs.MiniTahoeBar then
-			previewRefs.MiniTahoeBar.Visible = isTahoe
+		if previewRefs.MiniTahoeSidebar then
+			previewRefs.MiniTahoeSidebar.Visible = isTahoe
+			previewRefs.MiniTahoeSidebar.BackgroundColor3 = pal.Sidebar
 		end
 
 		if isNF then
@@ -924,9 +924,9 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			previewRefs.StatusBadge.Text = "NewForm · " .. navPos
 		elseif isTahoe then
 			Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(166, 76) }):Play()
-			previewRefs.MiniBody.Size = UDim2.new(1, -14, 1, -22)
-			previewRefs.MiniBody.Position = UDim2.fromOffset(7, 19)
-			previewRefs.StatusBadge.Text = "Tahoe · Top Pill"
+			previewRefs.MiniBody.Size = UDim2.new(1, -54, 1, -16)
+			previewRefs.MiniBody.Position = UDim2.fromOffset(48, 12)
+			previewRefs.StatusBadge.Text = "Tahoe · Floating Sidebar"
 		else
 			local sbW = (sideMode == "IconOnly") and 16 or 42
 			Tween(previewRefs.MiniSidebar, 0.20, { Size = UDim2.new(0, sbW, 1, -14) }):Play()
@@ -943,7 +943,7 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 	if Window.SetLayoutMode then
 		chromeSection:Segmented({
 			Title = "Layout Mode",
-			Desc = "Tahoe (top capsule tabs), NewForm (floating dock), or Classic (Sidebar)",
+			Desc = "Tahoe (floating sidebar), NewForm (floating dock), or Classic (attached sidebar)",
 			Values = { "Tahoe", "NewForm", "Classic" },
 			Value = Window.LayoutMode or "Classic",
 			Flag = Options.LayoutModeFlag or "_WindUI_LayoutMode",

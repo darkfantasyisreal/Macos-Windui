@@ -2034,34 +2034,48 @@ local function createManager()
 			})
 
 			make("Frame", {
-				Name = "MiniTahoeHeaderPill",
-				Size = UDim2.fromOffset(72, 10),
-				Position = UDim2.new(0.5, 0, 0, 5),
-				AnchorPoint = Vector2.new(0.5, 0),
+				Name = "MiniTahoeSidebar",
+				Size = UDim2.new(0, 34, 1, -8),
+				Position = UDim2.fromOffset(4, 4),
 				BackgroundColor3 = meta.SidebarBg,
-				BackgroundTransparency = 0.08,
+				BackgroundTransparency = 0.04,
 				BorderSizePixel = 0,
 				ZIndex = 3,
 				Parent = miniWin,
 			}, {
-				make("UICorner", { CornerRadius = UDim.new(0, 99) }),
+				make("UICorner", { CornerRadius = UDim.new(0, 4) }),
+				make("UIStroke", {
+					Thickness = 1,
+					Color = meta.BorderColor,
+					Transparency = meta.IsLight and 0.85 or 0.88,
+				}),
 				make("Frame", {
-					Size = UDim2.fromOffset(26, 7),
-					Position = UDim2.new(0, 2, 0.5, 0),
-					AnchorPoint = Vector2.new(0, 0.5),
-					BackgroundColor3 = meta.TextColor,
+					Name = "Dots",
+					Size = UDim2.fromOffset(14, 4),
+					Position = UDim2.fromOffset(3, 3),
+					BackgroundTransparency = 1,
+				}, {
+					make("UIListLayout", { FillDirection = "Horizontal", VerticalAlignment = "Center", Padding = UDim.new(0, 2) }),
+					make("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.fromHex("#FF5F57"), BorderSizePixel = 0 }, { make("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+					make("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.fromHex("#FEBC2E"), BorderSizePixel = 0 }, { make("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+					make("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.fromHex("#28C840"), BorderSizePixel = 0 }, { make("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+				}),
+				make("Frame", {
+					Size = UDim2.new(1, -6, 0, 7),
+					Position = UDim2.fromOffset(3, 11),
+					BackgroundColor3 = Color3.fromHex("#0A84FF"),
 					BackgroundTransparency = 0.14,
 					BorderSizePixel = 0,
 				}, {
-					make("UICorner", { CornerRadius = UDim.new(0, 99) }),
+					make("UICorner", { CornerRadius = UDim.new(0, 3) }),
 				}),
 			})
 
 			for rIdx = 1, 2 do
 				make("Frame", {
 					Name = "MiniTahoeRow" .. rIdx,
-					Size = UDim2.new(1, -14, 0, 14),
-					Position = UDim2.fromOffset(7, 20 + (rIdx - 1) * 18),
+					Size = UDim2.new(1, -46, 0, 14),
+					Position = UDim2.fromOffset(42, 16 + (rIdx - 1) * 18),
 					BackgroundColor3 = meta.ElementBg,
 					BackgroundTransparency = meta.IsLight and 0.04 or 0.08,
 					BorderSizePixel = 0,

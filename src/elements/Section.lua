@@ -329,7 +329,7 @@ function Element:New(Config)
 		local isTahoe = Config.Window and Config.Window.LayoutMode == "Tahoe" and not Section.Box
 		-- Header typography & authentic macOS caption
 		TitleFrame.TextSize = (nf or isTahoe) and 12 or Section.TextSize
-		TitleFrame.TextTransparency = (nf or isTahoe) and 0.30 or Section.TextTransparency
+		TitleFrame.TextTransparency = (nf or isTahoe) and 0.38 or Section.TextTransparency
 		if DescFrame then
 			DescFrame.TextSize = (nf or isTahoe) and 11 or Section.DescTextSize
 			DescFrame.TextTransparency = (nf or isTahoe) and 0.46 or Section.DescTextTransparency
@@ -337,11 +337,16 @@ function Element:New(Config)
 		if TopPadding then
 			TopPadding.PaddingTop = UDim.new(0, (nf or isTahoe) and 2 or 6)
 			TopPadding.PaddingBottom = UDim.new(0, (nf or isTahoe) and 3 or 6)
-			TopPadding.PaddingLeft = UDim.new(0, (nf and 8) or (isTahoe and 14) or 0)
+			TopPadding.PaddingLeft = UDim.new(0, (nf and 8) or (isTahoe and 6) or 0)
 			TopPadding.PaddingRight = UDim.new(0, (nf or isTahoe) and 8 or 0)
 		end
 		local chevSz = (nf or isTahoe) and 11 or Section.IconSize
 		ChevronIconFrame.Size = UDim2.fromOffset(chevSz, chevSz)
+		local chevImg = ChevronIconFrame:FindFirstChildOfClass("ImageLabel")
+		if chevImg then
+			local defT = Creator.GetThemeProperty and Creator.GetThemeProperty("SectionExpandIconTransparency", Creator.Theme)
+			chevImg.ImageTransparency = isTahoe and 0.56 or (defT ~= nil and defT or 0.4)
+		end
 		Main.Outline.Top.Size = UDim2.new(1, 0, 0, 0)
 		Main.Outline.Top.AutomaticSize = "Y"
 
@@ -349,7 +354,7 @@ function Element:New(Config)
 		if not Section.Box then
 			ContentStroke.Enabled = nf and Section.Expandable
 			ContentFrame.ClipsDescendants = nf
-			ContentList.Padding = UDim.new(0, nf and 0 or (isTahoe and 8 or Config.Tab.Gap))
+			ContentList.Padding = UDim.new(0, nf and 0 or (isTahoe and 6 or Config.Tab.Gap))
 			ContentFrame.Size = UDim2.new(1, nf and -2 or 0, 0, 0)
 			if nf and Section.Expandable then
 				local bgT = Creator.GetThemeProperty("ElementBackgroundTransparency", Creator.Theme)

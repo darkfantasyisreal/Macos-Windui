@@ -6,7 +6,7 @@
 
 > **Languages:** [English](#english) | [Tiếng Việt](#tiếng-việt)
 
-A macOS-styled fork of [WindUI](https://github.com/Footagesus/WindUI) for Roblox Luau scripts. Includes offline icon packs (SF Symbols, Lucide, Solar, Craft, Geist, Gravity), **Tahoe** floating capsule header layout, **NewForm** floating NavBar, and **Classic** Sidebar layouts, Classic (`"Old"`) & Modern (`"New"`) KeySystems, responsive **Screen Size UI Adapt**, multi-hub workspace switcher, macOS notifications and Dynamic Island, a keybind HUD, and search overlay.
+A macOS-styled fork of [WindUI](https://github.com/Footagesus/WindUI) for Roblox Luau scripts. Includes offline icon packs (SF Symbols, Lucide, Solar, Craft, Geist, Gravity), **Tahoe** floating inset sidebar layout, **NewForm** floating NavBar, and **Classic** attached Sidebar layouts, Classic (`"Old"`) & Modern (`"New"`) KeySystems, responsive **Screen Size UI Adapt**, multi-hub workspace switcher, macOS notifications and Dynamic Island, a keybind HUD, and search overlay.
 
 ## Quick Start
 
@@ -46,7 +46,7 @@ local Window = WindUI:CreateWindow({
     Size = UDim2.fromOffset(600, 420),
     Transparent = true,
     ScreenAdapt = "Auto",   -- "Auto" | "Compact" | "Standard" | "Large" | "Off" (also Window:SetScreenAdapt / GetScreenAdapt)
-    LayoutMode = "Tahoe",   -- "Tahoe" (capsule tabs) | "NewForm" (floating dock) | "Classic" (sidebar)
+    LayoutMode = "Tahoe",   -- "Tahoe" (floating sidebar) | "NewForm" (floating dock) | "Classic" (attached sidebar)
     SidebarMode = "Full",   -- "Full" or "IconOnly" (defaults to "IconOnly" on touch-only mobile)
     ToggleKey = Enum.KeyCode.RightShift,
 
@@ -401,7 +401,7 @@ local Window = WindUI:CreateWindow({
     Size = UDim2.fromOffset(600, 420),
     Transparent = true,
     ScreenAdapt = "Auto",   -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
-    LayoutMode = "Tahoe",   -- "Tahoe" (tab capsule) | "NewForm" (thanh điều hướng nổi) | "Classic" (sidebar)
+    LayoutMode = "Tahoe",   -- "Tahoe" (sidebar nổi) | "NewForm" (thanh điều hướng nổi) | "Classic" (sidebar gắn viền)
     SidebarMode = "Full",   -- "Full" hoặc "IconOnly" (tự dùng "IconOnly" trên mobile cảm ứng)
     ToggleKey = Enum.KeyCode.RightShift,
     OpenButton = {

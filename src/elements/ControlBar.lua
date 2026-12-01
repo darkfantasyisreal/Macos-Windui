@@ -39,7 +39,7 @@ function Element:New(Config)
 		Items = {},
 		Elements = {},
 		UIElements = {},
-		Height = math.clamp(tonumber(Config.Height) or 48, 38, 60),
+		Height = math.clamp(tonumber(Config.Height) or 46, 38, 60),
 	}
 
 	local lightInit = isLightTheme()
@@ -47,8 +47,8 @@ function Element:New(Config)
 		Name = "BarStroke",
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = lightInit and Color3.fromHex("#DCDFE8") or Color3.fromHex("#FFFFFF"),
-		Transparency = lightInit and 0.35 or 0.88,
+		Color = lightInit and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF"),
+		Transparency = lightInit and 0.45 or 0.93,
 	})
 
 	local BarList = New("UIListLayout", {
@@ -67,8 +67,8 @@ function Element:New(Config)
 	local BarFrame = New("Frame", {
 		Name = "TahoeControlBar",
 		Size = UDim2.new(1, 0, 0, ControlBar.Height),
-		BackgroundColor3 = lightInit and Color3.fromHex("#F2F3F7") or Color3.fromHex("#1C1D20"),
-		BackgroundTransparency = lightInit and 0.04 or 0.06,
+		BackgroundColor3 = lightInit and Color3.fromHex("#F2F3F7") or Color3.fromHex("#1D1E22"),
+		BackgroundTransparency = lightInit and 0.02 or 0.04,
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
 		Parent = Config.Parent,
@@ -92,8 +92,8 @@ function Element:New(Config)
 			return
 		end
 		local l = isLightTheme()
-		BarStroke.Color = l and Color3.fromHex("#DCDFE8") or Color3.fromHex("#FFFFFF")
-		BarStroke.Transparency = l and 0.35 or 0.88
+		BarStroke.Color = l and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF")
+		BarStroke.Transparency = l and 0.45 or 0.93
 	end
 	if Creator.OnThemeChange then
 		local unsub = Creator:OnThemeChange(syncTheme)
@@ -213,10 +213,13 @@ function Element:New(Config)
 			Frame = slot,
 		}
 
-		local _, toggleObj = ToggleUI.New(itemObj.Value, cfg.Icon, 12, slot, function(val)
+		local toggleContainer, toggleObj = ToggleUI.New(itemObj.Value, cfg.Icon, 12, slot, function(val)
 			itemObj.Value = val
 			Creator.SafeCallback(itemObj.Callback, val)
 		end, true, { Window = Config.Window, WindUI = Config.WindUI })
+		if toggleContainer then
+			toggleContainer.LayoutOrder = 2
+		end
 
 		function itemObj:Set(val, isCallback, isInstant)
 			itemObj.Value = val and true or false
@@ -283,7 +286,7 @@ function Element:New(Config)
 		local well = ColorpickerElem._CreatePaletteWell({
 			Name = "BarColorWell",
 			Width = wellW,
-			Height = 24,
+			Height = 26,
 			Color = itemObj.Default,
 			Transparency = itemObj.Transparency,
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -367,8 +370,8 @@ function Element:New(Config)
 		local currentVal = quantize(initVal)
 		local initRatio = calcRatio(currentVal)
 
-		local restThumbW, restThumbH = 26, 15
-		local dragThumbW, dragThumbH = 30, 17
+		local restThumbW, restThumbH = 28, 18
+		local dragThumbW, dragThumbH = 32, 19
 
 		local Thumb = New("Frame", {
 			Name = "Thumb",
@@ -403,7 +406,7 @@ function Element:New(Config)
 
 		local Track = New("Frame", {
 			Name = "BarSliderTrack",
-			Size = UDim2.new(1, hasTitle and -(labelW + 10) or -12, 0, 6),
+			Size = UDim2.new(1, hasTitle and -(labelW + 10) or -12, 0, 5),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = hasTitle and UDim2.new(1, 0, 0.5, 0) or UDim2.fromScale(0.5, 0.5),
 			BackgroundTransparency = 0.80,

@@ -122,11 +122,11 @@ function Element:New(Config)
 		Tags = Config.Tags,
 	})
 
-	-- macOS 26 Tahoe horizontal white capsule pill thumb (26x15 rest -> 30x17 active)
-	local restThumbW = 26
-	local restThumbH = 15
-	local dragThumbW = 30
-	local dragThumbH = 17
+	-- macOS 26 Tahoe horizontal white capsule pill thumb (28x18 rest -> 32x19 active)
+	local restThumbW = 28
+	local restThumbH = 18
+	local dragThumbW = 32
+	local dragThumbH = 19
 
 	local ThumbShadow = New("Frame", {
 		Name = "ThumbShadow",
@@ -168,7 +168,7 @@ function Element:New(Config)
 	Slider.UIElements.SliderIcon = New("Frame", {
 		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, not Slider.IsTextbox and -TotalSliderWidth or (-46), 0, 6),
+		Size = UDim2.new(1, not Slider.IsTextbox and -TotalSliderWidth or (-46), 0, 5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		Name = "Frame",

@@ -363,17 +363,19 @@ return function(Config)
 		}),
 	})
 
-	local initialSidebarW = (Window.LayoutMode ~= "Classic" or Window.SidebarCollapsed) and 0
+	local initialSidebarW = (Window.LayoutMode == "NewForm" or Window.SidebarCollapsed) and 0
 		or (Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth)
+	local initIsTahoe = Window.LayoutMode == "Tahoe"
 
 	Window.UIElements.SideBarContainer = New("Frame", {
 		Size = UDim2.new(
 			0,
-			initialSidebarW,
+			initIsTahoe and math.max(0, initialSidebarW - 10) or initialSidebarW,
 			1,
-			Window.User.Enabled and -Window.Topbar.Height - 42 - (Window.UIPadding * 2) or -Window.Topbar.Height
+			initIsTahoe and (Window.User.Enabled and -106 or -56)
+				or (Window.User.Enabled and -Window.Topbar.Height - 42 - (Window.UIPadding * 2) or -Window.Topbar.Height)
 		),
-		Position = UDim2.new(0, 0, 0, Window.Topbar.Height),
+		Position = UDim2.new(0, initIsTahoe and 8 or 0, 0, initIsTahoe and 44 or Window.Topbar.Height),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Visible = initialSidebarW > 0,
@@ -404,7 +406,7 @@ return function(Config)
 			1,
 			-initialSidebarW,
 			1,
-			Window.LayoutMode == "NewForm" and 0 or (Window.LayoutMode == "Tahoe" and -52 or -Window.Topbar.Height)
+			Window.LayoutMode == "NewForm" and 0 or (Window.LayoutMode == "Tahoe" and -46 or -Window.Topbar.Height)
 		),
 		Position = UDim2.new(1, 0, 1, 0),
 		AnchorPoint = Vector2.new(1, 1),
@@ -585,14 +587,14 @@ return function(Config)
 		})
 
 		local function getCurrentSidebarWidth()
-			if Window.SidebarCollapsed or Window.LayoutMode ~= "Classic" then
+			if Window.SidebarCollapsed or Window.LayoutMode == "NewForm" then
 				return 0
 			end
 			return Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth
 		end
 
 		local function syncUserSidebarState(animate)
-			local isCollapsed = Window.SidebarCollapsed or Window.LayoutMode ~= "Classic"
+			local isCollapsed = Window.SidebarCollapsed or Window.LayoutMode == "NewForm"
 			UserIcon.Visible = Window.User.Enabled and (not isCollapsed)
 			if Window._ApplySidebarLayout then
 				Window._ApplySidebarLayout(animate ~= false)
@@ -668,7 +670,7 @@ return function(Config)
 			Size = UDim2.new(0, 1, 1, 0),
 			Position = UDim2.new(0, initialSidebarW, 0, 0),
 			BorderSizePixel = 0,
-			Visible = initialSidebarW > 0,
+			Visible = initialSidebarW > 0 and Window.LayoutMode == "Classic",
 			ZIndex = 98,
 			ThemeTag = {
 				BackgroundColor3 = "WindowDivider",
@@ -700,7 +702,7 @@ return function(Config)
 			BackgroundTransparency = 1,
 			ClipsDescendants = true,
 			BorderSizePixel = 0,
-			Visible = initialSidebarW > 0,
+			Visible = initialSidebarW > 0 and Window.LayoutMode == "Classic",
 			ZIndex = 1,
 		}, {
 			MacSidebarFill,
@@ -1174,7 +1176,7 @@ return function(Config)
 	local SidebarToggleBtn = nil
 
 	local function getEffectiveSidebarWidth()
-		if Window.SidebarCollapsed or Window.LayoutMode ~= "Classic" then
+		if Window.SidebarCollapsed or Window.LayoutMode == "NewForm" then
 			return 0
 		end
 		if Window.SidebarMode == "IconOnly" then
@@ -1387,7 +1389,7 @@ return function(Config)
 		if welcomeHidden or Window.LayoutMode == "NewForm" then
 			return 0
 		elseif Window.LayoutMode == "Tahoe" then
-			return -52
+			return -46
 		end
 		return -Window.Topbar.Height
 	end
@@ -1402,7 +1404,7 @@ return function(Config)
 		local topbarRemoved = isNewForm or isTahoe
 		local topbarSuppressed = hidden or topbarRemoved
 
-		-- In NewForm/Tahoe: Classic Topbar is removed cleanly; replaced by NewFormHandle or TahoeHeader.
+		-- In NewForm/Tahoe: Classic Topbar is removed cleanly; replaced by NewFormHandle or TahoeHeader + Floating SidebarCard.
 		-- In Classic: Welcome Tab hides Topbar chrome while keeping the 3 macOS traffic light buttons visible.
 		topbar.Visible = not topbarRemoved
 		topbar.Right.Visible = not topbarRemoved
@@ -1449,21 +1451,27 @@ return function(Config)
 		applyWelcomeChromeState(animate ~= false)
 	end
 
-	local lastSidebarCollapsed = (Window.LayoutMode ~= "Classic" or Window.SidebarCollapsed)
+	local lastSidebarCollapsed = (Window.LayoutMode == "NewForm" or Window.SidebarCollapsed)
 	local lastSidebarIconOnly = nil
 
 	local function applySidebarLayout(animate)
 		local dur = animate and 0.22 or 0
-		local isFramelessSide = Window.LayoutMode ~= "Classic"
-		local effectivelyCollapsed = Window.SidebarCollapsed or isFramelessSide
+		local isNewForm = Window.LayoutMode == "NewForm"
+		local isTahoe = Window.LayoutMode == "Tahoe"
+		local effectivelyCollapsed = Window.SidebarCollapsed or isNewForm
 		local wasCollapsed = lastSidebarCollapsed
 		lastSidebarCollapsed = effectivelyCollapsed
 
 		local targetW = getEffectiveSidebarWidth()
 		local isIconOnly = (Window.SidebarMode == "IconOnly") and not effectivelyCollapsed
-		local sideHOffset = Window.User.Enabled and (-Window.Topbar.Height - 58) or -Window.Topbar.Height
+		local sideInsetX = isTahoe and 8 or 0
+		local sideTopY = isTahoe and 44 or Window.Topbar.Height
+		local sideW = isTahoe and math.max(0, targetW - 10) or targetW
+		local sideHOffset = isTahoe
+			and (Window.User.Enabled and -106 or -56)
+			or (Window.User.Enabled and (-Window.Topbar.Height - 58) or -Window.Topbar.Height)
 		local welcomeHidden = Window._WelcomeTopbarHidden == true
-		local topbarSuppressed = welcomeHidden or isFramelessSide
+		local topbarSuppressed = welcomeHidden or isNewForm or isTahoe
 
 		sidebarLayoutToken = sidebarLayoutToken + 1
 		local mySidebarToken = sidebarLayoutToken
@@ -1473,7 +1481,7 @@ return function(Config)
 		end
 
 		if SidebarEdgeHandle then
-			if Window.SidebarCollapsed and not isFramelessSide then
+			if Window.SidebarCollapsed and not isNewForm then
 				SidebarEdgeHandle:Show(animate)
 			else
 				SidebarEdgeHandle:Hide(animate)
@@ -1491,22 +1499,26 @@ return function(Config)
 		-- and slide SideBarContainer purely via Position.X so sidebar tab rows never thrash during collapse/expand.
 		Window.UIElements.MainBar.Size = UDim2.new(1, -targetW, 1, getMainBarTopOffset(welcomeHidden))
 
+		if Window.TahoeHeader and Window.TahoeHeader.UpdateLayout then
+			Window.TahoeHeader:UpdateLayout(targetW, effectivelyCollapsed, dur > 0)
+		end
+
 		if not effectivelyCollapsed then
 			if sideContainer then
 				sideContainer.Visible = true
-				sideContainer.Size = UDim2.new(0, targetW, 1, sideHOffset)
+				sideContainer.Size = UDim2.new(0, sideW, 1, sideHOffset)
 				if dur > 0 and wasCollapsed then
-					sideContainer.Position = UDim2.new(0, -targetW, 0, Window.Topbar.Height)
-					applyProps(sideContainer, { Position = UDim2.new(0, 0, 0, Window.Topbar.Height) })
+					sideContainer.Position = UDim2.new(0, -math.max(sideW, 60), 0, sideTopY)
+					applyProps(sideContainer, { Position = UDim2.new(0, sideInsetX, 0, sideTopY) })
 				else
-					sideContainer.Position = UDim2.new(0, 0, 0, Window.Topbar.Height)
+					sideContainer.Position = UDim2.new(0, sideInsetX, 0, sideTopY)
 				end
 			end
 			if MacSidebarBackdrop then
-				MacSidebarBackdrop.Visible = true
+				MacSidebarBackdrop.Visible = (Window.LayoutMode == "Classic")
 			end
 			if Outline2 then
-				Outline2.Visible = true
+				Outline2.Visible = (Window.LayoutMode == "Classic")
 			end
 			if Window._SearchLabel then
 				Window._SearchLabel.Visible = true
@@ -1514,7 +1526,7 @@ return function(Config)
 		elseif dur == 0 then
 			if sideContainer then
 				sideContainer.Size = UDim2.new(0, 0, 1, sideHOffset)
-				sideContainer.Position = UDim2.new(0, 0, 0, Window.Topbar.Height)
+				sideContainer.Position = UDim2.new(0, sideInsetX, 0, sideTopY)
 				sideContainer.Visible = false
 			end
 			if MacSidebarBackdrop then
@@ -1531,17 +1543,17 @@ return function(Config)
 					and sideContainer.Size.X.Offset
 				or (Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth)
 			if sideContainer then
-				applyProps(sideContainer, { Position = UDim2.new(0, -slideOutW, 0, Window.Topbar.Height) })
+				applyProps(sideContainer, { Position = UDim2.new(0, -slideOutW, 0, sideTopY) })
 			end
 			task.delay(dur + 0.02, function()
 				if sidebarLayoutToken ~= mySidebarToken or Window.Destroyed then
 					return
 				end
-				if Window.SidebarCollapsed or Window.LayoutMode ~= "Classic" then
+				if Window.SidebarCollapsed or Window.LayoutMode == "NewForm" then
 					if sideContainer then
 						sideContainer.Visible = false
 						sideContainer.Size = UDim2.new(0, 0, 1, sideHOffset)
-						sideContainer.Position = UDim2.new(0, 0, 0, Window.Topbar.Height)
+						sideContainer.Position = UDim2.new(0, sideInsetX, 0, sideTopY)
 					end
 					if MacSidebarBackdrop then
 						MacSidebarBackdrop.Visible = false
@@ -1576,13 +1588,29 @@ return function(Config)
 		})
 		applyProps(Outline2, {
 			Position = UDim2.new(0, targetW, 0, 0),
-			BackgroundTransparency = effectivelyCollapsed
+			BackgroundTransparency = (effectivelyCollapsed or isTahoe)
 					and 1
 				or (Creator.GetThemeProperty("WindowDividerTransparency", Creator.Theme) or 0.9),
 		})
 
 		if UserIcon and Window.User.Enabled then
 			UserIcon.Visible = not effectivelyCollapsed
+			if not effectivelyCollapsed then
+				if isIconOnly then
+					local avatarBoxW = 44
+					local boxX = isTahoe and (8 + math.floor((math.max(44, targetW - 10) - avatarBoxW) * 0.5))
+						or math.floor((Window.SidebarIconWidth - avatarBoxW) * 0.5)
+					applyProps(UserIcon, {
+						Size = UDim2.fromOffset(avatarBoxW, 44),
+						Position = UDim2.new(0, boxX, 1, isTahoe and -12 or -10),
+					})
+				else
+					applyProps(UserIcon, {
+						Size = UDim2.new(0, math.max(80, (isTahoe and (targetW - 22) or (Window.SideBarWidth - 16))), 0, 48),
+						Position = UDim2.new(0, isTahoe and 14 or 8, 1, isTahoe and -12 or -8),
+					})
+				end
+			end
 		end
 
 		-- Only rebuild IconOnly rail properties when SidebarMode actually changed (skip on simple collapse/expand!)
@@ -1659,11 +1687,6 @@ return function(Config)
 				local userList = userInner and userInner:FindFirstChildOfClass("UIListLayout")
 				local userPad = userInner and userInner:FindFirstChildOfClass("UIPadding")
 				if isIconOnly then
-					local avatarBoxW = 44
-					applyProps(UserIcon, {
-						Size = UDim2.fromOffset(avatarBoxW, 44),
-						Position = UDim2.new(0, math.floor((Window.SidebarIconWidth - avatarBoxW) * 0.5), 1, -10),
-					})
 					if userTextCol then
 						userTextCol.Visible = false
 					end
@@ -1676,10 +1699,6 @@ return function(Config)
 						userPad.PaddingRight = UDim.new(0, 0)
 					end
 				else
-					applyProps(UserIcon, {
-						Size = UDim2.new(0, math.max(80, Window.SideBarWidth - 16), 0, 48),
-						Position = UDim2.new(0, 8, 1, -8),
-					})
 					if userTextCol then
 						userTextCol.Visible = true
 					end
@@ -2169,7 +2188,13 @@ return function(Config)
 
 	local WindowDragModule = Creator.Drag(
 		Window.UIElements.Main,
-		{ Window.UIElements.Main.Main.Topbar, NewFormDragBar, Window.TahoeHeader.Root, BottomDragFrame.Frame },
+		{
+			Window.UIElements.Main.Main.Topbar,
+			NewFormDragBar,
+			Window.TahoeHeader.Root,
+			Window.TahoeHeader.SidebarDragBar,
+			BottomDragFrame.Frame,
+		},
 		function(dragging, frame) -- On drag
 			if not Window.Closed then
 				if dragging and frame == BottomDragFrame.Frame then

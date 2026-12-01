@@ -370,29 +370,43 @@ return function(Config)
 	})
 
 	-- Clean soft capsule backdrop card shown only in LayoutMode == "Tahoe" (matches Reference Images 1 & 2)
+	local function isLightTahoe()
+		if Creator.IsThemeDark then
+			return not Creator.IsThemeDark(Creator.Theme)
+		end
+		local name = string.lower(tostring(Creator.Theme or ""))
+		return string.find(name, "light", 1, true) ~= nil
+	end
+	local tahoeLightInit = isLightTahoe()
 	local TahoeCardStroke = New("UIStroke", {
 		Name = "TahoeCardStroke",
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		ThemeTag = {
-			Color = "ElementBorder",
-			Transparency = "ElementBorderTransparency",
-		},
+		Color = tahoeLightInit and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF"),
+		Transparency = tahoeLightInit and 0.45 or 0.94,
 	})
 	local TahoeCard = New("Frame", {
 		Name = "TahoeCard",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 0.04,
+		BackgroundColor3 = tahoeLightInit and Color3.fromHex("#F2F3F7") or Color3.fromHex("#1E1F23"),
+		BackgroundTransparency = tahoeLightInit and 0.02 or 0.04,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 0,
-		ThemeTag = {
-			BackgroundColor3 = "ElementBackground",
-		},
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 22) }),
+		New("UICorner", { CornerRadius = UDim.new(0, 18) }),
 		TahoeCardStroke,
 	})
+	local function syncTahoeCardTheme()
+		if not TahoeCard or not TahoeCard.Parent then
+			return
+		end
+		local l = isLightTahoe()
+		TahoeCard.BackgroundColor3 = l and Color3.fromHex("#F2F3F7") or Color3.fromHex("#1E1F23")
+		TahoeCard.BackgroundTransparency = l and 0.02 or 0.04
+		TahoeCardStroke.Color = l and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF")
+		TahoeCardStroke.Transparency = l and 0.45 or 0.94
+	end
 
 	local MacBorder, MacBorderTable
 	if isMac and not resolvedColor and not Config.Window.NewElements then
@@ -744,7 +758,7 @@ return function(Config)
 			local padY = 9 + (Element.Size == "Small" and -2 or Element.Size == "Large" and 2 or 0)
 			MainPadding.PaddingTop = UDim.new(0, padY)
 			MainPadding.PaddingBottom = UDim.new(0, padY)
-			MainPadding.PaddingLeft = UDim.new(0, 18)
+			MainPadding.PaddingLeft = UDim.new(0, 16)
 			MainPadding.PaddingRight = UDim.new(0, 14)
 
 			TitleInnerPadding.PaddingTop = UDim.new(0, 0)
@@ -763,9 +777,10 @@ return function(Config)
 			if MacBorder then
 				MacBorder.Visible = false
 			end
-			FlatHoverCorner.CornerRadius = UDim.new(0, 22)
+			FlatHoverCorner.CornerRadius = UDim.new(0, 18)
 			if not resolvedColor then
 				TahoeCard.Visible = true
+				syncTahoeCardTheme()
 				Main.ImageTransparency = 1
 			else
 				TahoeCard.Visible = false
@@ -855,10 +870,18 @@ return function(Config)
 	if Config.Window and Config.Window.OnLayoutModeChanged then
 		disconnectLayout = Config.Window:OnLayoutModeChanged(applyElementMacStyle)
 	end
+	local unsubTahoeTheme = nil
+	if Creator.OnThemeChange then
+		unsubTahoeTheme = Creator:OnThemeChange(syncTahoeCardTheme)
+	end
 	Main.Destroying:Once(function()
 		if disconnectLayout then
 			disconnectLayout()
 			disconnectLayout = nil
+		end
+		if unsubTahoeTheme then
+			pcall(unsubTahoeTheme)
+			unsubTahoeTheme = nil
 		end
 		for i = #localConns, 1, -1 do
 			local conn = table.remove(localConns, i)
