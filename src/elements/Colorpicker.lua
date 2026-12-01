@@ -1071,6 +1071,8 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 		-- clip only the frosted backdrop frost layer inside its own sibling frame.
 		fs.ClipsDescendants = false
 
+		local winCorner = UDim.new(0, (Window and Window.UICorner) or 14)
+
 		local frostHost = New("Frame", {
 			Name = "BackdropFrostClip",
 			Size = UDim2.fromScale(1, 1),
@@ -1079,7 +1081,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 			ZIndex = 1,
 			Parent = fs,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(0, (Window and Window.UICorner) or 14) }),
+			New("UICorner", { CornerRadius = winCorner }),
 		})
 
 		local fsFrost = New("ImageLabel", {
@@ -1093,6 +1095,8 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 			TileSize = UDim2.fromOffset(96, 96),
 			ZIndex = 1,
 			Parent = frostHost,
+		}, {
+			New("UICorner", { CornerRadius = winCorner }),
 		})
 		FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
 			if not cleanedUp and fsFrost and fsFrost.Parent then
@@ -1142,9 +1146,9 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 		origDialogOpen(self)
 		task.defer(function()
 			if not cleanedUp and mainContainer and mainContainer.Parent then
-				condensationSurface:SetVisibleState(true, 0.18)
+				condensationSurface:SetVisibleState(true, 0.20)
 				if dialogShadow and dialogShadow.Parent then
-					Tween(dialogShadow, 0.18, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.78 or 0.54 }):Play()
+					Tween(dialogShadow, 0.20, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.78 or 0.54 }):Play()
 				end
 			end
 		end)

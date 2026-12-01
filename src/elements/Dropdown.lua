@@ -256,6 +256,7 @@ function Element:New(Config)
 			pillHolder,
 		})
 
+		Dropdown.UIElements.PillHolder = pillHolder
 		Dropdown.UIElements.PillInner = innerPill
 		Dropdown.UIElements.PillInnerPadding = innerPadding
 		Dropdown.UIElements.PillDoubleStroke = pillDoubleStroke
@@ -280,11 +281,7 @@ function Element:New(Config)
 			if not pillHolder or not pillHolder.Parent then
 				return
 			end
-			if hidden then
-				pillHolder.Visible = false
-			else
-				pillHolder.Visible = true
-			end
+			pillHolder.Visible = not hidden
 		end
 
 		function Dropdown:_SetTriggerOpenState(isOpen)

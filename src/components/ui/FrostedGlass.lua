@@ -220,6 +220,7 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 		innerGrad,
 	})
 
+	local innerCorner = New("UICorner", { CornerRadius = innerRadius })
 	local innerRing = New("Frame", {
 		Name = "ProInnerBevelRing",
 		Size = UDim2.new(1, -(inset * 2), 1, -(inset * 2)),
@@ -229,7 +230,7 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 		ZIndex = innerZ,
 		Parent = innerParent,
 	}, {
-		New("UICorner", { CornerRadius = innerRadius }),
+		innerCorner,
 		innerStroke,
 	})
 
@@ -237,10 +238,25 @@ function FrostedGlass.ApplyDoubleStroke(frame, cornerRadius, opts)
 		OuterStroke = outerStroke,
 		InnerRing = innerRing,
 		InnerStroke = innerStroke,
+		InnerCorner = innerCorner,
+		Inset = inset,
 		OuterRadius = outerRadius,
 		_hoverBoost = 0,
 		_hidden = opts.StartHidden == true,
 	}
+
+	function ctrl:SetCornerRadius(radiusPx)
+		local r = radiusPx >= 90 and 99 or math.max(2, math.floor(radiusPx + 0.5) - inset)
+		innerCorner.CornerRadius = UDim.new(0, r)
+	end
+
+	function ctrl:SetAlpha(alpha)
+		local a = math.clamp(alpha or 0, 0, 1)
+		ctrl._hidden = a <= 0.001
+		local outT, inT = ctrl:GetTargetTransparencies(FrostedGlass.IsLightTheme())
+		outerStroke.Transparency = 1 - (1 - outT) * a
+		innerStroke.Transparency = 1 - (1 - inT) * a
+	end
 
 	function ctrl:GetTargetTransparencies(isLight)
 		local boost = ctrl._hoverBoost
@@ -350,6 +366,12 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		Parent = frame,
 	})
 
+	local cornerUD = UDim.new(0, isPill and 99 or radius)
+	local glassClipCorner = New("UICorner", { CornerRadius = cornerUD })
+	local glazeCorner = New("UICorner", { CornerRadius = cornerUD })
+	local frostCorner = New("UICorner", { CornerRadius = cornerUD })
+	local sheenCorner = New("UICorner", { CornerRadius = cornerUD })
+
 	local glassClip = New("Frame", {
 		Name = "CondensationGlassLayer",
 		Size = UDim2.fromScale(1, 1),
@@ -359,7 +381,7 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		ZIndex = layerZ,
 		Parent = frame,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, isPill and 99 or radius) }),
+		glassClipCorner,
 	})
 
 	-- Clean diagonal satin reflection fallback (visible before/without PNG load)
@@ -372,6 +394,7 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		ZIndex = layerZ,
 		Parent = glassClip,
 	}, {
+		glazeCorner,
 		New("UIGradient", {
 			Rotation = 128,
 			Transparency = NumberSequence.new({
@@ -395,6 +418,8 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		TileSize = UDim2.fromOffset(96, 96),
 		ZIndex = layerZ,
 		Parent = glassClip,
+	}, {
+		frostCorner,
 	})
 
 	-- Silky diagonal mirror sheen overlay
@@ -408,12 +433,14 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 		ScaleType = Enum.ScaleType.Stretch,
 		ZIndex = layerZ + 1,
 		Parent = glassClip,
+	}, {
+		sheenCorner,
 	})
 
 	-- Razor 1px overhead meniscus catchlight
 	local topMeniscus = New("Frame", {
 		Name = "TopMeniscus",
-		Size = UDim2.new(1, -math.min(24, radius * 2), 0, 1),
+		Size = UDim2.new(1, -(isPill and 32 or math.min(24, radius * 2)), 0, 1),
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 1),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -510,6 +537,37 @@ function FrostedGlass.ApplyCondensationSurface(frame, cornerRadius, opts)
 				mirrorSheen.ImageTransparency = t.sheenT
 			end
 		end
+	end
+
+	function surface:SetCornerRadius(radiusPx)
+		local r = radiusPx >= 90 and 99 or math.max(2, math.floor(radiusPx + 0.5))
+		local ud = UDim.new(0, r)
+		glassClipCorner.CornerRadius = ud
+		glazeCorner.CornerRadius = ud
+		frostCorner.CornerRadius = ud
+		sheenCorner.CornerRadius = ud
+		doubleStroke:SetCornerRadius(r)
+	end
+
+	function surface:SetAlpha(alpha)
+		local a = math.clamp(alpha or 0, 0, 1)
+		surface._visible = a > 0.001
+		local t = getVisualTargets(FrostedGlass.IsLightTheme())
+		frame.BackgroundColor3 = t.bgColor
+		frame.BackgroundTransparency = 1 - (1 - t.bgT) * a
+		fallbackGlaze.BackgroundTransparency = 1 - (1 - t.glazeT) * a
+		topMeniscus.BackgroundTransparency = 1 - (1 - t.meniscusT) * a
+		if surface._frostLoaded then
+			frostGrain.ImageTransparency = 1 - (1 - t.frostT) * a
+		else
+			frostGrain.ImageTransparency = 1
+		end
+		if surface._sheenLoaded then
+			mirrorSheen.ImageTransparency = 1 - (1 - t.sheenT) * a
+		else
+			mirrorSheen.ImageTransparency = 1
+		end
+		doubleStroke:SetAlpha(a)
 	end
 
 	function surface:SetVisibleState(visible, duration)
@@ -651,6 +709,8 @@ function FrostedGlass.AcquireBackdropBlur(Window, opts)
 		local targetVeilT = opts.VeilTransparency or (isLight and 0.42 or 0.44)
 		local targetFrostT = isLight and 0.84 or 0.88
 
+		local veilCorner = UDim.new(0, (Window and Window.UICorner) or 14)
+
 		veilFrost = New("ImageLabel", {
 			Name = "BackdropFrostMist",
 			Size = UDim2.fromScale(1, 1),
@@ -661,6 +721,8 @@ function FrostedGlass.AcquireBackdropBlur(Window, opts)
 			ScaleType = Enum.ScaleType.Tile,
 			TileSize = UDim2.fromOffset(96, 96),
 			ZIndex = 1,
+		}, {
+			New("UICorner", { CornerRadius = veilCorner }),
 		})
 
 		veil = New("Frame", {
@@ -676,7 +738,7 @@ function FrostedGlass.AcquireBackdropBlur(Window, opts)
 			Parent = host,
 		}, {
 			New("UICorner", {
-				CornerRadius = UDim.new(0, (Window and Window.UICorner) or 14),
+				CornerRadius = veilCorner,
 			}),
 			veilFrost,
 		})
