@@ -18,7 +18,7 @@ function TahoeHeader.New(Window, WindUI)
 
 	local initialW = 0
 	if Window.LayoutMode == "Tahoe" and not Window.SidebarCollapsed then
-		initialW = Window.SidebarMode == "IconOnly" and (Window.SidebarIconWidth or 68) or (Window.SideBarWidth or 212)
+		initialW = Window.SidebarMode == "IconOnly" and (Window.SidebarIconWidth or 76) or (Window.SideBarWidth or 212)
 	end
 
 	local Header = {
@@ -27,6 +27,7 @@ function TahoeHeader.New(Window, WindUI)
 		ActiveTabIndex = nil,
 		Collapsed = (initialW == 0),
 		SidebarWidth = initialW,
+		WelcomeMode = (Window._WelcomeTopbarHidden == true),
 	}
 
 	-- 1. macOS 26 Tahoe Floating Inset Left Sidebar Card
@@ -55,9 +56,10 @@ function TahoeHeader.New(Window, WindUI)
 	})
 	Header.SidebarCard = SidebarCard
 
+	-- Sidebar top bar: Y = 8..44 (center at Y = 26px from Window top, aligned 1:1 with TahoeHeader!)
 	local SidebarDragBar = New("Frame", {
 		Name = "TahoeSidebarDragBar",
-		Size = UDim2.new(1, 0, 0, 38),
+		Size = UDim2.new(1, 0, 0, 36),
 		Position = UDim2.fromOffset(0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -70,7 +72,7 @@ function TahoeHeader.New(Window, WindUI)
 	local function createTrafficDots(parent, name, layoutOrder)
 		local group = New("Frame", {
 			Name = name,
-			Size = UDim2.fromOffset(48, 16),
+			Size = UDim2.fromOffset(45, 16),
 			BackgroundTransparency = 1,
 			LayoutOrder = layoutOrder or 1,
 			Parent = parent,
@@ -146,7 +148,7 @@ function TahoeHeader.New(Window, WindUI)
 				Image = icData and icData[1] or "",
 				ImageRectOffset = icData and icData[2] and icData[2].ImageRectPosition or Vector2.zero,
 				ImageRectSize = icData and icData[2] and icData[2].ImageRectSize or Vector2.zero,
-				ImageTransparency = 0.25,
+				ImageTransparency = 0.22,
 				ThemeTag = { ImageColor3 = "Text" },
 			}),
 		})
@@ -169,10 +171,11 @@ function TahoeHeader.New(Window, WindUI)
 	SidebarCollapseBtn.Position = UDim2.new(1, -10, 0.5, 0)
 	SidebarCollapseBtn.AnchorPoint = Vector2.new(1, 0.5)
 
-	-- 2. Right Content Topbar (ONLY PageTitle + Search/Settings/Hide; ZERO tabs in topbar!)
+	-- 2. Right Content Topbar: Height = 48 with PaddingTop = 4 (center at Y = 26px, matching SidebarDragBar!)
+	-- ZERO tabs in topbar!
 	local Root = New("Frame", {
 		Name = "TahoeHeader",
-		Size = UDim2.new(1, -initialW, 0, 46),
+		Size = UDim2.new(1, -initialW, 0, 48),
 		Position = UDim2.new(0, initialW, 0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -186,8 +189,8 @@ function TahoeHeader.New(Window, WindUI)
 	local HeaderPad = New("UIPadding", {
 		PaddingLeft = UDim.new(0, 14),
 		PaddingRight = UDim.new(0, 14),
-		PaddingTop = UDim.new(0, 6),
-		PaddingBottom = UDim.new(0, 4),
+		PaddingTop = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 0),
 		Parent = Root,
 	})
 
@@ -199,11 +202,11 @@ function TahoeHeader.New(Window, WindUI)
 		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
 		BackgroundTransparency = 0.94,
 		BorderSizePixel = 0,
+		Visible = not Header.WelcomeMode,
 		ZIndex = 2,
 		Parent = Root,
 	})
 
-	-- Left Group inside Content Topbar: optional TrafficDots (collapsed only), optional SidebarToggle (collapsed/IconOnly), and PageTitle
 	local LeftGroup = New("Frame", {
 		Name = "LeftGroup",
 		Size = UDim2.new(1, -108, 1, 0),
@@ -237,6 +240,7 @@ function TahoeHeader.New(Window, WindUI)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		Visible = not Header.WelcomeMode,
 		LayoutOrder = 3,
 		ThemeTag = { TextColor3 = "Text" },
 		Parent = LeftGroup,
@@ -245,7 +249,6 @@ function TahoeHeader.New(Window, WindUI)
 	})
 	Header.PageTitle = PageTitle
 
-	-- Right Group: Compact Circular Action Buttons
 	local RightGroup = New("Frame", {
 		Name = "RightGroup",
 		Size = UDim2.new(0, 0, 1, 0),
@@ -253,6 +256,7 @@ function TahoeHeader.New(Window, WindUI)
 		Position = UDim2.new(1, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
+		Visible = not Header.WelcomeMode,
 		Parent = Root,
 	}, {
 		New("UIListLayout", {
@@ -360,7 +364,7 @@ function TahoeHeader.New(Window, WindUI)
 			return
 		end
 		local l = isLightTheme()
-		SidebarCard.BackgroundColor3 = l and Color3.fromHex("#F5F6FA") or Color3.fromHex("#23242A")
+		SidebarCard.BackgroundColor3 = l and Color3.fromHex("#F5F6FA") or Color3.fromHex("#222329")
 		SidebarCard.BackgroundTransparency = l and 0.03 or 0.04
 		SidebarStroke.Color = l and Color3.fromHex("#D4D8E2") or Color3.fromHex("#FFFFFF")
 		SidebarStroke.Transparency = l and 0.30 or 0.91
@@ -376,6 +380,17 @@ function TahoeHeader.New(Window, WindUI)
 		end
 	end
 
+	function Header:SetWelcomeMode(isWelcome)
+		if Header.Destroyed then
+			return
+		end
+		local welcome = isWelcome == true
+		Header.WelcomeMode = welcome
+		PageTitle.Visible = not welcome
+		RightGroup.Visible = not welcome
+		ContentDivider.Visible = not welcome
+	end
+
 	function Header:UpdateLayout(sidebarW, collapsed, animate)
 		if Header.Destroyed then
 			return
@@ -385,7 +400,7 @@ function TahoeHeader.New(Window, WindUI)
 		Header.Collapsed = isCollapsed
 		Header.SidebarWidth = effW
 
-		local isTahoe = Window.LayoutMode == "Tahoe" and not (Window._WelcomeTopbarHidden == true)
+		local isTahoe = Window.LayoutMode == "Tahoe"
 		local isIconOnly = (not isCollapsed) and effW < 120
 
 		SidebarCard.Visible = isTahoe and (not isCollapsed)
@@ -395,16 +410,16 @@ function TahoeHeader.New(Window, WindUI)
 		ContentToggleBtn.Visible = isCollapsed or isIconOnly
 
 		if isIconOnly then
-			SidebarDots.Size = UDim2.fromOffset(32, 14)
+			SidebarDots.Size = UDim2.fromOffset(35, 14)
 			SidebarDots.Position = UDim2.new(0.5, 0, 0.5, 0)
 			SidebarDots.AnchorPoint = Vector2.new(0.5, 0.5)
 			SidebarDotsList.Padding = UDim.new(0, 4)
 			SidebarDotsList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 			for _, dot in ipairs(sidebarDotBtns) do
-				dot.Size = UDim2.fromOffset(8, 8)
+				dot.Size = UDim2.fromOffset(9, 9)
 			end
 		else
-			SidebarDots.Size = UDim2.fromOffset(48, 16)
+			SidebarDots.Size = UDim2.fromOffset(45, 16)
 			SidebarDots.Position = UDim2.new(0, 12, 0.5, 0)
 			SidebarDots.AnchorPoint = Vector2.new(0, 0.5)
 			SidebarDotsList.Padding = UDim.new(0, 6)
@@ -417,7 +432,7 @@ function TahoeHeader.New(Window, WindUI)
 		local cardW = math.max(0, effW - 10)
 		local targetCardSize = UDim2.new(0, cardW, 1, -16)
 		local targetRootPos = UDim2.new(0, effW, 0, 0)
-		local targetRootSize = UDim2.new(1, -effW, 0, 46)
+		local targetRootSize = UDim2.new(1, -effW, 0, 48)
 
 		if animate then
 			Tween(SidebarCard, 0.22, { Size = targetCardSize }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
@@ -466,9 +481,10 @@ function TahoeHeader.New(Window, WindUI)
 		Root.Active = show
 		SidebarCard.Visible = show and (not Header.Collapsed) and ((Header.SidebarWidth or 0) > 0)
 		if show then
+			Header:SetWelcomeMode(Window._WelcomeTopbarHidden == true)
 			Header:SyncTabs()
 			local effW = Window.SidebarCollapsed and 0
-				or (Window.SidebarMode == "IconOnly" and (Window.SidebarIconWidth or 68) or (Window.SideBarWidth or 212))
+				or (Window.SidebarMode == "IconOnly" and (Window.SidebarIconWidth or 76) or (Window.SideBarWidth or 212))
 			Header:UpdateLayout(effW, Window.SidebarCollapsed, animate == true)
 		end
 	end

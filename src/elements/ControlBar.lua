@@ -47,8 +47,8 @@ function Element:New(Config)
 		Name = "BarStroke",
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = lightInit and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF"),
-		Transparency = lightInit and 0.45 or 0.93,
+		Color = lightInit and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF"),
+		Transparency = lightInit and 0.42 or 0.92,
 	})
 
 	local BarList = New("UIListLayout", {
@@ -67,15 +67,11 @@ function Element:New(Config)
 	local BarFrame = New("Frame", {
 		Name = "TahoeControlBar",
 		Size = UDim2.new(1, 0, 0, ControlBar.Height),
-		BackgroundColor3 = lightInit and Color3.fromHex("#F2F3F7") or Color3.fromHex("#1D1E22"),
+		BackgroundColor3 = lightInit and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126"),
 		BackgroundTransparency = lightInit and 0.02 or 0.04,
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
 		Parent = Config.Parent,
-		ThemeTag = {
-			BackgroundColor3 = "ElementBackground",
-			BackgroundTransparency = "ElementBackgroundTransparency",
-		},
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 		BarStroke,
@@ -92,8 +88,10 @@ function Element:New(Config)
 			return
 		end
 		local l = isLightTheme()
-		BarStroke.Color = l and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF")
-		BarStroke.Transparency = l and 0.45 or 0.93
+		BarFrame.BackgroundColor3 = l and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126")
+		BarFrame.BackgroundTransparency = l and 0.02 or 0.04
+		BarStroke.Color = l and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
+		BarStroke.Transparency = l and 0.42 or 0.92
 	end
 	if Creator.OnThemeChange then
 		local unsub = Creator:OnThemeChange(syncTheme)
@@ -133,19 +131,33 @@ function Element:New(Config)
 			return
 		end
 		local scale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
-		local absW = BarFrame.AbsoluteSize.X > 0 and (BarFrame.AbsoluteSize.X / scale) or 560
-		local innerW = math.max(180, absW - BarPad.PaddingLeft.Offset - BarPad.PaddingRight.Offset)
+		local hasAbs = BarFrame.AbsoluteSize.X > 0
+		local absW = hasAbs and (BarFrame.AbsoluteSize.X / scale) or 460
+		local tight = absW < 380
+		local padSide = tight and 12 or 16
+		local listGap = tight and 9 or 12
+		if BarPad.PaddingLeft.Offset ~= padSide then
+			BarPad.PaddingLeft = UDim.new(0, padSide)
+			BarPad.PaddingRight = UDim.new(0, padSide)
+		end
+		if BarList.Padding.Offset ~= listGap then
+			BarList.Padding = UDim.new(0, listGap)
+		end
+
+		local innerW = math.max(120, absW - padSide * 2)
 		local totalChildren = #fixedEntries + #flexEntries + dividerCount
-		local gapTotal = math.max(0, totalChildren - 1) * BarList.Padding.Offset
+		local gapTotal = math.max(0, totalChildren - 1) * listGap
 		local usedW = dividerCount * 1 + gapTotal
 		for _, entry in ipairs(fixedEntries) do
-			usedW = usedW + (entry.width or 0)
+			local realW = (entry.Frame and entry.Frame.AbsoluteSize.X > 0) and (entry.Frame.AbsoluteSize.X / scale) or nil
+			usedW = usedW + (realW or entry.width or 0)
 		end
 		if #flexEntries > 0 then
-			local remainW = math.max(96 * #flexEntries, innerW - usedW)
+			local minEach = hasAbs and 36 or 84
+			local remainW = math.max(minEach * #flexEntries, innerW - usedW)
 			local eachW = math.floor(remainW / #flexEntries)
 			for _, fEntry in ipairs(flexEntries) do
-				local w = fEntry.ExplicitWidth or math.max(96, eachW)
+				local w = fEntry.ExplicitWidth or math.max(minEach, eachW)
 				if fEntry.Frame and fEntry.Frame.Parent then
 					fEntry.Frame.Size = UDim2.new(0, w, 0, fEntry.Height or 28)
 				end
@@ -154,6 +166,16 @@ function Element:New(Config)
 	end
 
 	Creator.AddSignal(BarFrame:GetPropertyChangedSignal("AbsoluteSize"), syncFlexWidths)
+	if Config.Window and Config.Window.OnLayoutModeChanged then
+		local unsubLayout = Config.Window:OnLayoutModeChanged(function()
+			task.defer(syncFlexWidths)
+		end)
+		BarFrame.Destroying:Once(function()
+			if unsubLayout then
+				pcall(unsubLayout)
+			end
+		end)
+	end
 
 	local function maybeAddDivider()
 		if not ControlBar.Dividers or #ControlBar.Items == 0 then
@@ -178,11 +200,12 @@ function Element:New(Config)
 		maybeAddDivider()
 		local titleText = tostring(cfg.Title or "Switch")
 		local labelW = approxTextWidth(titleText, 13)
-		local slotW = labelW + 10 + 48
+		local slotW = labelW + 8 + 48
 
 		local slot = New("Frame", {
 			Name = "BarToggle_" .. titleText,
-			Size = UDim2.fromOffset(slotW, 28),
+			Size = UDim2.new(0, 0, 0, 28),
+			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
 			Parent = BarFrame,
@@ -190,12 +213,13 @@ function Element:New(Config)
 			New("UIListLayout", {
 				FillDirection = "Horizontal",
 				VerticalAlignment = "Center",
-				Padding = UDim.new(0, 10),
+				Padding = UDim.new(0, 8),
 				SortOrder = "LayoutOrder",
 			}),
 			New("TextLabel", {
 				Name = "Title",
-				Size = UDim2.fromOffset(labelW, 22),
+				Size = UDim2.new(0, 0, 0, 22),
+				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
 				Text = titleText,
 				TextSize = 13,
@@ -205,6 +229,7 @@ function Element:New(Config)
 				ThemeTag = { TextColor3 = "Text" },
 			}),
 		})
+		Creator.AddSignal(slot:GetPropertyChangedSignal("AbsoluteSize"), syncFlexWidths)
 
 		local itemObj = {
 			__type = "Toggle",
@@ -244,11 +269,12 @@ function Element:New(Config)
 		local titleText = tostring(cfg.Title or "Color")
 		local labelW = approxTextWidth(titleText, 13)
 		local wellW = 48
-		local slotW = labelW + 10 + wellW
+		local slotW = labelW + 8 + wellW
 
 		local slot = New("Frame", {
 			Name = "BarColor_" .. titleText,
-			Size = UDim2.fromOffset(slotW, 28),
+			Size = UDim2.new(0, 0, 0, 28),
+			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
 			Parent = BarFrame,
@@ -256,12 +282,13 @@ function Element:New(Config)
 			New("UIListLayout", {
 				FillDirection = "Horizontal",
 				VerticalAlignment = "Center",
-				Padding = UDim.new(0, 10),
+				Padding = UDim.new(0, 8),
 				SortOrder = "LayoutOrder",
 			}),
 			New("TextLabel", {
 				Name = "Title",
-				Size = UDim2.fromOffset(labelW, 22),
+				Size = UDim2.new(0, 0, 0, 22),
+				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
 				Text = titleText,
 				TextSize = 13,
@@ -271,6 +298,7 @@ function Element:New(Config)
 				ThemeTag = { TextColor3 = "Text" },
 			}),
 		})
+		Creator.AddSignal(slot:GetPropertyChangedSignal("AbsoluteSize"), syncFlexWidths)
 
 		local itemObj = {
 			__type = "Colorpicker",
@@ -377,7 +405,7 @@ function Element:New(Config)
 			Name = "Thumb",
 			Size = UDim2.fromOffset(restThumbW, restThumbH),
 			Position = UDim2.new(1, 0, 0.5, 0),
-			AnchorPoint = Vector2.new(0.5, 0.5),
+			AnchorPoint = Vector2.new(initRatio, 0.5),
 			BackgroundColor3 = Color3.fromHex("#FFFFFF"),
 			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
@@ -406,7 +434,7 @@ function Element:New(Config)
 
 		local Track = New("Frame", {
 			Name = "BarSliderTrack",
-			Size = UDim2.new(1, hasTitle and -(labelW + 10) or -12, 0, 5),
+			Size = UDim2.new(1, hasTitle and -(labelW + 8) or 0, 0, 5),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = hasTitle and UDim2.new(1, 0, 0.5, 0) or UDim2.fromScale(0.5, 0.5),
 			BackgroundTransparency = 0.80,
@@ -418,7 +446,7 @@ function Element:New(Config)
 			TrackFill,
 		})
 
-		local initW = tonumber(cfg.Width) or 148
+		local initW = tonumber(cfg.Width) or 116
 		local slot = New("TextButton", {
 			Name = "BarSliderSlot",
 			Size = UDim2.fromOffset(initW, 28),
@@ -432,7 +460,7 @@ function Element:New(Config)
 				FillDirection = "Horizontal",
 				VerticalAlignment = "Center",
 				HorizontalAlignment = "Center",
-				Padding = UDim.new(0, 10),
+				Padding = UDim.new(0, 8),
 				SortOrder = "LayoutOrder",
 			}),
 			hasTitle and New("TextLabel", {
@@ -462,7 +490,9 @@ function Element:New(Config)
 			local q = quantize(tonumber(val) or currentVal)
 			currentVal = q
 			itemObj.Value.Default = q
-			TrackFill.Size = UDim2.new(calcRatio(q), 0, 1, 0)
+			local ratio = calcRatio(q)
+			TrackFill.Size = UDim2.new(ratio, 0, 1, 0)
+			Thumb.AnchorPoint = Vector2.new(ratio, 0.5)
 			Creator.SafeCallback(itemObj.Callback, q)
 		end
 		function itemObj:Get()
@@ -484,8 +514,11 @@ function Element:New(Config)
 					if w <= 0 then
 						return
 					end
+					local scale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
+					local thumbPx = restThumbW * scale
+					local usableW = math.max(1, w - thumbPx)
 					local px = isTouch and act.Position.X or UserInputService:GetMouseLocation().X
-					local r = math.clamp((px - Track.AbsolutePosition.X) / w, 0, 1)
+					local r = math.clamp((px - (Track.AbsolutePosition.X + thumbPx * 0.5)) / usableW, 0, 1)
 					local nextV = quantize(minVal + r * (maxVal - minVal))
 					if nextV ~= currentVal then
 						itemObj:Set(nextV)

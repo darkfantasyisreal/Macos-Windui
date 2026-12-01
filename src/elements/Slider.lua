@@ -145,7 +145,7 @@ function Element:New(Config)
 		Name = "Thumb",
 		Size = UDim2.fromOffset(restThumbW, restThumbH),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		AnchorPoint = Vector2.new(0.5, 0.5),
+		AnchorPoint = Vector2.new(delta, 0.5),
 		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
@@ -168,7 +168,7 @@ function Element:New(Config)
 	Slider.UIElements.SliderIcon = New("Frame", {
 		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, not Slider.IsTextbox and -TotalSliderWidth or (-46), 0, 5),
+		Size = UDim2.new(1, not Slider.IsTextbox and -TotalSliderWidth or (-50), 0, 5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		Name = "Frame",
@@ -200,7 +200,7 @@ function Element:New(Config)
 		Parent = Slider.SliderFrame.UIElements.Content or Slider.SliderFrame.UIElements.Main,
 	}, {
 		New("UIListLayout", {
-			Padding = UDim.new(0, Slider.Title ~= nil and 8 or 10),
+			Padding = UDim.new(0, 10),
 			FillDirection = "Horizontal",
 			VerticalAlignment = "Center",
 			HorizontalAlignment = Slider.Icons
@@ -211,7 +211,7 @@ function Element:New(Config)
 		Slider.UIElements.SliderIcon,
 		IconTo,
 		New("TextBox", {
-			Size = UDim2.fromOffset(38, 22),
+			Size = UDim2.fromOffset(40, 22),
 			TextXAlignment = "Center",
 			Text = FormatValue(Value),
 			ThemeTag = {
@@ -226,7 +226,7 @@ function Element:New(Config)
 			LayoutOrder = 99,
 			Visible = Slider.IsTextbox,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
+			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 			New("UIStroke", {
 				Thickness = 1,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -297,7 +297,9 @@ function Element:New(Config)
 
 					local function applySliderValue(newVal, newDelta)
 						if newVal ~= LastValue then
-							Tween(Slider.UIElements.SliderIcon.Frame, 0.05, { Size = UDim2.new(newDelta, 0, 1, 0) }):Play()
+							local qDelta = GetSafeRatio(newVal, Slider.Value.Min or 0, Slider.Value.Max or 100)
+							Tween(Slider.UIElements.SliderIcon.Frame, 0.05, { Size = UDim2.new(qDelta, 0, 1, 0) }):Play()
+							Tween(Thumb, 0.05, { AnchorPoint = Vector2.new(qDelta, 0.5) }):Play()
 							Slider.UIElements.SliderContainer.TextBox.Text = FormatValue(newVal)
 							if Tooltip then
 								Tooltip.TitleFrame.Text = FormatValue(newVal)
@@ -316,8 +318,12 @@ function Element:New(Config)
 						if barWidth <= 0 then
 							return GetSafeRatio(LastValue, Slider.Value.Min or 0, Slider.Value.Max or 100)
 						end
+						local scale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
+						local thumbPx = restThumbW * scale
+						local usableW = math.max(1, barWidth - thumbPx)
 						local inputPosition = isTouch and activeInput.Position.X or UserInputService:GetMouseLocation().X
-						return math.clamp((inputPosition - Slider.UIElements.SliderIcon.AbsolutePosition.X) / barWidth, 0, 1)
+						local barLeft = Slider.UIElements.SliderIcon.AbsolutePosition.X + thumbPx * 0.5
+						return math.clamp((inputPosition - barLeft) / usableW, 0, 1)
 					end
 
 					local minVal = Slider.Value.Min or 0
@@ -387,6 +393,7 @@ function Element:New(Config)
 
 					if Value ~= LastValue then
 						Tween(Slider.UIElements.SliderIcon.Frame, 0.05, { Size = UDim2.new(newDelta, 0, 1, 0) }):Play()
+						Tween(Thumb, 0.05, { AnchorPoint = Vector2.new(newDelta, 0.5) }):Play()
 						Slider.UIElements.SliderContainer.TextBox.Text = FormatValue(Value)
 						if Tooltip then
 							Tooltip.TitleFrame.Text = FormatValue(Value)
@@ -412,6 +419,7 @@ function Element:New(Config)
 		else
 			local newDelta = GetSafeRatio(currentValue, Slider.Value.Min or 0, newMax)
 			Tween(Slider.UIElements.SliderIcon.Frame, 0.1, { Size = UDim2.new(newDelta, 0, 1, 0) }):Play()
+			Tween(Thumb, 0.1, { AnchorPoint = Vector2.new(newDelta, 0.5) }):Play()
 		end
 	end
 
@@ -424,6 +432,7 @@ function Element:New(Config)
 		else
 			local newDelta = GetSafeRatio(currentValue, newMin, Slider.Value.Max or 100)
 			Tween(Slider.UIElements.SliderIcon.Frame, 0.1, { Size = UDim2.new(newDelta, 0, 1, 0) }):Play()
+			Tween(Thumb, 0.1, { AnchorPoint = Vector2.new(newDelta, 0.5) }):Play()
 		end
 	end
 

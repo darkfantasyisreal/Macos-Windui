@@ -20,15 +20,16 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 	local IconInputFrame
 	local IconData = Creator.Icon(Icon)
 	if Icon and Icon ~= "" and IconData then
+		local icSz = isCapsule and 15 or 14
 		IconInputFrame = New("ImageLabel", {
 			Image = IconData[1],
 			ImageRectSize = IconData[2].ImageRectSize,
 			ImageRectOffset = IconData[2].ImageRectPosition,
-			Size = UDim2.new(0, 14, 0, 14),
+			Size = UDim2.new(0, icSz, 0, icSz),
 			BackgroundTransparency = 1,
-			ImageTransparency = 0.25,
+			ImageTransparency = isCapsule and 0.10 or 0.25,
 			ThemeTag = {
-				ImageColor3 = "Icon",
+				ImageColor3 = isCapsule and "Text" or "Icon",
 			},
 		})
 	end

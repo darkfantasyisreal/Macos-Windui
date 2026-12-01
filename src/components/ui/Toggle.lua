@@ -348,6 +348,8 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 		ImageColor3 = isLightTheme() and Color3.fromHex("#D0D2DA") or Color3.fromHex("#39393F"),
 		ImageTransparency = 1,
 		ZIndex = 5,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
 
 	-- Layer 3: Ray-traced 32-frame smoothly-curved ON track refraction (live theme Toggle color!)
@@ -365,6 +367,8 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 		},
 		ImageTransparency = 1,
 		ZIndex = 6,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
 
 	-- Layer 4: Sculpted satin snow-white porcelain pill at rest -> dissolves 100% cleanly (1.0) in crystal lens mode!
@@ -397,6 +401,8 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 		ScaleType = Enum.ScaleType.Stretch,
 		ImageTransparency = 1,
 		ZIndex = 8,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
 
 	-- GlassCapsule HAS UICorner(1,0) so EVERY child & stroke is 100% pill-curved!
@@ -448,14 +454,14 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 	-- MUST include UICorner(1, 0) on parent alongside UIStroke!
 	local OffRingStroke = New("UIStroke", {
 		Name = "OffRingStroke",
-		Thickness = 1.2,
+		Thickness = 1.3,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = isLightTheme() and Color3.fromHex("#555866") or Color3.new(1, 1, 1),
-		Transparency = currentValue and 1 or (isLightTheme() and 0.65 or 0.58),
+		Transparency = currentValue and 1 or (isLightTheme() and 0.56 or 0.46),
 	})
 	local OffIndicatorRing = New("Frame", {
 		Name = "OffIndicatorRing",
-		Size = UDim2.fromOffset(7, 7),
+		Size = UDim2.fromOffset(8, 8),
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -6, 0.5, 0),
 		BackgroundTransparency = 1,
@@ -516,7 +522,7 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 		TrackRimStroke.Transparency = light and 0.58 or 0.48
 		ThumbShadow.BackgroundTransparency = light and 0.86 or 0.80
 		OffRingStroke.Color = light and Color3.fromHex("#555866") or Color3.new(1, 1, 1)
-		OffRingStroke.Transparency = currentValue and 1 or (light and 0.65 or 0.58)
+		OffRingStroke.Transparency = currentValue and 1 or (light and 0.56 or 0.46)
 	end
 	refreshTrackSurface()
 
@@ -693,7 +699,7 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 			ThumbCarrier.Size = UDim2.fromOffset(thumbW, thumbH)
 			ThumbCarrier.Position = UDim2.new(0, targetX, 0.5, 0)
 			OnLayer.BackgroundTransparency = currentValue and 0 or 1
-			OffRingStroke.Transparency = currentValue and 1 or (isLightTheme() and 0.65 or 0.58)
+			OffRingStroke.Transparency = currentValue and 1 or (isLightTheme() and 0.56 or 0.46)
 			applyRefractFrame(targetPct)
 			if IconToggleFrame then
 				IconToggleFrame.ImageTransparency = currentValue and 0 or 1
@@ -712,7 +718,7 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 			local didChange = (prevVal ~= currentValue)
 
 			Tween(OnLayer, 0.22, { BackgroundTransparency = currentValue and 0 or 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-			Tween(OffRingStroke, 0.16, { Transparency = currentValue and 1 or (isLightTheme() and 0.65 or 0.58) }):Play()
+			Tween(OffRingStroke, 0.16, { Transparency = currentValue and 1 or (isLightTheme() and 0.56 or 0.46) }):Play()
 			if IconToggleFrame then
 				Tween(IconToggleFrame, 0.16, { ImageTransparency = currentValue and 0 or 1 }):Play()
 			end

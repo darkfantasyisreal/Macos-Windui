@@ -11,6 +11,7 @@ local Window = WindUI:CreateWindow({
 	Theme = "MacOS",
 	Size = UDim2.fromOffset(600, 410),
 	Transparent = true,
+	Welcome = false,
 	LayoutMode = "Tahoe",
 	ScreenAdapt = "Auto",
 	ToggleKey = Enum.KeyCode.RightShift,
@@ -47,7 +48,7 @@ QuickSection:ControlBar({
 		{
 			Type = "Toggle",
 			Title = "Switch",
-			Value = true,
+			Value = false,
 			Flag = "TahoeSwitch",
 			Callback = function(v)
 				WindUI:Notify({
@@ -83,9 +84,9 @@ local ControlsSection = GeneralTab:Section({
 ControlsSection:Input({
 	Title = "License Key",
 	Placeholder = "Input",
-	InputIcon = "sfsymbols:keyFill",
+	InputIcon = "key-round",
 	Radius = 99,
-	Width = 152,
+	Width = 148,
 	Flag = "TahoeInput",
 })
 

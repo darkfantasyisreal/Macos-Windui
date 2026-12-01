@@ -105,7 +105,7 @@ function Element:New(Config)
 	})
 
 	local dropdownControlParent = Dropdown.DropdownFrame.UIElements.Content or Dropdown.DropdownFrame.UIElements.Main
-	local DropdownIconData = Creator.Icon("sfsymbols:chevronDown") or Creator.Icon("chevron-down")
+	local DropdownIconData = Creator.Icon("chevron-down") or Creator.Icon("sfsymbols:chevronDown")
 
 	if not isMenu then
 		-- =====================================================================
@@ -173,12 +173,12 @@ function Element:New(Config)
 			Image = DropdownIconData and DropdownIconData[1] or "",
 			ImageRectOffset = DropdownIconData and DropdownIconData[2] and DropdownIconData[2].ImageRectPosition or Vector2.zero,
 			ImageRectSize = DropdownIconData and DropdownIconData[2] and DropdownIconData[2].ImageRectSize or Vector2.zero,
-			Size = UDim2.fromOffset(13, 13),
+			Size = UDim2.fromOffset(14, 14),
 			Position = UDim2.new(1, -11, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
 			BackgroundTransparency = 1,
 			Rotation = 0,
-			ImageTransparency = 0.16,
+			ImageTransparency = 0.10,
 			ZIndex = 5,
 			ThemeTag = { ImageColor3 = "Text" },
 		})
@@ -291,7 +291,7 @@ function Element:New(Config)
 			else
 				local strokeCol = light and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
 				local strokeT = light and 0.25 or 0.90
-				Tween(chevronIcon, 0.16, { Rotation = 0, ImageTransparency = 0.16 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				Tween(chevronIcon, 0.16, { Rotation = 0, ImageTransparency = 0.10 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 				Tween(pillStroke, 0.14, { Color = strokeCol, Transparency = strokeT }):Play()
 			end
 		end

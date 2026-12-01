@@ -170,12 +170,12 @@ function ScreenAdapt.Attach(Window, Config, deps)
 
 		local isPhone = (devClass == "Phone") or vp.X <= 900 or vp.Y <= 480
 		local baseM = state.SafeMargin
-		local mX = isPhone and 14 or baseM
-		local mY = isPhone and (12 + math.floor(topInset * 0.45)) or baseM
+		local mX = isPhone and 16 or baseM
+		local mY = isPhone and (26 + math.floor(topInset * 0.45)) or baseM
 		if Window.LayoutMode == "NewForm" then
-			mY = math.max(mY, isPhone and 22 or 52)
+			mY = math.max(mY, isPhone and 42 or 56)
 		elseif Window.LayoutMode == "Tahoe" then
-			mY = math.max(mY, isPhone and 16 or 34)
+			mY = math.max(mY, isPhone and 28 or 38)
 		end
 		return mX, mY
 	end

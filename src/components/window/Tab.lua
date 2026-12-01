@@ -290,8 +290,8 @@ function TabModule.New(Config, UIScale)
 	local function applyTabPaneLayout()
 		local mode = Window and Window.LayoutMode or "Classic"
 		if mode == "NewForm" then
-			-- Clean breathing room below frameless top-center 3-dot pull-down handle
-			ContainerPadding.PaddingTop = UDim.new(0, Tab.ShowTabTitle and 10 or 26)
+			-- MainBar already starts at Y = 30 below NewFormWindowHandle (• • •), so scrolled rows clip cleanly!
+			ContainerPadding.PaddingTop = UDim.new(0, Tab.ShowTabTitle and 4 or 8)
 			ContainerPadding.PaddingBottom = UDim.new(0, 18)
 			ContainerPadding.PaddingLeft = UDim.new(0, 16)
 			ContainerPadding.PaddingRight = UDim.new(0, 16)
@@ -313,7 +313,7 @@ function TabModule.New(Config, UIScale)
 		local tabTitleFrame = canvas and canvas:FindFirstChild("TabTitle")
 		local tabTitlePad = tabTitleFrame and tabTitleFrame:FindFirstChildOfClass("UIPadding")
 		if tabTitlePad then
-			tabTitlePad.PaddingTop = UDim.new(0, mode == "NewForm" and 16 or 4)
+			tabTitlePad.PaddingTop = UDim.new(0, 4)
 			tabTitlePad.PaddingBottom = UDim.new(0, 4)
 		end
 	end
@@ -372,7 +372,7 @@ function TabModule.New(Config, UIScale)
 				AutomaticSize = "X",
 			}),
 			New("UIPadding", {
-				PaddingTop = UDim.new(0, (Window and Window.LayoutMode == "NewForm") and 16 or 4),
+				PaddingTop = UDim.new(0, 4),
 				PaddingLeft = UDim.new(0, 18),
 				PaddingRight = UDim.new(0, 18),
 				PaddingBottom = UDim.new(0, 4),

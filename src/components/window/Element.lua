@@ -382,30 +382,34 @@ return function(Config)
 		Name = "TahoeCardStroke",
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = tahoeLightInit and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF"),
-		Transparency = tahoeLightInit and 0.45 or 0.94,
+		Color = tahoeLightInit and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF"),
+		Transparency = tahoeLightInit and 0.42 or 0.92,
 	})
 	local TahoeCard = New("Frame", {
 		Name = "TahoeCard",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = tahoeLightInit and Color3.fromHex("#F2F3F7") or Color3.fromHex("#1E1F23"),
+		BackgroundColor3 = tahoeLightInit and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126"),
 		BackgroundTransparency = tahoeLightInit and 0.02 or 0.04,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 0,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 18) }),
+		New("UICorner", { CornerRadius = UDim.new(0, 22) }),
 		TahoeCardStroke,
 	})
+	local Main, MainTable
 	local function syncTahoeCardTheme()
 		if not TahoeCard or not TahoeCard.Parent then
 			return
 		end
 		local l = isLightTahoe()
-		TahoeCard.BackgroundColor3 = l and Color3.fromHex("#F2F3F7") or Color3.fromHex("#1E1F23")
+		TahoeCard.BackgroundColor3 = l and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126")
 		TahoeCard.BackgroundTransparency = l and 0.02 or 0.04
-		TahoeCardStroke.Color = l and Color3.fromHex("#D8DCE6") or Color3.fromHex("#FFFFFF")
-		TahoeCardStroke.Transparency = l and 0.45 or 0.94
+		TahoeCardStroke.Color = l and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
+		TahoeCardStroke.Transparency = l and 0.42 or 0.92
+		if Main and Config.Window and Config.Window.LayoutMode == "Tahoe" and not resolvedColor then
+			Main.ImageTransparency = 1
+		end
 	end
 
 	local MacBorder, MacBorderTable
@@ -558,7 +562,7 @@ return function(Config)
 	})
 
 	local useElementThemeBg = Config.Window.NewElements or isMac
-	local Main, MainTable = NewRoundFrame(Element.UICorner, "Squircle", {
+	Main, MainTable = NewRoundFrame(Element.UICorner, "Squircle", {
 		Size = UDim2.new(1, 0, 0, 44),
 		AutomaticSize = "None",
 		ImageTransparency = resolvedColor and 0.05 or (not useElementThemeBg and 0.93 or nil),
@@ -777,11 +781,12 @@ return function(Config)
 			if MacBorder then
 				MacBorder.Visible = false
 			end
-			FlatHoverCorner.CornerRadius = UDim.new(0, 18)
+			FlatHoverCorner.CornerRadius = UDim.new(0, 22)
 			if not resolvedColor then
+				Creator.SetThemeTag(Main, { ImageColor3 = "ElementBackground" }, 0)
+				Main.ImageTransparency = 1
 				TahoeCard.Visible = true
 				syncTahoeCardTheme()
-				Main.ImageTransparency = 1
 			else
 				TahoeCard.Visible = false
 			end

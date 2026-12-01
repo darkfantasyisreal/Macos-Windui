@@ -317,6 +317,12 @@ return function(Config)
 
 	local searchFieldOffset = not Window.HideSearchBar and (Window.IsMacOS and -40 or -45) or 0
 
+	local initialSidebarW = (Window.LayoutMode == "NewForm" or Window.SidebarCollapsed) and 0
+		or (Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth)
+	local initIsTahoe = Window.LayoutMode == "Tahoe"
+	local initSideW = initIsTahoe and math.max(0, initialSidebarW - 10) or initialSidebarW
+	local initSideInnerW = math.max(0, initSideW - (Window.ScrollBarEnabled and (3 + math.floor(Window.UIPadding / 2)) or 0))
+
 	Window.UIElements.SideBar = New("ScrollingFrame", {
 		Size = UDim2.new(
 			1,
@@ -338,11 +344,11 @@ return function(Config)
 		New("Frame", {
 			BackgroundTransparency = 1,
 			AutomaticSize = "Y",
-			Size = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.new(0, initSideInnerW, 0, 0),
 			Name = "Frame",
 		}, {
 			New("UIPadding", {
-				PaddingTop = UDim.new(0, Window.IsMacOS and 4 or 0),
+				PaddingTop = UDim.new(0, Window.SidebarMode == "IconOnly" and 6 or (Window.IsMacOS and 4 or 0)),
 				PaddingLeft = UDim.new(
 					0,
 					Window.SidebarMode == "IconOnly" and 0 or (Window.IsMacOS and 8 or (Window.UIPadding / 2))
@@ -355,7 +361,10 @@ return function(Config)
 			}),
 			New("UIListLayout", {
 				SortOrder = "LayoutOrder",
-				Padding = UDim.new(0, Window.IsMacOS and 3 or Window.Gap),
+				HorizontalAlignment = Window.SidebarMode == "IconOnly"
+						and Enum.HorizontalAlignment.Center
+					or Enum.HorizontalAlignment.Left,
+				Padding = UDim.new(0, Window.SidebarMode == "IconOnly" and 4 or (Window.IsMacOS and 3 or Window.Gap)),
 			}),
 		}),
 		New("UIPadding", {
@@ -363,14 +372,10 @@ return function(Config)
 		}),
 	})
 
-	local initialSidebarW = (Window.LayoutMode == "NewForm" or Window.SidebarCollapsed) and 0
-		or (Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth)
-	local initIsTahoe = Window.LayoutMode == "Tahoe"
-
 	Window.UIElements.SideBarContainer = New("Frame", {
 		Size = UDim2.new(
 			0,
-			initIsTahoe and math.max(0, initialSidebarW - 10) or initialSidebarW,
+			initSideW,
 			1,
 			initIsTahoe and (Window.User.Enabled and -106 or -56)
 				or (Window.User.Enabled and -Window.Topbar.Height - 42 - (Window.UIPadding * 2) or -Window.Topbar.Height)
@@ -406,7 +411,7 @@ return function(Config)
 			1,
 			-initialSidebarW,
 			1,
-			Window.LayoutMode == "NewForm" and 0 or (Window.LayoutMode == "Tahoe" and -46 or -Window.Topbar.Height)
+			Window.LayoutMode == "NewForm" and -30 or (Window.LayoutMode == "Tahoe" and -48 or -Window.Topbar.Height)
 		),
 		Position = UDim2.new(1, 0, 1, 0),
 		AnchorPoint = Vector2.new(1, 1),
@@ -1386,10 +1391,12 @@ return function(Config)
 	end
 
 	local function getMainBarTopOffset(welcomeHidden)
-		if welcomeHidden or Window.LayoutMode == "NewForm" then
+		if welcomeHidden then
 			return 0
+		elseif Window.LayoutMode == "NewForm" then
+			return -30
 		elseif Window.LayoutMode == "Tahoe" then
-			return -46
+			return -48
 		end
 		return -Window.Topbar.Height
 	end
@@ -1429,7 +1436,10 @@ return function(Config)
 			Window.NewFormHandle:SetVisible(isNewForm)
 		end
 		if Window.TahoeHeader and Window.TahoeHeader.SetVisible then
-			Window.TahoeHeader:SetVisible(isTahoe and not hidden, dur > 0)
+			if Window.TahoeHeader.SetWelcomeMode then
+				Window.TahoeHeader:SetWelcomeMode(isTahoe and hidden)
+			end
+			Window.TahoeHeader:SetVisible(isTahoe, dur > 0)
 		end
 
 		local mainPad = Window.UIElements.MainBar:FindFirstChildOfClass("UIPadding")
@@ -1613,13 +1623,20 @@ return function(Config)
 			end
 		end
 
+		-- Keep SideBar.Frame width explicitly locked in pixels so Roblox ScrollingFrame (CanvasSize 0,0)
+		-- NEVER collapses Frame.AbsoluteSize.X to 42px when switching Full <-> IconOnly!
+		local sideBar = Window.UIElements.SideBar
+		local sideInner = sideBar and sideBar:FindFirstChild("Frame")
+		if sideInner and not effectivelyCollapsed then
+			local sideInnerW = math.max(0, sideW - (Window.ScrollBarEnabled and (3 + math.floor(Window.UIPadding / 2)) or 0))
+			sideInner.Size = UDim2.new(0, sideInnerW, 0, 0)
+		end
+
 		-- Only rebuild IconOnly rail properties when SidebarMode actually changed (skip on simple collapse/expand!)
 		if isIconOnly ~= lastSidebarIconOnly then
 			lastSidebarIconOnly = isIconOnly
 
-			local sideBar = Window.UIElements.SideBar
 			local sidePad = sideBar and sideBar:FindFirstChildOfClass("UIPadding")
-			local sideInner = sideBar and sideBar:FindFirstChild("Frame")
 			local sideList = sideInner and sideInner:FindFirstChildOfClass("UIListLayout")
 			local sideInnerPad = sideInner and sideInner:FindFirstChildOfClass("UIPadding")
 

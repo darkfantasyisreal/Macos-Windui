@@ -450,13 +450,25 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			Dropdown.UIElements.MultiCountLabel.Text = tostring(count)
 		end
 		if Dropdown.UIElements.PillInnerPadding then
-			Dropdown.UIElements.PillInnerPadding.PaddingRight = UDim.new(0, showBadge and 50 or 28)
+			Dropdown.UIElements.PillInnerPadding.PaddingRight = UDim.new(0, showBadge and 52 or 30)
 		end
 		if Dropdown.UIElements.Dropdown then
 			local tl = Dropdown.UIElements.Dropdown.Frame.Frame.TextLabel
 			local hasDot = Dropdown.UIElements.PillColorDot and Dropdown.UIElements.PillColorDot.Visible
 			tl.Size = UDim2.new(1, hasDot and -13 or 0, 1, 0)
 		end
+	end
+
+	local function toColor3(c)
+		if typeof(c) == "Color3" then
+			return c
+		elseif type(c) == "string" and c ~= "" then
+			local ok, parsed = pcall(Color3.fromHex, c)
+			if ok and typeof(parsed) == "Color3" then
+				return parsed
+			end
+		end
+		return nil
 	end
 
 	function DropdownModule:Display()
@@ -478,8 +490,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					local title = typeof(value) == "table" and value.Title or value
 					if selected[title] then
 						Str = Str .. tostring(title) .. ", "
-						if not activeSwatchColor and typeof(value) == "table" and typeof(value.Color) == "Color3" then
-							activeSwatchColor = value.Color
+						if not activeSwatchColor and typeof(value) == "table" and value.Color ~= nil then
+							activeSwatchColor = toColor3(value.Color)
 						end
 					end
 				end
@@ -492,12 +504,12 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			local val = typeof(Dropdown.Value) == "table" and (Dropdown.Value.Title or Dropdown.Value[1])
 				or Dropdown.Value
 			Str = val ~= nil and tostring(val) or ""
-			if typeof(Dropdown.Value) == "table" and typeof(Dropdown.Value.Color) == "Color3" then
-				activeSwatchColor = Dropdown.Value.Color
+			if typeof(Dropdown.Value) == "table" and Dropdown.Value.Color ~= nil then
+				activeSwatchColor = toColor3(Dropdown.Value.Color)
 			else
 				for _, v in ipairs(Values) do
-					if typeof(v) == "table" and v.Title == val and typeof(v.Color) == "Color3" then
-						activeSwatchColor = v.Color
+					if typeof(v) == "table" and v.Title == val and v.Color ~= nil then
+						activeSwatchColor = toColor3(v.Color)
 						break
 					end
 				end
