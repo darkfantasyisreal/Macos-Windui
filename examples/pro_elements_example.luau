@@ -200,6 +200,17 @@ WindowSection:Dropdown({
 })
 
 WindowSection:Dropdown({
+	Title = "NavBar Edge",
+	Values = { "Bottom", "Top", "Left", "Right" },
+	Value = (Window.GetNavBarPosition and Window:GetNavBarPosition()) or "Bottom",
+	Callback = function(edge)
+		if Window.SetNavBarPosition then
+			Window:SetNavBarPosition(edge, true)
+		end
+	end,
+})
+
+WindowSection:Dropdown({
 	Title = "Screen Adapt",
 	Values = { "Auto", "Compact", "Standard", "Large", "Off" },
 	Value = Window:GetScreenAdapt() or "Auto",

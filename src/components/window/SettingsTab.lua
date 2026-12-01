@@ -772,48 +772,53 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 
 		local dockLeft = New("Frame", {
 			Name = "DockLeft",
-			Size = UDim2.fromOffset(22, 10),
+			Size = UDim2.fromOffset(10, 10),
 			BackgroundColor3 = Color3.fromHex("#1E1F24"),
+			BackgroundTransparency = 0.24,
 			BorderSizePixel = 0,
 			LayoutOrder = 1,
 			Parent = miniDock,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.78 }),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.72 }),
 		})
 		local dockLens = New("Frame", {
 			Name = "DockLens",
-			Size = UDim2.fromOffset(22, 6),
+			Size = UDim2.fromOffset(24, 12),
 			Position = UDim2.new(0, 3, 0.5, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.72,
+			BackgroundTransparency = 0.62,
 			BorderSizePixel = 0,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.35 }),
 		})
 		local dockCenter = New("Frame", {
 			Name = "DockCenter",
-			Size = UDim2.fromOffset(66, 10),
+			Size = UDim2.fromOffset(68, 10),
 			BackgroundColor3 = Color3.fromHex("#1E1F24"),
+			BackgroundTransparency = 0.24,
 			BorderSizePixel = 0,
+			ClipsDescendants = false,
 			LayoutOrder = 2,
 			Parent = miniDock,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.78 }),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.72 }),
 			dockLens,
 		})
 		local dockRight = New("Frame", {
 			Name = "DockRight",
-			Size = UDim2.fromOffset(22, 10),
+			Size = UDim2.fromOffset(10, 10),
 			BackgroundColor3 = Color3.fromHex("#1E1F24"),
+			BackgroundTransparency = 0.24,
 			BorderSizePixel = 0,
 			LayoutOrder = 3,
 			Parent = miniDock,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.78 }),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.72 }),
 		})
 
 		local statusBadge = New("TextLabel", {
@@ -895,30 +900,30 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 
 			if navPos == "Top" then
 				previewRefs.MiniDock.AnchorPoint = Vector2.new(0.5, 0)
-				previewRefs.MiniDock.Size = UDim2.fromOffset(124, 11)
+				previewRefs.MiniDock.Size = UDim2.fromOffset(96, 11)
 				Tween(previewRefs.MiniDock, 0.22, { Position = UDim2.new(0.5, 0, 0, 5) }):Play()
 				Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, 0, 0.5, 6), Size = UDim2.fromOffset(154, 68) }):Play()
 			elseif navPos == "Left" then
 				previewRefs.MiniDock.AnchorPoint = Vector2.new(0, 0.5)
-				previewRefs.MiniDock.Size = UDim2.fromOffset(11, 74)
+				previewRefs.MiniDock.Size = UDim2.fromOffset(11, 62)
 				Tween(previewRefs.MiniDock, 0.22, { Position = UDim2.new(0, 6, 0.5, 0) }):Play()
 				Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, 8, 0.5, 0), Size = UDim2.fromOffset(150, 72) }):Play()
 			elseif navPos == "Right" then
 				previewRefs.MiniDock.AnchorPoint = Vector2.new(1, 0.5)
-				previewRefs.MiniDock.Size = UDim2.fromOffset(11, 74)
+				previewRefs.MiniDock.Size = UDim2.fromOffset(11, 62)
 				Tween(previewRefs.MiniDock, 0.22, { Position = UDim2.new(1, -6, 0.5, 0) }):Play()
 				Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, -8, 0.5, 0), Size = UDim2.fromOffset(150, 72) }):Play()
 			else
 				previewRefs.MiniDock.AnchorPoint = Vector2.new(0.5, 1)
-				previewRefs.MiniDock.Size = UDim2.fromOffset(124, 11)
+				previewRefs.MiniDock.Size = UDim2.fromOffset(96, 11)
 				Tween(previewRefs.MiniDock, 0.22, { Position = UDim2.new(0.5, 0, 1, -5) }):Play()
 				Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, 0, 0.5, -6), Size = UDim2.fromOffset(154, 68) }):Play()
 			end
 
-			previewRefs.DockLeft.Size = isVert and UDim2.fromOffset(10, 16) or UDim2.fromOffset(22, 10)
-			previewRefs.DockCenter.Size = isVert and UDim2.fromOffset(10, 34) or UDim2.fromOffset(66, 10)
-			previewRefs.DockRight.Size = isVert and UDim2.fromOffset(10, 16) or UDim2.fromOffset(22, 10)
-			previewRefs.DockLens.Size = isVert and UDim2.fromOffset(6, 12) or UDim2.fromOffset(22, 6)
+			previewRefs.DockLeft.Size = UDim2.fromOffset(10, 10)
+			previewRefs.DockCenter.Size = isVert and UDim2.fromOffset(10, 34) or UDim2.fromOffset(68, 10)
+			previewRefs.DockRight.Size = UDim2.fromOffset(10, 10)
+			previewRefs.DockLens.Size = isVert and UDim2.fromOffset(12, 13) or UDim2.fromOffset(24, 12)
 			previewRefs.DockLens.AnchorPoint = isVert and Vector2.new(0.5, 0) or Vector2.new(0, 0.5)
 			previewRefs.DockLens.Position = isVert and UDim2.new(0.5, 0, 0, 3) or UDim2.new(0, 3, 0.5, 0)
 			previewRefs.StatusBadge.Text = "NewForm · " .. navPos
