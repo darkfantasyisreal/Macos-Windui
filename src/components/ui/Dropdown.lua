@@ -156,6 +156,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	local ContentContainer = New("Frame", {
 		Name = "Content",
 		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 4,
@@ -174,10 +176,12 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		ListFrame,
 	})
 
+	local MenuCorner = New("UICorner", { CornerRadius = UDim.new(0, menuCorner) })
+
 	-- Pure native Frame (zero CanvasGroup!) with Clean Frosted Glass + 2-line stroke
 	Dropdown.UIElements.Menu = New("Frame", {
 		Name = "ProDropdownPanel",
-		Size = UDim2.new(1, 0, 1, 0),
+		Size = UDim2.fromScale(1, 1),
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 0),
 		BackgroundTransparency = 1,
@@ -186,7 +190,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		Visible = false,
 		ZIndex = 2,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, menuCorner) }),
+		MenuCorner,
 		ContentContainer,
 	})
 
@@ -198,6 +202,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		StartHidden = true,
 	})
 	Dropdown.UIElements.CondensationSurface = condensationSurface
+	local GlassClipCorner = condensationSurface.GlassClip and condensationSurface.GlassClip:FindFirstChildOfClass("UICorner")
+	local InnerRingCorner = condensationSurface.DoubleStroke
+		and condensationSurface.DoubleStroke.InnerRing
+		and condensationSurface.DoubleStroke.InnerRing:FindFirstChildOfClass("UICorner")
 
 	local baseMenuWidth = math.max(226, (Dropdown.MenuWidth or 214) + 28)
 
@@ -281,7 +289,11 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		return 18
 	end
 
-	local function RecalculateListSize()
+	local lastTargetW, lastTargetH = baseMenuWidth, 200
+	local lastOpenAbove = false
+	local isMorphing = false
+
+	local function computeMenuDimensions()
 		syncListFrameHeight()
 		local liveScale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
 		MenuScale.Scale = liveScale
@@ -302,75 +314,124 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			local maxLogicalWidth = math.max(160, math.floor((guiWidth - 24) / liveScale))
 			targetWidth = math.min(targetWidth, maxLogicalWidth)
 		end
-		if TotalY > MaxHeight then
-			Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(targetWidth, MaxHeight)
-		else
-			Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(targetWidth, TotalY)
-		end
+		local targetHeight = math.min(TotalY, MaxHeight)
+		lastTargetW, lastTargetH = targetWidth, targetHeight
+		return targetWidth, targetHeight, liveScale
 	end
 
-	local function UpdatePosition()
+	local function computeMorphGeometry(targetW, targetH, liveScale)
 		local button = Dropdown.UIElements.Dropdown or (Dropdown.DropdownFrame and Dropdown.DropdownFrame.UIElements.Main)
-		if not button or not button.Parent then
-			return
-		end
-		local menu = Dropdown.UIElements.MenuCanvas
 		local dropdownGui = Config.WindUI.DropdownGui
-		if not menu or not dropdownGui then
-			return
+		if not button or not button.Parent or not dropdownGui then
+			return nil
 		end
-
-		local liveScale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
-		MenuScale.Scale = liveScale
 
 		local guiPos = dropdownGui.AbsolutePosition
 		local guiSize = dropdownGui.AbsoluteSize
+		local btnPos = button.AbsolutePosition
+		local btnSize = button.AbsoluteSize
 
-		local menuWidth = menu.AbsoluteSize.X
-		local menuHeight = menu.AbsoluteSize.Y
-		if menuWidth <= 0 then
-			menuWidth = menu.Size.X.Offset * liveScale
-		end
-		if menuHeight <= 0 then
-			menuHeight = menu.Size.Y.Offset * liveScale
-		end
+		local menuWidthPx = targetW * liveScale
+		local menuHeightPx = targetH * liveScale
 
 		local margin = 12
 		local bottomMargin = getSafeBottomReserve()
-		local gap = math.max(6, math.floor(menuPad * liveScale))
 
 		local screenLeft = guiPos.X + margin
 		local screenRight = guiPos.X + guiSize.X - margin
 		local screenTop = math.max(margin, guiPos.Y + margin)
 		local screenBottom = guiPos.Y + guiSize.Y - bottomMargin
 
-		local desiredRightX = button.AbsolutePosition.X + button.AbsoluteSize.X
-		local minRightX = screenLeft + menuWidth
+		-- Trigger pill's exact coordinates relative to DropdownGui
+		local trigRightPx = math.floor((btnPos.X + btnSize.X) - guiPos.X + 0.5)
+		local trigTopPx = math.floor(btnPos.Y - guiPos.Y + 0.5)
+		local trigBotPx = math.floor((btnPos.Y + btnSize.Y) - guiPos.Y + 0.5)
+		local trigLogW = math.clamp(
+			btnSize.X > 0 and math.floor(btnSize.X / liveScale + 0.5) or (Dropdown.Width or 154),
+			72,
+			targetW
+		)
+		local trigLogH = math.clamp(
+			btnSize.Y > 0 and math.floor(btnSize.Y / liveScale + 0.5) or 28,
+			24,
+			46
+		)
+
+		-- Container Transform origin: menu expands directly FROM the trigger pill's own top/bottom edge!
+		local desiredRightX = btnPos.X + btnSize.X
+		local minRightX = screenLeft + menuWidthPx
 		local maxRightX = math.max(minRightX, screenRight)
 		local clampedRightX = math.clamp(desiredRightX, minRightX, maxRightX)
 
-		local belowY = button.AbsolutePosition.Y + button.AbsoluteSize.Y + gap
-		local aboveY = button.AbsolutePosition.Y - menuHeight - gap
-		local spaceBelow = screenBottom - belowY
-		local spaceAbove = (button.AbsolutePosition.Y - gap) - screenTop
+		local spaceBelow = screenBottom - btnPos.Y
+		local spaceAbove = (btnPos.Y + btnSize.Y) - screenTop
 
 		local openAbove = false
-		local desiredY = belowY
-		if spaceBelow < menuHeight and spaceAbove > spaceBelow then
-			desiredY = aboveY
+		if spaceBelow < menuHeightPx and spaceAbove > spaceBelow then
 			openAbove = true
 		end
-		local maxY = math.max(screenTop, screenBottom - menuHeight)
-		local clampedY = math.clamp(desiredY, screenTop, maxY)
+		lastOpenAbove = openAbove
 
 		local anchorY = openAbove and 1 or 0
-		Dropdown.UIElements.Menu.AnchorPoint = Vector2.new(1, anchorY)
-		Dropdown.UIElements.Menu.Position = UDim2.new(1, 0, anchorY, 0)
+		local targetRightPx = math.floor(clampedRightX - guiPos.X + 0.5)
+		local startY, targetY
+		if openAbove then
+			local desiredBotY = btnPos.Y + btnSize.Y
+			local minBotY = screenTop + menuHeightPx
+			local clampedBotY = math.clamp(desiredBotY, minBotY, math.max(minBotY, screenBottom))
+			startY = trigBotPx
+			targetY = math.floor(clampedBotY - guiPos.Y + 0.5)
+		else
+			local desiredTopY = btnPos.Y
+			local maxTopY = math.max(screenTop, screenBottom - menuHeightPx)
+			local clampedTopY = math.clamp(desiredTopY, screenTop, maxTopY)
+			startY = trigTopPx
+			targetY = math.floor(clampedTopY - guiPos.Y + 0.5)
+		end
 
-		menu.Position = UDim2.fromOffset(
-			math.floor(clampedRightX - guiPos.X + 0.5),
-			math.floor(clampedY - guiPos.Y + 0.5)
-		)
+		return {
+			anchorY = anchorY,
+			openAbove = openAbove,
+			trigLogW = trigLogW,
+			trigLogH = trigLogH,
+			startPos = UDim2.fromOffset(trigRightPx, startY),
+			targetPos = UDim2.fromOffset(targetRightPx, targetY),
+			startSize = UDim2.fromOffset(trigLogW, trigLogH),
+			targetSize = UDim2.fromOffset(targetW, targetH),
+		}
+	end
+
+	local function RecalculateListSize(animateResize)
+		local targetW, targetH = computeMenuDimensions()
+		ContentContainer.Size = UDim2.fromOffset(targetW, targetH)
+		if isMorphing then
+			return
+		end
+		if animateResize and Dropdown.UIElements.MenuCanvas.Visible then
+			Tween(Dropdown.UIElements.MenuCanvas, 0.14, {
+				Size = UDim2.fromOffset(targetW, targetH),
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		else
+			Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(targetW, targetH)
+		end
+	end
+
+	local function UpdatePosition()
+		if isMorphing then
+			return
+		end
+		local targetW, targetH, liveScale = computeMenuDimensions()
+		local geom = computeMorphGeometry(targetW, targetH, liveScale)
+		if not geom then
+			return
+		end
+		Dropdown.UIElements.MenuCanvas.AnchorPoint = Vector2.new(1, geom.anchorY)
+		Dropdown.UIElements.Menu.AnchorPoint = Vector2.new(1, geom.anchorY)
+		Dropdown.UIElements.Menu.Position = UDim2.new(1, 0, geom.anchorY, 0)
+		ContentContainer.AnchorPoint = Vector2.new(1, geom.anchorY)
+		ContentContainer.Position = UDim2.new(1, 0, geom.anchorY, 0)
+		ContentContainer.Size = geom.targetSize
+		Dropdown.UIElements.MenuCanvas.Position = geom.targetPos
 	end
 
 	function DropdownModule:GetSelectedCount()
@@ -615,7 +676,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 
 		focusedTabIndex = nil
-		RecalculateListSize()
+		RecalculateListSize(true)
 		RecalculateCanvasSize()
 		if Dropdown.UIElements.MenuCanvas and Dropdown.UIElements.MenuCanvas.Visible then
 			UpdatePosition()
@@ -1445,6 +1506,28 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end
 
+	local function setPanelCorners(radiusPx, dur)
+		local outerUD = UDim.new(0, radiusPx)
+		local innerUD = UDim.new(0, math.max(4, radiusPx - 2))
+		if dur and dur > 0 then
+			Tween(MenuCorner, dur, { CornerRadius = outerUD }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			if GlassClipCorner then
+				Tween(GlassClipCorner, dur, { CornerRadius = outerUD }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			end
+			if InnerRingCorner then
+				Tween(InnerRingCorner, dur, { CornerRadius = innerUD }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			end
+		else
+			MenuCorner.CornerRadius = outerUD
+			if GlassClipCorner then
+				GlassClipCorner.CornerRadius = outerUD
+			end
+			if InnerRingCorner then
+				InnerRingCorner.CornerRadius = innerUD
+			end
+		end
+	end
+
 	function DropdownModule:Open()
 		if Dropdown.Locked or destroyed then
 			return
@@ -1468,23 +1551,66 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			Dropdown:_SetTriggerOpenState(true)
 		end
 
+		RecalculateCanvasSize()
+		local targetW, targetH, liveScale = computeMenuDimensions()
+		local geom = computeMorphGeometry(targetW, targetH, liveScale)
+
 		Dropdown.UIElements.Menu.Visible = true
+		Dropdown.UIElements.Menu.Size = UDim2.fromScale(1, 1)
 		Dropdown.UIElements.MenuCanvas.Visible = true
 		Dropdown.UIElements.MenuCanvas.Active = true
-		Dropdown.UIElements.Menu.Size = UDim2.new(1, 0, 1, 0)
 
-		RecalculateCanvasSize()
-		RecalculateListSize()
-		UpdatePosition()
+		if geom then
+			isMorphing = true
+			local anchorY = geom.anchorY
+			local pillCornerStart = math.clamp(math.floor(geom.trigLogH * 0.5), menuCorner, 22)
 
-		Dropdown.UIElements.Menu.Size = UDim2.new(1, 0, 0, 16)
-		condensationSurface:SetVisibleState(true, 0.15)
-		Tween(Dropdown.UIElements.Menu, 0.16, {
-			Size = UDim2.new(1, 0, 1, 0),
-		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-		Tween(MenuShadow, 0.18, {
-			ImageTransparency = FrostedGlass.IsLightTheme() and 0.76 or 0.54,
-		}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
+			-- Place floating glass container PIXEL-FOR-PIXEL on top of the trigger pill!
+			Dropdown.UIElements.MenuCanvas.AnchorPoint = Vector2.new(1, anchorY)
+			Dropdown.UIElements.MenuCanvas.Position = geom.startPos
+			Dropdown.UIElements.MenuCanvas.Size = geom.startSize
+			Dropdown.UIElements.Menu.AnchorPoint = Vector2.new(1, anchorY)
+			Dropdown.UIElements.Menu.Position = UDim2.new(1, 0, anchorY, 0)
+
+			-- Lock ContentContainer to full expanded width so text NEVER squishes while morphing!
+			ContentContainer.AnchorPoint = Vector2.new(1, anchorY)
+			ContentContainer.Size = geom.targetSize
+			ContentContainer.Position = UDim2.new(1, 0, anchorY, geom.openAbove and 8 or -8)
+
+			setPanelCorners(pillCornerStart, 0)
+
+			-- Seamless zero-blink handoff: glass capsule appears instantaneously on the
+			-- exact trigger pill rect, replaces the pill on the same frame, then morphs open!
+			condensationSurface:SetVisibleState(true, 0)
+			if Dropdown._SetMorphHidden and not Dropdown.IsMenu then
+				Dropdown:_SetMorphHidden(true)
+			end
+			setPanelCorners(menuCorner, 0.24)
+
+			Tween(Dropdown.UIElements.MenuCanvas, 0.26, {
+				Position = geom.targetPos,
+				Size = geom.targetSize,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			Tween(ContentContainer, 0.24, {
+				Position = UDim2.new(1, 0, anchorY, 0),
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			Tween(MenuShadow, 0.24, {
+				ImageTransparency = FrostedGlass.IsLightTheme() and 0.76 or 0.52,
+			}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
+
+			task.delay(0.27, function()
+				if token == openToken then
+					isMorphing = false
+				end
+			end)
+		else
+			Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(targetW, targetH)
+			ContentContainer.Size = UDim2.fromOffset(targetW, targetH)
+			condensationSurface:SetVisibleState(true, 0.15)
+			Tween(MenuShadow, 0.18, {
+				ImageTransparency = FrostedGlass.IsLightTheme() and 0.76 or 0.52,
+			}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
+		end
 
 		task.spawn(function()
 			task.wait(0.08)
@@ -1507,16 +1633,48 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			Dropdown:_SetTriggerOpenState(false)
 		end
 
-		condensationSurface:SetVisibleState(false, 0.14)
-		Tween(Dropdown.UIElements.Menu, 0.16, {
-			Size = UDim2.new(1, 0, 0, 0),
-		}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
-		Tween(MenuShadow, 0.12, { ImageTransparency = 1 }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
+		local liveScale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
+		local geom = computeMorphGeometry(lastTargetW, lastTargetH, liveScale)
 
-		task.delay(0.17, function()
-			if token ~= openToken then
-				return
+		if geom and Dropdown.UIElements.MenuCanvas and Dropdown.UIElements.MenuCanvas.Visible then
+			isMorphing = true
+			local pillCornerEnd = math.clamp(math.floor(geom.trigLogH * 0.5), menuCorner, 22)
+			setPanelCorners(pillCornerEnd, 0.18)
+
+			Tween(Dropdown.UIElements.MenuCanvas, 0.20, {
+				Position = geom.startPos,
+				Size = geom.startSize,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			Tween(ContentContainer, 0.14, {
+				Position = UDim2.new(1, 0, geom.anchorY, geom.openAbove and 8 or -8),
+			}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
+			Tween(MenuShadow, 0.14, { ImageTransparency = 1 }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
+
+			-- Seamless zero-blink handoff back to trigger pill at exact convergence!
+			task.delay(0.20, function()
+				if token ~= openToken then
+					return
+				end
+				isMorphing = false
+				if Dropdown._SetMorphHidden then
+					Dropdown:_SetMorphHidden(false)
+				end
+				condensationSurface:SetVisibleState(false, 0)
+				if Dropdown.UIElements.Menu then
+					Dropdown.UIElements.Menu.Visible = false
+				end
+				if Dropdown.UIElements.MenuCanvas then
+					Dropdown.UIElements.MenuCanvas.Visible = false
+					Dropdown.UIElements.MenuCanvas.Active = false
+				end
+			end)
+		else
+			isMorphing = false
+			if Dropdown._SetMorphHidden then
+				Dropdown:_SetMorphHidden(false)
 			end
+			condensationSurface:SetVisibleState(false, 0.12)
+			Tween(MenuShadow, 0.12, { ImageTransparency = 1 }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
 			if Dropdown.UIElements.Menu then
 				Dropdown.UIElements.Menu.Visible = false
 			end
@@ -1524,7 +1682,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				Dropdown.UIElements.MenuCanvas.Visible = false
 				Dropdown.UIElements.MenuCanvas.Active = false
 			end
-		end)
+		end
 	end
 
 	local DropdownButton = Dropdown.UIElements.Dropdown or Dropdown.DropdownFrame.UIElements.Main
@@ -1638,6 +1796,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	DropdownButton.Destroying:Once(function()
 		destroyed = true
+		isMorphing = false
+		if Dropdown._SetMorphHidden then
+			Dropdown:_SetMorphHidden(false)
+		end
 		releaseBackdrop(true)
 		if Dropdown.UIElements.MenuCanvas then
 			Dropdown.UIElements.MenuCanvas:Destroy()

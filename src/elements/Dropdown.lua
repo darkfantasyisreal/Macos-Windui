@@ -276,6 +276,17 @@ function Element:New(Config)
 			Creator:OnThemeChange(syncPillTheme)
 		end
 
+		function Dropdown:_SetMorphHidden(hidden)
+			if not pillHolder or not pillHolder.Parent then
+				return
+			end
+			if hidden then
+				pillHolder.Visible = false
+			else
+				pillHolder.Visible = true
+			end
+		end
+
 		function Dropdown:_SetTriggerOpenState(isOpen)
 			if isOpen then
 				local primary = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")

@@ -21,17 +21,19 @@ local Element = {
 }
 
 -- =========================================================================
--- EXACT 45-DEGREE INSCRIBED TRIANGLE + 360-DEGREE HUE RING GEOMETRY
+-- EXACT HUE-SYNCHRONIZED 45-DEGREE TRIANGLE + 360-DEGREE HUE RING GEOMETRY
 --   Matches assets/colorwheel_ring.png, colortriangle_hue.png & shade.png
+--   When Hue changes, the inscribed 45° triangle rotates smoothly by (H * 360°)
+--   so its Pure-Hue corner ALWAYS points directly at the active Hue knob!
 -- =========================================================================
 local R_IN = 0.376
 local R_OUT = 0.482
 local R_MID = (R_IN + R_OUT) * 0.5
 local R_TRI = 0.348
 
-local ANG_C = math.rad(-45)  -- Pure Hue (S=1, V=1) at 45° upper-right diagonal
-local ANG_W = math.rad(-165) -- Pure White (S=0, V=1) at upper-left
-local ANG_B = math.rad(75)   -- Pure Black (V=0) at bottom
+local ANG_C = math.rad(-45)  -- Base Pure Hue vertex at 45° upper-right (H = 0)
+local ANG_W = math.rad(-165) -- Base Pure White vertex
+local ANG_B = math.rad(75)   -- Base Pure Black vertex
 
 local VC_X = 0.5 + R_TRI * math.cos(ANG_C)
 local VC_Y = 0.5 + R_TRI * math.sin(ANG_C)
@@ -41,6 +43,14 @@ local VB_X = 0.5 + R_TRI * math.cos(ANG_B)
 local VB_Y = 0.5 + R_TRI * math.sin(ANG_B)
 
 local TRI_DET = (VW_Y - VB_Y) * (VC_X - VB_X) + (VB_X - VW_X) * (VC_Y - VB_Y)
+
+local function rotateAroundCenter(x, y, rad)
+	local dx = x - 0.5
+	local dy = y - 0.5
+	local c = math.cos(rad)
+	local s = math.sin(rad)
+	return 0.5 + dx * c - dy * s, 0.5 + dx * s + dy * c
+end
 
 local function closestOnSegment(px, py, ax, ay, bx, by)
 	local bax, bay = bx - ax, by - ay
@@ -59,12 +69,15 @@ local function triangleBarycentric(px, py)
 	return wC, wW, wB
 end
 
-local function pointToTriangleSV(px, py)
-	local wC, wW, wB = triangleBarycentric(px, py)
+-- Inverse: normalized pointer (px, py) at current Hue -> exact clamped (S, V)
+local function pointToTriangleSV(px, py, hue)
+	local rot = (hue or 0) * (math.pi * 2)
+	local ux, uy = rotateAroundCenter(px, py, -rot)
+	local wC, wW, wB = triangleBarycentric(ux, uy)
 	if wC < 0 or wW < 0 or wB < 0 then
-		local q1x, q1y, d1 = closestOnSegment(px, py, VC_X, VC_Y, VW_X, VW_Y)
-		local q2x, q2y, d2 = closestOnSegment(px, py, VW_X, VW_Y, VB_X, VB_Y)
-		local q3x, q3y, d3 = closestOnSegment(px, py, VB_X, VB_Y, VC_X, VC_Y)
+		local q1x, q1y, d1 = closestOnSegment(ux, uy, VC_X, VC_Y, VW_X, VW_Y)
+		local q2x, q2y, d2 = closestOnSegment(ux, uy, VW_X, VW_Y, VB_X, VB_Y)
+		local q3x, q3y, d3 = closestOnSegment(ux, uy, VB_X, VB_Y, VC_X, VC_Y)
 		local qx, qy = q1x, q1y
 		local best = d1
 		if d2 < best then
@@ -91,11 +104,15 @@ local function pointToTriangleSV(px, py)
 	return S, V
 end
 
-local function svToTriangleXY(S, V)
+-- Forward: (S, V, Hue) -> exact rotated normalized (x, y) inside the live triangle
+local function svToTriangleXY(S, V, hue)
 	local wC = V * S
 	local wW = V * (1 - S)
 	local wB = 1 - V
-	return wC * VC_X + wW * VW_X + wB * VB_X, wC * VC_Y + wW * VW_Y + wB * VB_Y
+	local ux = wC * VC_X + wW * VW_X + wB * VB_X
+	local uy = wC * VC_Y + wW * VW_Y + wB * VB_Y
+	local rot = (hue or 0) * (math.pi * 2)
+	return rotateAroundCenter(ux, uy, rot)
 end
 
 local function hueToRingXY(H)
@@ -137,6 +154,10 @@ local function ToRGB(color)
 		G = math.floor(color.G * 255 + 0.5),
 		B = math.floor(color.B * 255 + 0.5),
 	}
+end
+
+local function colorsNearlyEqual(a, b)
+	return math.abs(a.R - b.R) < 0.004 and math.abs(a.G - b.G) < 0.004 and math.abs(a.B - b.B) < 0.004
 end
 
 local function getSavedColorsPath(Window)
@@ -225,8 +246,8 @@ local function createMacThumb(initialX, sizePx)
 end
 
 -- =========================================================================
--- MODE 1: CENTERED 360° HUE RING + 45° SATURATION-VALUE TRIANGLE
---   Pure uncluttered studio centerpiece (zero AI-slop side dashboard!)
+-- MODE 1: HUE-SYNCHRONIZED 360° RING + ROTATING 45° SV TRIANGLE
+--   Triangle pure-Hue vertex ALWAYS points directly at the Hue ring knob!
 -- =========================================================================
 local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPointerPos)
 	local WheelGroup = New("Frame", {
@@ -254,15 +275,22 @@ local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPo
 	local RingImg = New("ImageLabel", {
 		Name = "HueRing",
 		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundTransparency = 1,
 		Image = "",
 		ZIndex = 6,
 		Parent = WheelStage,
 	})
 
+	local initRotDeg = (Colorpicker.Hue % 1) * 360
+
 	local TriHueImg = New("ImageLabel", {
 		Name = "Triangle45Hue",
 		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Rotation = initRotDeg,
 		BackgroundTransparency = 1,
 		Image = "",
 		ImageColor3 = Color3.fromHSV(Colorpicker.Hue, 1, 1),
@@ -273,6 +301,9 @@ local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPo
 	local TriShadeImg = New("ImageLabel", {
 		Name = "Triangle45Shade",
 		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Rotation = initRotDeg,
 		BackgroundTransparency = 1,
 		Image = "",
 		ImageColor3 = Color3.new(1, 1, 1),
@@ -304,7 +335,7 @@ local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPo
 		}),
 	})
 
-	local tInitX, tInitY = svToTriangleXY(Colorpicker.Sat, Colorpicker.Vib)
+	local tInitX, tInitY = svToTriangleXY(Colorpicker.Sat, Colorpicker.Vib, Colorpicker.Hue)
 	local TriCursor = New("Frame", {
 		Name = "TriangleSVCursor",
 		Size = UDim2.fromOffset(13, 13),
@@ -328,7 +359,7 @@ local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPo
 		}),
 	})
 
-	-- Clean fallback spectrum (only visible if offline / no getcustomasset)
+	-- Offline fallback spectrum
 	local FallbackStage = New("Frame", {
 		Name = "FallbackSpectrumStage",
 		Size = UDim2.fromScale(1, 1),
@@ -464,7 +495,7 @@ local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPo
 		local spanY = math.max(WheelStage.AbsoluteSize.Y, 1)
 		local nx = (px - WheelStage.AbsolutePosition.X) / spanX
 		local ny = (py - WheelStage.AbsolutePosition.Y) / spanY
-		local s, v = pointToTriangleSV(nx, ny)
+		local s, v = pointToTriangleSV(nx, ny, Colorpicker.Hue)
 		Colorpicker.Sat = s
 		Colorpicker.Vib = v
 		Colorpicker:Update()
@@ -515,12 +546,17 @@ local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPo
 		UpdateFallbackSatVib = updateFallbackSatVib,
 		UpdateFallbackHue = updateFallbackHue,
 		SyncVisuals = function(Hue, Sat, Vib, currentColor, pureHue)
+			-- Synchronize triangle rotation in lockstep with Hue ring knob!
+			local rotDeg = (Hue % 1) * 360
+			TriHueImg.Rotation = rotDeg
+			TriShadeImg.Rotation = rotDeg
 			TriHueImg.ImageColor3 = pureHue
+
 			local rx, ry = hueToRingXY(Hue)
 			RingCursor.Position = UDim2.fromScale(rx, ry)
 			RingCursor.BackgroundColor3 = pureHue
 
-			local tx, ty = svToTriangleXY(Sat, Vib)
+			local tx, ty = svToTriangleXY(Sat, Vib, Hue)
 			TriCursor.Position = UDim2.fromScale(tx, ty)
 			TriCursor.BackgroundColor3 = currentColor
 
@@ -592,7 +628,7 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 				BackgroundTransparency = "LabelBackgroundTransparency",
 			},
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
+			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 			boxStroke,
 			numBox,
 		})
@@ -682,7 +718,6 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 	createRgbChannelRow("G", 2)
 	createRgbChannelRow("B", 3)
 
-	-- Quiet borderless HSV readout line
 	local RgbSummaryText = New("TextLabel", {
 		Name = "RgbSummary",
 		Size = UDim2.new(1, 0, 0, 16),
@@ -821,7 +856,7 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BorderSizePixel = 0,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
+			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 			New("UIStroke", {
 				Thickness = 1,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -910,7 +945,7 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 			Parent = GridFrame,
 		}, {
 			sc,
-			New("UICorner", { CornerRadius = UDim.new(0, 6) }),
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 			New("UIStroke", {
 				Thickness = 1,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -943,9 +978,13 @@ local function buildPaletteMode(parent, Colorpicker, Connections)
 end
 
 -- =========================================================================
--- MAIN PRO COLORPICKER DIALOG (Pixel-aligned, Zero Double-Box Overflow!)
+-- MAIN PRO COLORPICKER DIALOG
+--   1. MainContainer width explicitly locked to 256px (AutomaticSize = "Y" ONLY!)
+--      -> ZERO right-edge width desync!
+--   2. Rotating 45° Triangle synced in lockstep with Hue Ring knob!
+--   3. Unified Corner-99 pill controls + live row swatch preview!
 -- =========================================================================
-function Element:Colorpicker(Config, Window, WindUI, OnApply)
+function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 	FrostedGlass.PreloadColorAssets()
 
 	local initialColor = Config.Value or Config.Default or Color3.new(1, 1, 1)
@@ -985,11 +1024,18 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	local ColorpickerFrame = ColorpickerModule.Create(nil, "Dialog", Window, WindUI, Window.UIElements.Main.Main)
 	Colorpicker.ColorpickerFrame = ColorpickerFrame
 
-	-- Compact, balanced macOS NSColorPanel geometry (256px wide)
+	-- Explicitly lock MainContainer & Main width to 256px BEFORE adding glass layers!
 	local panelWidth = 256
 	local innerPad = 12
 	local rowGap = 8
 	local contentWidth = panelWidth - (innerPad * 2)
+
+	local mainContainer = ColorpickerFrame.UIElements.MainContainer
+	mainContainer.AutomaticSize = Enum.AutomaticSize.Y
+	mainContainer.Size = UDim2.new(0, panelWidth, 0, 0)
+
+	ColorpickerFrame.UIElements.Main.AutomaticSize = Enum.AutomaticSize.Y
+	ColorpickerFrame.UIElements.Main.Size = UDim2.new(1, 0, 0, 0)
 
 	local existingPad = ColorpickerFrame.UIElements.Main:FindFirstChildOfClass("UIPadding")
 	if existingPad then
@@ -999,19 +1045,16 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		existingPad.PaddingRight = UDim.new(0, innerPad)
 	end
 
-	local mainContainer = ColorpickerFrame.UIElements.MainContainer
 	local mainCorner = mainContainer:FindFirstChildOfClass("UICorner")
 	if mainCorner then
-		mainCorner.CornerRadius = UDim.new(0, 15)
+		mainCorner.CornerRadius = UDim.new(0, 16)
 	end
 	local oldStroke = mainContainer:FindFirstChildOfClass("UIStroke")
 	if oldStroke then
 		oldStroke:Destroy()
 	end
 
-	-- IMPORTANT: Never place oversized shadow inside AutomaticSize MainContainer!
-	-- Put shadow as a sibling inside FullScreen synced to MainContainer size.
-	local condensationSurface = FrostedGlass.ApplyCondensationSurface(mainContainer, 15, {
+	local condensationSurface = FrostedGlass.ApplyCondensationSurface(mainContainer, 16, {
 		Variant = "Panel",
 		LayerZIndex = 1,
 		InnerZIndex = 20,
@@ -1024,11 +1067,43 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	local dialogShadow = nil
 	if ColorpickerFrame.UIElements.FullScreen then
 		local fs = ColorpickerFrame.UIElements.FullScreen
-		fs.ClipsDescendants = true
+		-- Keep FullScreen ClipsDescendants = false so rotated Triangle renders cleanly;
+		-- clip only the frosted backdrop frost layer inside its own sibling frame.
+		fs.ClipsDescendants = false
+
+		local frostHost = New("Frame", {
+			Name = "BackdropFrostClip",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			ZIndex = 1,
+			Parent = fs,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, (Window and Window.UICorner) or 14) }),
+		})
+
+		local fsFrost = New("ImageLabel", {
+			Name = "BackdropCondensationMist",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = "",
+			ImageColor3 = FrostedGlass.IsLightTheme() and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(224, 234, 248),
+			ImageTransparency = 1,
+			ScaleType = Enum.ScaleType.Tile,
+			TileSize = UDim2.fromOffset(96, 96),
+			ZIndex = 1,
+			Parent = frostHost,
+		})
+		FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
+			if not cleanedUp and fsFrost and fsFrost.Parent then
+				fsFrost.Image = assetId
+				Tween(fsFrost, 0.18, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.84 or 0.88 }):Play()
+			end
+		end)
 
 		dialogShadow = New("ImageLabel", {
 			Name = "CondensationShadow",
-			Size = UDim2.fromOffset(panelWidth + 36, 330),
+			Size = UDim2.fromOffset(panelWidth + 34, 330),
 			Position = UDim2.new(0.5, 0, 0.5, 7),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundTransparency = 1,
@@ -1055,26 +1130,6 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			end
 		end
 		table.insert(Connections, mainContainer:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncShadowBounds))
-
-		-- Clean uniform micro-frost backdrop veil (ZERO smoky clouds!)
-		local fsFrost = New("ImageLabel", {
-			Name = "BackdropCondensationMist",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Image = "",
-			ImageColor3 = FrostedGlass.IsLightTheme() and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(224, 234, 248),
-			ImageTransparency = 1,
-			ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(96, 96),
-			ZIndex = 1,
-			Parent = fs,
-		})
-		FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
-			if not cleanedUp and fsFrost and fsFrost.Parent then
-				fsFrost.Image = assetId
-				Tween(fsFrost, 0.18, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.84 or 0.88 }):Play()
-			end
-		end)
 	end
 
 	local backdropBlurHandle = FrostedGlass.AcquireBackdropBlur(Window, {
@@ -1109,9 +1164,6 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		SortOrder = "LayoutOrder",
 		Parent = ColorpickerFrame.UIElements.Main,
 	})
-
-	ColorpickerFrame.UIElements.Main.AutomaticSize = "Y"
-	ColorpickerFrame.UIElements.Main.Size = UDim2.new(0, panelWidth, 0, 0)
 
 	local function stopEyedropper(restorePanel)
 		isPicking = false
@@ -1160,6 +1212,9 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	end
 
 	local function closeCancel()
+		if OnLivePreview then
+			OnLivePreview(initialColor, initialTransparency)
+		end
 		cleanup()
 		ColorpickerFrame:Close()()
 	end
@@ -1206,8 +1261,8 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		updater(input)
 	end
 
-	-- 1. Clean Header: Title + Compact Pill Segmented Switch [ Wheel | RGB | Swatch ]
-	local SEG_W = 44
+	-- 1. Clean Header: Title + Sleek Pill Segmented Switch [ Wheel | RGB | Swatch ]
+	local SEG_W = 40
 	local SegThumb = New("Frame", {
 		Name = "Thumb",
 		Size = UDim2.fromOffset(SEG_W, 17),
@@ -1246,7 +1301,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 
 	local WheelTabBtn = makeSegBtn("WheelTab", "Wheel", 2, true)
 	local RgbTabBtn = makeSegBtn("RgbTab", "RGB", 2 + SEG_W, false)
-	local PaletteTabBtn = makeSegBtn("PaletteTab", "Swatch", 2 + SEG_W * 2, false)
+	local PaletteTabBtn = makeSegBtn("PaletteTab", "Tone", 2 + SEG_W * 2, false)
 
 	local ModeSegmented = New("Frame", {
 		Name = "ModeSwitch",
@@ -1294,7 +1349,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	})
 	Colorpicker.UIElements.Title = HeaderRow
 
-	-- 2. Fixed-Height Picker Body (160px) — centered Wheel, RGB Sliders, or Swatches
+	-- 2. Fixed-Height Picker Body (160px)
 	local PickerBody = New("Frame", {
 		Name = "PickerBody",
 		Size = UDim2.new(1, 0, 0, 160),
@@ -1406,7 +1461,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		})
 	end
 
-	-- 4. Clean Controls Row: Split New/Old Well (tap to reset) + Eyedropper + HEX (+ A%)
+	-- 4. Unified Capsule Controls Row: Rounded Pill Well (with clean original-color dot) + Eyedropper + HEX (+ A%)
 	local stripGap = 6
 	local wellW = 34
 	local pipetteW = 24
@@ -1415,21 +1470,33 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 
 	local ActiveWellFill = New("Frame", {
 		Name = "Fill",
-		Size = UDim2.new(0.55, 0, 1, 0),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Colorpicker.Default,
 		BackgroundTransparency = Colorpicker.Transparency or 0,
 		BorderSizePixel = 0,
 		ZIndex = 2,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 	})
 
-	local OriginalWellHalf = New("Frame", {
-		Name = "OriginalHalf",
-		Size = UDim2.new(0.45, 0, 1, 0),
-		Position = UDim2.fromScale(0.55, 0),
+	-- Clean circular original-color revert dot inside the rounded pill (ZERO square clipping artifacts!)
+	local OriginalDot = New("Frame", {
+		Name = "OriginalDot",
+		Size = UDim2.fromOffset(10, 10),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -4, 0.5, 0),
 		BackgroundColor3 = initialColor,
 		BackgroundTransparency = initialTransparency or 0,
 		BorderSizePixel = 0,
-		ZIndex = 2,
+		Visible = false,
+		ZIndex = 4,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		New("UIStroke", {
+			Thickness = 1.2,
+			Color = Color3.new(1, 1, 1),
+			Transparency = 0.2,
+		}),
 	})
 
 	local ActiveWellBtn = New("TextButton", {
@@ -1437,7 +1504,6 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		Size = UDim2.fromOffset(wellW, 24),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ClipsDescendants = true,
 		Text = "",
 		AutoButtonColor = false,
 		LayoutOrder = 1,
@@ -1457,9 +1523,11 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 1,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 		}),
 		ActiveWellFill,
-		OriginalWellHalf,
+		OriginalDot,
 	})
 
 	local PipetteIcon = Creator.Image(
@@ -1582,7 +1650,7 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	})
 	Colorpicker.UIElements.Inputs = ControlsStrip
 
-	-- 5. Hairline Divider + Refined 9-Slot Saved Colors Shelf (18px dots)
+	-- 5. Hairline Divider + Refined 9-Slot Saved Colors Shelf (18px circles)
 	New("Frame", {
 		Name = "SavedDivider",
 		Size = UDim2.new(1, 0, 0, 1),
@@ -1777,10 +1845,10 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 	end))
 	rebuildSavedShelf()
 
-	-- 6. Slim macOS Dialog Action Footer (Cancel + Apply)
+	-- 6. Unified Capsule Action Footer (Cancel + Apply — matching Corner 99 language!)
 	local ButtonsContent = New("Frame", {
 		Name = "Actions",
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, 25),
 		BackgroundTransparency = 1,
 		LayoutOrder = 7,
 		Parent = ColorpickerFrame.UIElements.Main,
@@ -1792,11 +1860,11 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		}),
 	})
 
-	local CancelBtn = CreateButton("Cancel", nil, closeCancel, "Secondary", ButtonsContent, nil, false, 7)
+	local CancelBtn = CreateButton("Cancel", nil, closeCancel, "Secondary", ButtonsContent, nil, false, 99)
 	CancelBtn.Size = UDim2.new(0.5, -3, 1, 0)
 	CancelBtn.AutomaticSize = "None"
 
-	local ApplyBtn = CreateButton("Apply", nil, closeApply, "Primary", ButtonsContent, nil, false, 7)
+	local ApplyBtn = CreateButton("Apply", nil, closeApply, "Primary", ButtonsContent, nil, false, 99)
 	ApplyBtn.Size = UDim2.new(0.5, -3, 1, 0)
 	ApplyBtn.AutomaticSize = "None"
 
@@ -1827,6 +1895,10 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 		ActiveWellFill.BackgroundColor3 = currentColor
 		HexBox.Text = "#" .. currentColor:ToHex():upper()
 
+		local changed = not colorsNearlyEqual(currentColor, initialColor)
+			or (IsTransparency and math.abs((Colorpicker.Transparency or 0) - (initialTransparency or 0)) > 0.01)
+		OriginalDot.Visible = changed
+
 		if IsTransparency then
 			local t = math.clamp(Colorpicker.Transparency or 0, 0, 1)
 			ActiveWellFill.BackgroundTransparency = t
@@ -1839,6 +1911,11 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply)
 			if AlphaBox then
 				AlphaBox.Text = tostring(math.floor((1 - t) * 100 + 0.5)) .. "%"
 			end
+		end
+
+		-- Live-sync the row color swatch while dragging (reverts on Cancel!)
+		if OnLivePreview then
+			OnLivePreview(currentColor, Colorpicker.Transparency)
 		end
 	end
 
@@ -2186,7 +2263,6 @@ function Element:New(Config)
 		Tags = Config.Tags,
 	})
 
-	-- Clean macOS Capsule NSColorWell with crisp 2-line optical bezel
 	local SwatchFill = New("Frame", {
 		Name = "SwatchFill",
 		Size = UDim2.fromScale(1, 1),
@@ -2296,10 +2372,18 @@ function Element:New(Config)
 		if CanCallback and not Colorpicker.IsShowed then
 			Colorpicker.IsShowed = true
 
-			Element:Colorpicker(Colorpicker, Config.Window, Config.WindUI, function(color, transparency)
-				Colorpicker:Update(color, transparency, true)
-			end).ColorpickerFrame
-				:Open()
+			Element:Colorpicker(
+				Colorpicker,
+				Config.Window,
+				Config.WindUI,
+				function(color, transparency)
+					Colorpicker:Update(color, transparency, true)
+				end,
+				function(liveColor, liveTrans)
+					SwatchFill.BackgroundColor3 = liveColor
+					SwatchFill.BackgroundTransparency = liveTrans or 0
+				end
+			).ColorpickerFrame:Open()
 		end
 	end)
 
