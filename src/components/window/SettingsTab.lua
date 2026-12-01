@@ -447,6 +447,45 @@ local function buildAppearanceSection(tab, Window, WindUI, Options, registerRefr
 			Window:SetUIScale(v)
 		end,
 	})
+
+	if Window.SetScreenAdapt and Window.GetScreenAdapt then
+		local initState = Window:GetScreenAdapt()
+		local initVp = initState and initState.ViewportSize
+		local adaptSeg
+		local function fmtAdaptDesc(st)
+			if not st then
+				return "Automatic viewport UI & layout adaptation"
+			end
+			local vp = st.ViewportSize
+			local vpText = vp and (tostring(math.floor(vp.X)) .. "×" .. tostring(math.floor(vp.Y))) or ""
+			return string.format(
+				"Detected: %s (%s) · Scale %.2fx",
+				tostring(st.DeviceClass or "Desktop"),
+				vpText,
+				tonumber(st.AppliedScale) or 1
+			)
+		end
+		adaptSeg = uiSection:Segmented({
+			Title = "Screen Size Adapt",
+			Desc = fmtAdaptDesc(initState),
+			Values = { "Auto", "Compact", "Standard", "Large", "Off" },
+			Value = (initState and initState.Mode) or "Auto",
+			Flag = Options.ScreenAdaptFlag or "_WindUI_ScreenAdapt",
+			Callback = function(mode)
+				Window:SetScreenAdapt(mode, true)
+				if adaptSeg and adaptSeg.SetDesc then
+					adaptSeg:SetDesc(fmtAdaptDesc(Window:GetScreenAdapt()))
+				end
+			end,
+		})
+		if Window.OnScreenAdaptChanged then
+			Window:OnScreenAdaptChanged(function(st)
+				if adaptSeg and adaptSeg.SetDesc then
+					adaptSeg:SetDesc(fmtAdaptDesc(st))
+				end
+			end)
+		end
+	end
 end
 
 -- =========================================================================
@@ -617,6 +656,48 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			New("Frame", { Size = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.45, BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 		})
 
+		-- Tahoe Top Floating Capsule Tab Track Preview
+		local miniTahoeBar = New("Frame", {
+			Name = "MiniTahoeBar",
+			Size = UDim2.new(1, -12, 0, 11),
+			Position = UDim2.new(0.5, 0, 0, 4),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Visible = false,
+			ZIndex = 5,
+			Parent = miniWin,
+		}, {
+			New("Frame", {
+				Name = "Dots",
+				Size = UDim2.fromOffset(18, 6),
+				Position = UDim2.new(0, 0, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5),
+				BackgroundTransparency = 1,
+			}, {
+				New("UIListLayout", { FillDirection = "Horizontal", VerticalAlignment = "Center", Padding = UDim.new(0, 2) }),
+				New("Frame", { Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#FF5F57"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+				New("Frame", { Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#FEBC2E"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+				New("Frame", { Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromHex("#28C840"), BorderSizePixel = 0 }, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+			}),
+			New("Frame", {
+				Name = "CapsuleTrack",
+				Size = UDim2.fromOffset(78, 10),
+				Position = UDim2.fromScale(0.5, 0.5),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = Color3.fromHex("#2C2E36"),
+				BorderSizePixel = 0,
+			}, {
+				New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+				New("Frame", {
+					Size = UDim2.fromOffset(26, 7),
+					Position = UDim2.new(0, 2, 0.5, 0),
+					AnchorPoint = Vector2.new(0, 0.5),
+					BackgroundColor3 = Color3.new(1, 1, 1),
+					BorderSizePixel = 0,
+				}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+			}),
+		})
+
 		-- Mini Content Cards inside Window
 		local miniBody = New("Frame", {
 			Name = "MiniBody",
@@ -762,6 +843,7 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			MiniTopbar = miniTopbar,
 			MiniSidebar = miniSidebar,
 			MiniDots = miniDots,
+			MiniTahoeBar = miniTahoeBar,
 			MiniBody = miniBody,
 			MiniDock = miniDock,
 			DockLayout = dockLayout,
@@ -779,7 +861,10 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 		end
 		local themes = WindUI:GetThemes() or {}
 		local pal = getThemePalette(themes[WindUI:GetCurrentTheme()])
-		local isNF = Window.LayoutMode == "NewForm"
+		local mode = Window.LayoutMode or "Classic"
+		local isNF = mode == "NewForm"
+		local isTahoe = mode == "Tahoe"
+		local isClassic = (not isNF and not isTahoe)
 		local navPos = (Window.GetNavBarPosition and Window:GetNavBarPosition()) or "Bottom"
 		local sideMode = (Window.GetSidebarMode and Window:GetSidebarMode()) or "Full"
 
@@ -794,10 +879,13 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 		previewRefs.DockRight.BackgroundColor3 = dockBg
 		previewRefs.DockLens.BackgroundColor3 = pal.Light and Color3.fromHex("#1D1D1F") or Color3.new(1, 1, 1)
 
-		previewRefs.MiniTopbar.Visible = not isNF
-		previewRefs.MiniSidebar.Visible = not isNF
+		previewRefs.MiniTopbar.Visible = isClassic
+		previewRefs.MiniSidebar.Visible = isClassic
 		previewRefs.MiniDots.Visible = isNF
 		previewRefs.MiniDock.Visible = isNF
+		if previewRefs.MiniTahoeBar then
+			previewRefs.MiniTahoeBar.Visible = isTahoe
+		end
 
 		if isNF then
 			previewRefs.MiniBody.Size = UDim2.new(1, -14, 1, -18)
@@ -834,6 +922,11 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			previewRefs.DockLens.AnchorPoint = isVert and Vector2.new(0.5, 0) or Vector2.new(0, 0.5)
 			previewRefs.DockLens.Position = isVert and UDim2.new(0.5, 0, 0, 3) or UDim2.new(0, 3, 0.5, 0)
 			previewRefs.StatusBadge.Text = "NewForm · " .. navPos
+		elseif isTahoe then
+			Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(166, 76) }):Play()
+			previewRefs.MiniBody.Size = UDim2.new(1, -14, 1, -22)
+			previewRefs.MiniBody.Position = UDim2.fromOffset(7, 19)
+			previewRefs.StatusBadge.Text = "Tahoe · Top Pill"
 		else
 			local sbW = (sideMode == "IconOnly") and 16 or 42
 			Tween(previewRefs.MiniSidebar, 0.20, { Size = UDim2.new(0, sbW, 1, -14) }):Play()
@@ -850,9 +943,9 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 	if Window.SetLayoutMode then
 		chromeSection:Segmented({
 			Title = "Layout Mode",
-			Desc = "NewForm (floating glass dock) or Classic (macOS Topbar & Sidebar)",
-			Values = { "NewForm", "Classic" },
-			Value = Window.LayoutMode == "NewForm" and "NewForm" or "Classic",
+			Desc = "Tahoe (top capsule tabs), NewForm (floating dock), or Classic (Sidebar)",
+			Values = { "Tahoe", "NewForm", "Classic" },
+			Value = Window.LayoutMode or "Classic",
 			Flag = Options.LayoutModeFlag or "_WindUI_LayoutMode",
 			Callback = function(mode)
 				Window:SetLayoutMode(mode, true)

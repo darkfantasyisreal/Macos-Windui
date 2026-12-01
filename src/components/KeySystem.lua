@@ -11,8 +11,22 @@ local UserInputService = cloneref(game:GetService("UserInputService"))
 
 local Creator = require("../modules/Creator")
 local CursiveDraw = require("../modules/CursiveDraw")
+local KeySystemClassic = require("./KeySystemClassic")
 local New = Creator.New
 local Tween = Creator.Tween
+
+local function normalizeKeySystemType(raw)
+	if type(raw) ~= "string" then
+		return "New"
+	end
+	local s = string.lower((string.gsub(raw, "[%s_%-]+", "")))
+	if s == "old" or s == "classic" or s == "legacy" or s == "card" or s == "dialog" or s == "windui" then
+		return "Classic"
+	end
+	return "New"
+end
+
+KeySystem.NormalizeType = normalizeKeySystemType
 
 local DEFAULT_KEY_BG_URL =
 	"https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/assets/welcome_bg.png"
@@ -157,7 +171,12 @@ end
 
 function KeySystem.new(Config, Filename, func, keyValidator)
 	Config = Config or {}
-	local KeyConfig = Config.KeySystem or {}
+	local KeyConfig = typeof(Config.KeySystem) == "table" and Config.KeySystem or {}
+	local ksType = normalizeKeySystemType(KeyConfig.Type or KeyConfig.Style or KeyConfig.Mode or Config.KeySystemType)
+	if ksType == "Classic" then
+		return KeySystemClassic.new(Config, Filename, func, keyValidator)
+	end
+
 	local WindUI = Config.WindUI
 	local KeyParent = (WindUI and WindUI.ScreenGui and WindUI.ScreenGui.KeySystem)
 		or (WindUI and WindUI.ScreenGui)
@@ -1275,6 +1294,7 @@ function KeySystem.new(Config, Filename, func, keyValidator)
 	end
 
 	return {
+		KeySystemType = "New",
 		Backdrop = Backdrop,
 		Card = KeyWindow,
 		WelcomeHolder = WelcomeHeroHolder,

@@ -447,8 +447,11 @@ function WindUI:OpenKeySystem(KeyConfig, Callback)
 		return (Players.LocalPlayer and Players.LocalPlayer.UserId) or "0"
 	end
 	local filename = tostring(KeyConfig.Filename or hwid())
+	local ksCfg = typeof(KeyConfig) == "table" and KeyConfig or {}
+	local ksType = KeySystem.NormalizeType and KeySystem.NormalizeType(ksCfg.Type or ksCfg.Style or ksCfg.Mode) or "New"
 	return KeySystem.new(wrapperConfig, filename, function(ok)
-		if ok == true and KeyConfig.PlayIntroAfterLogin ~= false then
+		local shouldPlayAfter = (ksType == "New" and ksCfg.PlayIntroAfterLogin ~= false) or (ksCfg.PlayIntroAfterLogin == true)
+		if ok == true and shouldPlayAfter then
 			task.spawn(function()
 				pcall(function()
 					WindUI:PlayIntro(
@@ -648,8 +651,10 @@ function WindUI:CreateWindow(Config)
 		end
 	end
 
-	local shouldPlayIntro = (Config.Intro ~= false and Config.IntroEnabled ~= false)
-		or (didAuthenticateKeySystem and (typeof(Config.KeySystem) ~= "table" or Config.KeySystem.PlayIntroAfterLogin ~= false))
+	local ksCfg = typeof(Config.KeySystem) == "table" and Config.KeySystem or {}
+	local ksType = KeySystem.NormalizeType and KeySystem.NormalizeType(ksCfg.Type or ksCfg.Style or ksCfg.Mode or Config.KeySystemType) or "New"
+	local playAfterKey = didAuthenticateKeySystem and ((ksType == "New" and ksCfg.PlayIntroAfterLogin ~= false) or (ksCfg.PlayIntroAfterLogin == true))
+	local shouldPlayIntro = (Config.Intro ~= false and Config.IntroEnabled ~= false) or playAfterKey
 	if shouldPlayIntro then
 		pcall(function()
 			Intro.Play(Config, WindUI.ScreenGui.KeySystem or WindUI.ScreenGui, true)

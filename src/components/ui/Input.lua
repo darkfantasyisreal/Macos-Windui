@@ -6,8 +6,12 @@ local Tween = Creator.Tween
 
 function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, ClearTextOnFocus, RemoveGlass, Options)
 	Type = Type or "Input"
-	Radius = Radius or 6
+	Radius = Radius or (Type == "Textarea" and 10 or 99)
 	Options = typeof(Options) == "table" and Options or {}
+
+	local isLight = Creator.IsThemeDark and (not Creator.IsThemeDark(Creator.Theme))
+		or (string.find(string.lower(tostring(Creator.Theme or "")), "light", 1, true) ~= nil)
+	local isCapsule = Type ~= "Textarea" and Radius >= 20
 
 	local isMasked = Options.Masked == true
 	local showClear = Options.ClearButton == true and Type ~= "Textarea"
@@ -35,8 +39,8 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 
 	local TextBox = New("TextBox", {
 		BackgroundTransparency = 1,
-		TextSize = 12,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.Regular),
+		TextSize = isCapsule and 13 or 12,
+		FontFace = Font.new(Creator.Font, isCapsule and Enum.FontWeight.Medium or Enum.FontWeight.Regular),
 		Size = UDim2.new(1, textOffset, 1, 0),
 		PlaceholderText = Placeholder,
 		ClearTextOnFocus = ClearTextOnFocus or false,
@@ -166,8 +170,50 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 		FocusRingStroke,
 	})
 
+	local InputInner = New("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		Name = "Frame",
+		BorderSizePixel = 0,
+		BackgroundColor3 = isCapsule and (isLight and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2B2C32")) or nil,
+		BackgroundTransparency = isCapsule and (isLight and 0.02 or 0.06) or nil,
+		ThemeTag = not isCapsule and {
+			BackgroundColor3 = "LabelBackground",
+			BackgroundTransparency = "LabelBackgroundTransparency",
+		} or nil,
+	}, {
+		New("UICorner", {
+			CornerRadius = UDim.new(0, Radius),
+		}),
+		not RemoveGlass and New("UIStroke", {
+			Name = "InputStroke",
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = isCapsule and (isLight and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")) or nil,
+			Transparency = isCapsule and (isLight and 0.25 or 0.85) or 0.85,
+			ThemeTag = not isCapsule and {
+				Color = "Outline",
+			} or nil,
+		}) or nil,
+		New("UIPadding", {
+			PaddingTop = UDim.new(0, Type ~= "Textarea" and 0 or 9),
+			PaddingLeft = UDim.new(0, isCapsule and 12 or 9),
+			PaddingRight = UDim.new(0, isCapsule and 12 or 9),
+			PaddingBottom = UDim.new(0, Type ~= "Textarea" and 0 or 9),
+		}),
+		New("UIListLayout", {
+			FillDirection = "Horizontal",
+			Padding = UDim.new(0, isCapsule and 6 or 7),
+			VerticalAlignment = Type ~= "Textarea" and "Center" or "Top",
+			HorizontalAlignment = "Left",
+		}),
+		IconInputFrame,
+		TextBox,
+		EyeButton,
+		ClearBtn,
+	})
+
 	local InputFrame = New("Frame", {
-		Size = UDim2.new(1, 0, 0, 26),
+		Size = UDim2.new(1, 0, 0, isCapsule and 30 or 26),
 		Parent = Parent,
 		BackgroundTransparency = 1,
 	}, {
@@ -176,46 +222,27 @@ function Input.New(Placeholder, Icon, Parent, Type, Callback, OnChange, Radius, 
 			Size = UDim2.new(1, 0, 1, 0),
 			BackgroundTransparency = 1,
 		}, {
-			New("Frame", {
-				Size = UDim2.new(1, 0, 1, 0),
-				Name = "Frame",
-				BorderSizePixel = 0,
-				ThemeTag = {
-					BackgroundColor3 = "LabelBackground",
-					BackgroundTransparency = "LabelBackgroundTransparency",
-				},
-			}, {
-				New("UICorner", {
-					CornerRadius = UDim.new(0, Radius),
-				}),
-				not RemoveGlass and New("UIStroke", {
-					Thickness = 1,
-					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					Transparency = 0.85,
-					ThemeTag = {
-						Color = "Outline",
-					},
-				}) or nil,
-				New("UIPadding", {
-					PaddingTop = UDim.new(0, Type ~= "Textarea" and 0 or 9),
-					PaddingLeft = UDim.new(0, 9),
-					PaddingRight = UDim.new(0, 9),
-					PaddingBottom = UDim.new(0, Type ~= "Textarea" and 0 or 9),
-				}),
-				New("UIListLayout", {
-					FillDirection = "Horizontal",
-					Padding = UDim.new(0, 7),
-					VerticalAlignment = Type ~= "Textarea" and "Center" or "Top",
-					HorizontalAlignment = "Left",
-				}),
-				IconInputFrame,
-				TextBox,
-				EyeButton,
-				ClearBtn,
-			}),
+			InputInner,
 			FocusRingFrame,
 		}),
 	})
+
+	if isCapsule and Creator.OnThemeChange then
+		local capsStroke = InputInner:FindFirstChild("InputStroke")
+		Creator:OnThemeChange(function()
+			if not InputInner or not InputInner.Parent then
+				return
+			end
+			local l = Creator.IsThemeDark and (not Creator.IsThemeDark(Creator.Theme))
+				or (string.find(string.lower(tostring(Creator.Theme or "")), "light", 1, true) ~= nil)
+			InputInner.BackgroundColor3 = l and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2B2C32")
+			InputInner.BackgroundTransparency = l and 0.02 or 0.06
+			if capsStroke then
+				capsStroke.Color = l and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")
+				capsStroke.Transparency = l and 0.25 or 0.85
+			end
+		end)
+	end
 
 	Creator.AddSignal(TextBox.Focused, function()
 		Tween(FocusRingStroke, 0.14, { Transparency = 0.2 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()

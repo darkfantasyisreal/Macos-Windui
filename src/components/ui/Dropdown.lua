@@ -5,7 +5,6 @@ local cloneref = (cloneref or clonereference or function(instance)
 end)
 
 local Players = cloneref(game:GetService("Players"))
-local RunService = cloneref(game:GetService("RunService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
 local LocalPlayer = Players.LocalPlayer
 local Mouse = LocalPlayer and LocalPlayer:GetMouse()
@@ -13,7 +12,14 @@ local Mouse = LocalPlayer and LocalPlayer:GetMouse()
 local Creator = require("../../modules/Creator")
 local New = Creator.New
 local Tween = Creator.Tween
-local FrostedGlass = require("./FrostedGlass")
+
+local function isLightTheme()
+	if Creator.IsThemeDark then
+		return not Creator.IsThemeDark(Creator.Theme)
+	end
+	local name = string.lower(tostring(Creator.Theme or ""))
+	return string.find(name, "light", 1, true) ~= nil
+end
 
 local function cloneValue(v)
 	if typeof(v) ~= "table" then
@@ -24,193 +30,6 @@ local function cloneValue(v)
 		copy[k] = item
 	end
 	return copy
-end
-
--- Module-level helper: builds lightweight closed-pill overlay used during Container-Transform cross-fade
-local function createMorphPillEcho(parent, iconData)
-	local dot = New("Frame", {
-		Name = "EchoDot",
-		Size = UDim2.fromOffset(7, 7),
-		BackgroundColor3 = Color3.fromHex("#0A84FF"),
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		Visible = false,
-		LayoutOrder = 1,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-	})
-
-	local label = New("TextLabel", {
-		Name = "EchoText",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 1, 0),
-		Text = "--",
-		TextSize = 12,
-		TextXAlignment = "Left",
-		TextTruncate = "AtEnd",
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
-		LayoutOrder = 2,
-		ThemeTag = { TextColor3 = "Text" },
-	})
-
-	local pad = New("UIPadding", {
-		PaddingLeft = UDim.new(0, 11),
-		PaddingRight = UDim.new(0, 28),
-	})
-
-	local multiLabel = New("TextLabel", {
-		Name = "EchoCountText",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Text = "0",
-		TextSize = 10,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
-		TextColor3 = Color3.new(1, 1, 1),
-	})
-
-	local multiBadge = New("Frame", {
-		Name = "EchoMultiBadge",
-		Size = UDim2.fromOffset(18, 16),
-		Position = UDim2.new(1, -27, 0.5, 0),
-		AnchorPoint = Vector2.new(1, 0.5),
-		BorderSizePixel = 0,
-		BackgroundTransparency = 0.14,
-		Visible = false,
-		ZIndex = 2,
-		ThemeTag = { BackgroundColor3 = "Primary" },
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-		multiLabel,
-	})
-
-	local chevron = New("ImageLabel", {
-		Name = "EchoChevron",
-		Image = iconData and iconData[1] or "",
-		ImageRectOffset = iconData and iconData[2] and iconData[2].ImageRectPosition or Vector2.zero,
-		ImageRectSize = iconData and iconData[2] and iconData[2].ImageRectSize or Vector2.zero,
-		Size = UDim2.fromOffset(10, 10),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		ThemeTag = { ImageColor3 = "Text" },
-	})
-
-	local popBadge = New("Frame", {
-		Name = "EchoPopBadge",
-		Size = UDim2.fromOffset(18, 18),
-		Position = UDim2.new(1, -5, 0.5, 0),
-		AnchorPoint = Vector2.new(1, 0.5),
-		BorderSizePixel = 0,
-		BackgroundTransparency = 0.88,
-		ZIndex = 2,
-		ThemeTag = { BackgroundColor3 = "Text" },
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		chevron,
-	})
-
-	local root = New("Frame", {
-		Name = "MorphPillEcho",
-		Size = UDim2.new(1, 0, 0, 28),
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		Visible = false,
-		ZIndex = 9,
-		Parent = parent,
-	}, {
-		New("Frame", {
-			Name = "InnerRow",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-		}, {
-			pad,
-			New("UIListLayout", {
-				FillDirection = "Horizontal",
-				Padding = UDim.new(0, 6),
-				VerticalAlignment = "Center",
-				HorizontalAlignment = "Left",
-				SortOrder = "LayoutOrder",
-			}),
-			dot,
-			label,
-		}),
-		multiBadge,
-		popBadge,
-	})
-
-	return {
-		Root = root,
-		Dot = dot,
-		Label = label,
-		Pad = pad,
-		MultiBadge = multiBadge,
-		MultiLabel = multiLabel,
-		PopBadge = popBadge,
-		Chevron = chevron,
-	}
-end
-
--- Module-level helper: captures up to 12 visible rows + headers so cross-fade takes <0.04ms/frame
-local function collectFadeTargets(searchBar, multiBar, scrollList)
-	local list = {}
-	local function addFromTree(inst)
-		if not inst then
-			return
-		end
-		local nodes = { inst }
-		for _, d in ipairs(inst:GetDescendants()) do
-			table.insert(nodes, d)
-		end
-		for _, n in ipairs(nodes) do
-			if n:IsA("TextLabel") or n:IsA("TextButton") or n:IsA("TextBox") then
-				local bt = n.TextTransparency or 0
-				if bt < 0.995 then
-					table.insert(list, { obj = n, prop = "TextTransparency", base = bt })
-				end
-			end
-			if n:IsA("ImageLabel") or n:IsA("ImageButton") then
-				local it = n.ImageTransparency or 0
-				if it < 0.995 then
-					table.insert(list, { obj = n, prop = "ImageTransparency", base = it })
-				end
-			end
-			if n:IsA("UIStroke") then
-				local st = n.Transparency or 0
-				if st < 0.995 then
-					table.insert(list, { obj = n, prop = "Transparency", base = st })
-				end
-			end
-			if n:IsA("GuiObject") then
-				local bg = n.BackgroundTransparency or 1
-				if bg < 0.995 then
-					table.insert(list, { obj = n, prop = "BackgroundTransparency", base = bg })
-				end
-			end
-		end
-	end
-
-	if searchBar and searchBar.Visible then
-		addFromTree(searchBar)
-	end
-	if multiBar and multiBar.Visible then
-		addFromTree(multiBar)
-	end
-	if scrollList then
-		local visCount = 0
-		for _, child in ipairs(scrollList:GetChildren()) do
-			if child:IsA("GuiObject") and child.Visible then
-				addFromTree(child)
-				visCount += 1
-				if visCount >= 12 then
-					break
-				end
-			end
-		end
-	end
-	return list
 end
 
 -- Lightweight fuzzy + substring matcher
@@ -248,11 +67,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	local showMultiActions = (Type == "Dropdown" and Dropdown.Multi == true and Dropdown.MultiActions == true)
 	local multiBarHeight = 22
-	local menuCorner = Element.MenuCorner or 14
+	local menuCorner = Element.MenuCorner or 12
 	local menuPad = Element.MenuPadding or 6
 	local searchH = Element.SearchBarHeight or 28
 	local openToken = 0
-	local backdropHandle = nil
 	local destroyed = false
 	local currentQuery = ""
 	local focusedTabIndex = nil
@@ -260,7 +78,6 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	local checkIconData = Creator.Icon("sfsymbols:checkmark") or Creator.Icon("check")
 	local searchIconData = Creator.Icon("sfsymbols:magnifyingglass") or Creator.Icon("search")
 	local clearIconData = Creator.Icon("sfsymbols:xmark") or Creator.Icon("x")
-	local chevronIconData = Creator.Icon("sfsymbols:chevronUpChevronDown") or Creator.Icon("chevrons-up-down")
 
 	local function isSearchActive()
 		if Dropdown._SearchExplicit == false then
@@ -373,38 +190,36 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	local MenuCorner = New("UICorner", { CornerRadius = UDim.new(0, menuCorner) })
 
-	-- Pure native Frame (zero CanvasGroup!) with Clean Frosted Glass + 2-line stroke
+	local MenuStroke = New("UIStroke", {
+		Name = "MenuStroke",
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Color3.fromHex("#D0D4DF"),
+		Transparency = 0.22,
+	})
+
+	-- Clean standard native macOS NSMenu popover (zero CanvasGroup, zero frost grain)
 	Dropdown.UIElements.Menu = New("Frame", {
-		Name = "ProDropdownPanel",
+		Name = "MacDropdownPanel",
 		Size = UDim2.fromScale(1, 1),
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 0),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
+		BackgroundTransparency = 0.01,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Visible = false,
 		ZIndex = 2,
 	}, {
 		MenuCorner,
+		MenuStroke,
 		ContentContainer,
 	})
 
-	local morphEcho = createMorphPillEcho(Dropdown.UIElements.Menu, chevronIconData)
-
-	local condensationSurface = FrostedGlass.ApplyCondensationSurface(Dropdown.UIElements.Menu, menuCorner, {
-		Variant = "Panel",
-		LayerZIndex = 2,
-		InnerZIndex = 12,
-		Inset = 2,
-		StartHidden = true,
-	})
-	Dropdown.UIElements.CondensationSurface = condensationSurface
-	Dropdown.UIElements.MorphPillEcho = morphEcho.Root
-
-	local baseMenuWidth = math.max(226, (Dropdown.MenuWidth or 214) + 28)
+	local baseMenuWidth = math.max(222, (Dropdown.MenuWidth or 214) + 18)
 
 	Dropdown.UIElements.MenuCanvas = New("Frame", {
-		Name = "ProDropdownCanvas",
+		Name = "MacDropdownCanvas",
 		Size = UDim2.new(0, baseMenuWidth, 0, 240),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(-10, 0, -10, 0),
@@ -423,8 +238,24 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		if destroyed or not Dropdown.UIElements.Menu or not Dropdown.UIElements.Menu.Parent then
 			return
 		end
-		condensationSurface:ApplyTheme(false)
+		local light = isLightTheme()
+		local panel = Dropdown.UIElements.Menu
+		if light then
+			panel.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+			panel.BackgroundTransparency = 0.01
+			MenuStroke.Color = Color3.fromHex("#D0D4DF")
+			MenuStroke.Transparency = 0.22
+		else
+			local dlgBg = Creator.GetThemeProperty("DialogBackground", Creator.Theme)
+				or Creator.GetThemeProperty("Dialog", Creator.Theme)
+				or Color3.fromHex("#1E1F24")
+			panel.BackgroundColor3 = dlgBg
+			panel.BackgroundTransparency = 0.02
+			MenuStroke.Color = Color3.fromHex("#FFFFFF")
+			MenuStroke.Transparency = 0.86
+		end
 	end
+	syncMenuTheme()
 	if Creator.OnThemeChange then
 		Creator:OnThemeChange(syncMenuTheme)
 	end
@@ -484,93 +315,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	end
 
 	local lastTargetW, lastTargetH = baseMenuWidth, 200
-	local isMorphing = false
-	local morphPos = 0
-	local morphVel = 0
-	local morphTarget = 0
-	local springConn = nil
-	local activeGeom = nil
-	local fadeTargets = {}
-
-	local function stopSpring()
-		if springConn then
-			pcall(function()
-				springConn:Disconnect()
-			end)
-			springConn = nil
-		end
-	end
-
-	local function syncMorphEcho()
-		if Dropdown.IsMenu or not morphEcho or not morphEcho.Root then
-			return
-		end
-		local trigText = Dropdown.UIElements.Dropdown
-			and Dropdown.UIElements.Dropdown.Frame
-			and Dropdown.UIElements.Dropdown.Frame.Frame
-			and Dropdown.UIElements.Dropdown.Frame.Frame.TextLabel
-		local trigDot = Dropdown.UIElements.PillColorDot
-		local trigMulti = Dropdown.UIElements.MultiCountBadge
-		local trigMultiLbl = Dropdown.UIElements.MultiCountLabel
-		local textCol = Creator.GetThemeProperty("Text", Creator.Theme) or Color3.new(1, 1, 1)
-		local primaryCol = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
-
-		morphEcho.Label.Text = trigText and trigText.Text or "--"
-		morphEcho.Label.TextColor3 = textCol
-		morphEcho.Chevron.ImageColor3 = textCol
-		morphEcho.PopBadge.BackgroundColor3 = textCol
-		morphEcho.MultiBadge.BackgroundColor3 = primaryCol
-
-		local hasDot = trigDot and trigDot.Visible == true
-		morphEcho.Dot.Visible = hasDot
-		if hasDot then
-			morphEcho.Dot.BackgroundColor3 = trigDot.BackgroundColor3
-		end
-
-		local hasMulti = trigMulti and trigMulti.Visible == true
-		morphEcho.MultiBadge.Visible = hasMulti
-		morphEcho.MultiLabel.Text = trigMultiLbl and trigMultiLbl.Text or "0"
-		morphEcho.Pad.PaddingRight = UDim.new(0, hasMulti and 50 or 28)
-		morphEcho.Label.Size = UDim2.new(1, hasDot and -13 or 0, 1, 0)
-	end
-
-	local function applyEchoAlpha(a)
-		if Dropdown.IsMenu or not morphEcho or not morphEcho.Root then
-			return
-		end
-		if a <= 0.01 then
-			morphEcho.Root.Visible = false
-			return
-		end
-		morphEcho.Root.Visible = true
-		morphEcho.Label.TextTransparency = 1 - a
-		morphEcho.Dot.BackgroundTransparency = 1 - a
-		morphEcho.MultiBadge.BackgroundTransparency = 1 - 0.86 * a
-		morphEcho.MultiLabel.TextTransparency = 1 - a
-		morphEcho.PopBadge.BackgroundTransparency = 1 - 0.12 * a
-		morphEcho.Chevron.ImageTransparency = 1 - a
-	end
-
-	local function applyContentAlpha(a)
-		if a <= 0.01 then
-			ContentContainer.Visible = false
-			return
-		end
-		ContentContainer.Visible = true
-		for _, entry in ipairs(fadeTargets) do
-			if entry.obj and entry.obj.Parent then
-				entry.obj[entry.prop] = 1 - (1 - entry.base) * a
-			end
-		end
-	end
-
-	local function restoreContentBase()
-		for _, entry in ipairs(fadeTargets) do
-			if entry.obj and entry.obj.Parent then
-				entry.obj[entry.prop] = entry.base
-			end
-		end
-	end
+	local lastAnchorY = 0
 
 	local function computeMenuDimensions()
 		syncListFrameHeight()
@@ -587,7 +332,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		local headerOffset = getHeaderOffset() + (menuPad * 2)
 		local TotalY = math.max(46, math.ceil(ContentY + headerOffset))
 
-		local targetWidth = math.max(226, (Dropdown.MenuWidth or 214) + 28)
+		local targetWidth = math.max(222, (Dropdown.MenuWidth or 214) + 18)
 		local guiWidth = Config.WindUI.DropdownGui.AbsoluteSize.X
 		if guiWidth > 0 then
 			local maxLogicalWidth = math.max(160, math.floor((guiWidth - 24) / liveScale))
@@ -598,7 +343,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		return targetWidth, targetHeight, liveScale
 	end
 
-	local function computeMorphGeometry(targetW, targetH, liveScale)
+	local function computePopoverGeometry(targetW, targetH, liveScale)
 		local button = Dropdown.UIElements.Dropdown or (Dropdown.DropdownFrame and Dropdown.DropdownFrame.UIElements.Main)
 		local dropdownGui = Config.WindUI.DropdownGui
 		if not button or not button.Parent or not dropdownGui then
@@ -612,8 +357,9 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 		local menuWidthPx = targetW * liveScale
 		local menuHeightPx = targetH * liveScale
+		local popGap = 5
 
-		local margin = 12
+		local margin = 10
 		local bottomMargin = getSafeBottomReserve()
 
 		local screenLeft = guiPos.X + margin
@@ -621,66 +367,44 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		local screenTop = math.max(margin, guiPos.Y + margin)
 		local screenBottom = guiPos.Y + guiSize.Y - bottomMargin
 
-		local trigRightX = math.floor((btnPos.X + btnSize.X) - guiPos.X + 0.5)
-		local trigTopY = math.floor(btnPos.Y - guiPos.Y + 0.5)
-		local trigBotY = math.floor((btnPos.Y + btnSize.Y) - guiPos.Y + 0.5)
-		local startW = math.clamp(
-			btnSize.X > 0 and math.floor(btnSize.X / liveScale + 0.5) or (Dropdown.Width or 154),
-			72,
-			targetW
-		)
-		local startH = math.clamp(
-			btnSize.Y > 0 and math.floor(btnSize.Y / liveScale + 0.5) or 28,
-			24,
-			46
-		)
-
 		local desiredRightX = btnPos.X + btnSize.X
 		local minRightX = screenLeft + menuWidthPx
 		local maxRightX = math.max(minRightX, screenRight)
 		local clampedRightX = math.clamp(desiredRightX, minRightX, maxRightX)
+		local targetX = math.floor(clampedRightX - guiPos.X + 0.5)
 
-		local spaceBelow = screenBottom - btnPos.Y
-		local spaceAbove = (btnPos.Y + btnSize.Y) - screenTop
+		local spaceBelow = screenBottom - (btnPos.Y + btnSize.Y + popGap)
+		local spaceAbove = (btnPos.Y - popGap) - screenTop
 
 		local openAbove = (spaceBelow < menuHeightPx and spaceAbove > spaceBelow)
 		local anchorY = openAbove and 1 or 0
-		local targetX = math.floor(clampedRightX - guiPos.X + 0.5)
-		local startY, targetY
+		local targetY
 		if openAbove then
-			local desiredBotY = btnPos.Y + btnSize.Y
+			local desiredBotY = btnPos.Y - popGap
 			local minBotY = screenTop + menuHeightPx
 			local clampedBotY = math.clamp(desiredBotY, minBotY, math.max(minBotY, screenBottom))
-			startY = trigBotY
 			targetY = math.floor(clampedBotY - guiPos.Y + 0.5)
 		else
-			local desiredTopY = btnPos.Y
+			local desiredTopY = btnPos.Y + btnSize.Y + popGap
 			local maxTopY = math.max(screenTop, screenBottom - menuHeightPx)
 			local clampedTopY = math.clamp(desiredTopY, screenTop, maxTopY)
-			startY = trigTopY
 			targetY = math.floor(clampedTopY - guiPos.Y + 0.5)
 		end
 
 		return {
 			anchorY = anchorY,
 			openAbove = openAbove,
-			startW = startW,
-			startH = startH,
 			targetW = targetW,
 			targetH = targetH,
-			startX = trigRightX,
-			startY = startY,
 			targetX = targetX,
 			targetY = targetY,
+			liveScale = liveScale,
 		}
 	end
 
 	local function RecalculateListSize(animateResize)
 		local targetW, targetH = computeMenuDimensions()
 		ContentContainer.Size = UDim2.fromOffset(targetW, targetH)
-		if isMorphing then
-			return
-		end
 		if animateResize and Dropdown.UIElements.MenuCanvas.Visible then
 			Tween(Dropdown.UIElements.MenuCanvas, 0.14, {
 				Size = UDim2.fromOffset(targetW, targetH),
@@ -691,25 +415,21 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	end
 
 	local function UpdatePosition()
-		if isMorphing then
-			return
-		end
 		local targetW, targetH, liveScale = computeMenuDimensions()
-		local geom = computeMorphGeometry(targetW, targetH, liveScale)
+		local geom = computePopoverGeometry(targetW, targetH, liveScale)
 		if not geom then
-			return
+			return nil
 		end
-		activeGeom = geom
+		lastAnchorY = geom.anchorY
 		Dropdown.UIElements.MenuCanvas.AnchorPoint = Vector2.new(1, geom.anchorY)
 		Dropdown.UIElements.Menu.AnchorPoint = Vector2.new(1, geom.anchorY)
 		Dropdown.UIElements.Menu.Position = UDim2.new(1, 0, geom.anchorY, 0)
 		ContentContainer.AnchorPoint = Vector2.new(1, geom.anchorY)
 		ContentContainer.Position = UDim2.new(1, 0, geom.anchorY, 0)
 		ContentContainer.Size = UDim2.fromOffset(geom.targetW, geom.targetH)
-		morphEcho.Root.AnchorPoint = Vector2.new(1, geom.anchorY)
-		morphEcho.Root.Position = UDim2.new(1, 0, geom.anchorY, 0)
-		morphEcho.Root.Size = UDim2.new(1, 0, 0, geom.startH)
+		Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(geom.targetW, geom.targetH)
 		Dropdown.UIElements.MenuCanvas.Position = UDim2.fromOffset(geom.targetX, geom.targetY)
+		return geom
 	end
 
 	function DropdownModule:GetSelectedCount()
@@ -798,7 +518,6 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 
 		syncMultiCounter()
-		syncMorphEcho()
 	end
 
 	local function Callback(customCallback)
@@ -838,7 +557,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		local titleLabel = tab.UIElements.TitleLabel
 		local iconObj = tab.UIElements.TabIcon
 		local checkIcon = tab.UIElements.CheckIcon
-		local isLight = FrostedGlass.IsLightTheme()
+		local isLight = isLightTheme()
 		local primary = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
 
 		local function setProp(obj, props)
@@ -1618,12 +1337,6 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 		updateFilter(currentQuery)
 		syncMultiCounter()
-		if not isMorphing then
-			fadeTargets = collectFadeTargets(SearchBarFrame, MultiActionsBar, ScrollList)
-			if morphTarget == 1 then
-				applyContentAlpha(1)
-			end
-		end
 	end
 
 	function DropdownModule:Refresh(Values, skipCallback)
@@ -1783,184 +1496,46 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end)
 
-	local function releaseBackdrop(immediate)
-		if backdropHandle then
-			local h = backdropHandle
-			backdropHandle = nil
-			h.Release(immediate)
-		end
-	end
-
-	local function applyMorphFrame(s)
-		local geom = activeGeom
-		if not geom then
-			return
-		end
-		local t = math.clamp(s, 0, 1)
-
-		local curW = math.max(40, math.floor(geom.startW + (geom.targetW - geom.startW) * s + 0.5))
-		local curH = math.max(20, math.floor(geom.startH + (geom.targetH - geom.startH) * s + 0.5))
-		local curX = math.floor(geom.startX + (geom.targetX - geom.startX) * s + 0.5)
-		local curY = math.floor(geom.startY + (geom.targetY - geom.startY) * s + 0.5)
-		Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(curW, curH)
-		Dropdown.UIElements.MenuCanvas.Position = UDim2.fromOffset(curX, curY)
-
-		-- Single-frame synchronized corner morph across Menu + ALL 5 FrostedGlass layers
-		local pillCornerStart = math.clamp(math.floor(geom.startH * 0.5), menuCorner, 20)
-		local curCorner = pillCornerStart + (menuCorner - pillCornerStart) * t
-		MenuCorner.CornerRadius = UDim.new(0, math.floor(curCorner + 0.5))
-		condensationSurface:SetCornerRadius(curCorner)
-
-		-- Solid glass silhouette during entire morph + soft shadow grow
-		condensationSurface:SetAlpha(1)
-		local shadowTargetT = FrostedGlass.IsLightTheme() and 0.76 or 0.52
-		MenuShadow.ImageTransparency = 1 - (1 - shadowTargetT) * t
-
-		-- Smooth cross-fade choreography: Echo pill out (0 -> 0.36) | Content in (0.24 -> 0.86)
-		local rawEcho = math.clamp(1 - (t / 0.36), 0, 1)
-		local echoAlpha = rawEcho * rawEcho * (3 - 2 * rawEcho)
-		applyEchoAlpha(echoAlpha)
-		morphEcho.Root.Position = UDim2.new(1, 0, geom.anchorY, math.floor((geom.openAbove and 4 or -4) * (1 - echoAlpha)))
-
-		local rawContent = math.clamp((t - 0.24) / 0.62, 0, 1)
-		local contentAlpha = rawContent * rawContent * (3 - 2 * rawContent)
-		applyContentAlpha(contentAlpha)
-		ContentScale.Scale = 0.96 + 0.04 * contentAlpha
-		ContentContainer.Position = UDim2.new(1, 0, geom.anchorY, math.floor((1 - contentAlpha) * (geom.openAbove and 7 or -7)))
-	end
-
-	local function finishSettle(target)
-		isMorphing = false
-		stopSpring()
-		if target == 1 then
-			morphPos = 1
-			morphVel = 0
-			applyMorphFrame(1)
-			morphEcho.Root.Visible = false
-			ContentContainer.Visible = true
-			restoreContentBase()
-			ContentScale.Scale = 1
-			if activeGeom then
-				ContentContainer.Position = UDim2.new(1, 0, activeGeom.anchorY, 0)
-			end
-		else
-			morphPos = 0
-			morphVel = 0
-			if Dropdown._SetMorphHidden then
-				Dropdown:_SetMorphHidden(false)
-			end
-			condensationSurface:SetAlpha(0)
-			MenuShadow.ImageTransparency = 1
-			morphEcho.Root.Visible = false
-			ContentContainer.Visible = false
-			restoreContentBase()
-			ContentScale.Scale = 1
-			if Dropdown.UIElements.Menu then
-				Dropdown.UIElements.Menu.Visible = false
-			end
-			if Dropdown.UIElements.MenuCanvas then
-				Dropdown.UIElements.MenuCanvas.Visible = false
-				Dropdown.UIElements.MenuCanvas.Active = false
-			end
-		end
-	end
-
-	local function startSpring(target)
-		morphTarget = target
-		isMorphing = true
-		if springConn then
-			return
-		end
-		springConn = RunService.RenderStepped:Connect(function(rawDt)
-			if destroyed then
-				stopSpring()
-				return
-			end
-			local dt = math.clamp(rawDt or (1 / 60), 1 / 240, 1 / 24)
-			local omega = morphTarget == 1 and 22 or 26
-			local zeta = morphTarget == 1 and 0.92 or 1.0
-			local f = 1 + 2 * dt * zeta * omega
-			local oo = omega * omega
-			local hoo = dt * oo
-			local hhoo = dt * hoo
-			local detInv = 1 / (f + hhoo)
-			local detX = f * morphPos + dt * morphVel + hhoo * morphTarget
-			local detV = morphVel + hoo * (morphTarget - morphPos)
-			morphPos = detX * detInv
-			morphVel = detV * detInv
-
-			applyMorphFrame(morphPos)
-
-			if math.abs(morphPos - morphTarget) < 0.002 and math.abs(morphVel) < 0.01 then
-				finishSettle(morphTarget)
-			end
-		end)
-	end
-
 	function DropdownModule:Open()
 		if Dropdown.Locked or destroyed then
 			return
 		end
 		if isMenuDirty then
 			buildMenuItems()
-		elseif morphTarget == 0 and morphPos <= 0.01 and #fadeTargets == 0 then
-			fadeTargets = collectFadeTargets(SearchBarFrame, MultiActionsBar, ScrollList)
 		end
 		openToken += 1
 		local token = openToken
-
-		if Dropdown.BackdropBlur ~= false and not backdropHandle then
-			backdropHandle = FrostedGlass.AcquireBackdropBlur(Config.Window, {
-				BlurSize = 9,
-				ZIndex = 910,
-				VeilTransparency = FrostedGlass.IsLightTheme() and 0.44 or 0.46,
-				BlockClicks = false,
-			})
-		end
 
 		if Dropdown._SetTriggerOpenState then
 			Dropdown:_SetTriggerOpenState(true)
 		end
 
-		syncMorphEcho()
+		syncMenuTheme()
 		RecalculateCanvasSize()
-		local targetW, targetH, liveScale = computeMenuDimensions()
-		local geom = computeMorphGeometry(targetW, targetH, liveScale)
+		local geom = UpdatePosition()
+		local liveScale = (geom and geom.liveScale)
+			or (Creator.GetLiveScale and Creator.GetLiveScale())
+			or math.max(Creator.UIScale or 1, 0.1)
 
+		ContentContainer.Visible = true
+		ContentScale.Scale = 1
 		Dropdown.UIElements.Menu.Visible = true
 		Dropdown.UIElements.Menu.Size = UDim2.fromScale(1, 1)
 		Dropdown.UIElements.MenuCanvas.Visible = true
 		Dropdown.UIElements.MenuCanvas.Active = true
 
-		if geom then
-			activeGeom = geom
-			local anchorY = geom.anchorY
-			Dropdown.UIElements.MenuCanvas.AnchorPoint = Vector2.new(1, anchorY)
-			Dropdown.UIElements.Menu.AnchorPoint = Vector2.new(1, anchorY)
-			Dropdown.UIElements.Menu.Position = UDim2.new(1, 0, anchorY, 0)
-			ContentContainer.AnchorPoint = Vector2.new(1, anchorY)
-			ContentContainer.Size = UDim2.fromOffset(targetW, targetH)
-			morphEcho.Root.AnchorPoint = Vector2.new(1, anchorY)
-			morphEcho.Root.Position = UDim2.new(1, 0, anchorY, 0)
-			morphEcho.Root.Size = UDim2.new(1, 0, 0, geom.startH)
+		local startOffsetY = (geom and geom.openAbove) and 6 or -6
+		ContentContainer.Position = UDim2.new(1, 0, lastAnchorY, startOffsetY)
+		MenuScale.Scale = liveScale * 0.96
+		MenuShadow.ImageTransparency = 1
 
-			if Dropdown._SetMorphHidden and not Dropdown.IsMenu then
-				Dropdown:_SetMorphHidden(true)
-			end
-
-			applyMorphFrame(morphPos)
-			startSpring(1)
-		else
-			Dropdown.UIElements.MenuCanvas.Size = UDim2.fromOffset(targetW, targetH)
-			ContentContainer.Size = UDim2.fromOffset(targetW, targetH)
-			condensationSurface:SetVisibleState(true, 0.15)
-			Tween(MenuShadow, 0.18, {
-				ImageTransparency = FrostedGlass.IsLightTheme() and 0.76 or 0.52,
-			}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out):Play()
-		end
+		local shadowTarget = isLightTheme() and 0.78 or 0.56
+		Tween(MenuScale, 0.16, { Scale = liveScale }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(ContentContainer, 0.16, { Position = UDim2.new(1, 0, lastAnchorY, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		Tween(MenuShadow, 0.16, { ImageTransparency = shadowTarget }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
 		task.spawn(function()
-			task.wait(0.06)
+			task.wait(0.04)
 			if token ~= openToken or Dropdown.Locked or destroyed then
 				return
 			end
@@ -1970,37 +1545,38 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	function DropdownModule:Close()
 		openToken += 1
+		local token = openToken
 		Dropdown.Opened = false
 		focusedTabIndex = nil
-
-		releaseBackdrop(false)
 
 		if Dropdown._SetTriggerOpenState then
 			Dropdown:_SetTriggerOpenState(false)
 		end
 
-		syncMorphEcho()
-
 		if Dropdown.UIElements.MenuCanvas and Dropdown.UIElements.MenuCanvas.Visible then
-			if not isMorphing and morphPos >= 0.99 then
-				fadeTargets = collectFadeTargets(SearchBarFrame, MultiActionsBar, ScrollList)
-			end
 			local liveScale = (Creator.GetLiveScale and Creator.GetLiveScale()) or math.max(Creator.UIScale or 1, 0.1)
-			local freshGeom = computeMorphGeometry(lastTargetW, lastTargetH, liveScale)
-			if freshGeom then
-				activeGeom = freshGeom
-			end
-			if activeGeom then
-				startSpring(0)
-			else
-				finishSettle(0)
-			end
+			Tween(MenuScale, 0.11, { Scale = liveScale * 0.96 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In):Play()
+			Tween(MenuShadow, 0.10, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In):Play()
+			task.delay(0.11, function()
+				if token ~= openToken or destroyed then
+					return
+				end
+				if Dropdown.UIElements.Menu then
+					Dropdown.UIElements.Menu.Visible = false
+				end
+				if Dropdown.UIElements.MenuCanvas then
+					Dropdown.UIElements.MenuCanvas.Visible = false
+					Dropdown.UIElements.MenuCanvas.Active = false
+				end
+			end)
 		else
-			stopSpring()
-			morphTarget = 0
-			morphPos = 0
-			morphVel = 0
-			finishSettle(0)
+			if Dropdown.UIElements.Menu then
+				Dropdown.UIElements.Menu.Visible = false
+			end
+			if Dropdown.UIElements.MenuCanvas then
+				Dropdown.UIElements.MenuCanvas.Visible = false
+				Dropdown.UIElements.MenuCanvas.Active = false
+			end
 		end
 	end
 
@@ -2115,12 +1691,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	DropdownButton.Destroying:Once(function()
 		destroyed = true
-		isMorphing = false
-		stopSpring()
-		if Dropdown._SetMorphHidden then
-			Dropdown:_SetMorphHidden(false)
-		end
-		releaseBackdrop(true)
+		openToken += 1
 		if Dropdown.UIElements.MenuCanvas then
 			Dropdown.UIElements.MenuCanvas:Destroy()
 		end

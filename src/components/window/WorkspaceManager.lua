@@ -1998,6 +1998,79 @@ local function createManager()
 					Transparency = 0.84,
 				}),
 			})
+		elseif meta.LayoutMode == "Tahoe" then
+			make("Frame", {
+				Name = "MiniWindowShadow",
+				Size = UDim2.fromOffset(128, 64),
+				Position = UDim2.new(0.5, 0, 0.5, 2),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+				BackgroundTransparency = meta.IsLight and 0.88 or 0.70,
+				BorderSizePixel = 0,
+				ZIndex = 1,
+				Parent = wallpaper,
+			}, {
+				make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+			})
+
+			local miniWin = make("Frame", {
+				Name = "MiniWindow_Tahoe",
+				Size = UDim2.fromOffset(126, 64),
+				Position = UDim2.fromScale(0.5, 0.5),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = meta.WindowBg,
+				BackgroundTransparency = 0.04,
+				BorderSizePixel = 0,
+				ClipsDescendants = true,
+				ZIndex = 2,
+				Parent = wallpaper,
+			}, {
+				make("UICorner", { CornerRadius = UDim.new(0, 7) }),
+				make("UIStroke", {
+					Thickness = 1,
+					Color = meta.BorderColor,
+					Transparency = meta.IsLight and 0.87 or 0.84,
+				}),
+			})
+
+			make("Frame", {
+				Name = "MiniTahoeHeaderPill",
+				Size = UDim2.fromOffset(72, 10),
+				Position = UDim2.new(0.5, 0, 0, 5),
+				AnchorPoint = Vector2.new(0.5, 0),
+				BackgroundColor3 = meta.SidebarBg,
+				BackgroundTransparency = 0.08,
+				BorderSizePixel = 0,
+				ZIndex = 3,
+				Parent = miniWin,
+			}, {
+				make("UICorner", { CornerRadius = UDim.new(0, 99) }),
+				make("Frame", {
+					Size = UDim2.fromOffset(26, 7),
+					Position = UDim2.new(0, 2, 0.5, 0),
+					AnchorPoint = Vector2.new(0, 0.5),
+					BackgroundColor3 = meta.TextColor,
+					BackgroundTransparency = 0.14,
+					BorderSizePixel = 0,
+				}, {
+					make("UICorner", { CornerRadius = UDim.new(0, 99) }),
+				}),
+			})
+
+			for rIdx = 1, 2 do
+				make("Frame", {
+					Name = "MiniTahoeRow" .. rIdx,
+					Size = UDim2.new(1, -14, 0, 14),
+					Position = UDim2.fromOffset(7, 20 + (rIdx - 1) * 18),
+					BackgroundColor3 = meta.ElementBg,
+					BackgroundTransparency = meta.IsLight and 0.04 or 0.08,
+					BorderSizePixel = 0,
+					ZIndex = 3,
+					Parent = miniWin,
+				}, {
+					make("UICorner", { CornerRadius = UDim.new(0, 99) }),
+				})
+			end
 		else
 			-- Subtle macOS elevation shadow beneath miniature Classic window
 			make("Frame", {

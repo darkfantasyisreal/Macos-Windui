@@ -288,14 +288,20 @@ function TabModule.New(Config, UIScale)
 	})
 
 	local function applyTabPaneLayout()
-		local nf = Window and Window.LayoutMode == "NewForm"
-		if nf then
+		local mode = Window and Window.LayoutMode or "Classic"
+		if mode == "NewForm" then
 			-- Clean breathing room below frameless top-center 3-dot pull-down handle
 			ContainerPadding.PaddingTop = UDim.new(0, Tab.ShowTabTitle and 10 or 26)
 			ContainerPadding.PaddingBottom = UDim.new(0, 18)
 			ContainerPadding.PaddingLeft = UDim.new(0, 16)
 			ContainerPadding.PaddingRight = UDim.new(0, 16)
 			ContainerListLayout.Padding = UDim.new(0, 12)
+		elseif mode == "Tahoe" then
+			ContainerPadding.PaddingTop = UDim.new(0, 10)
+			ContainerPadding.PaddingBottom = UDim.new(0, 16)
+			ContainerPadding.PaddingLeft = UDim.new(0, 16)
+			ContainerPadding.PaddingRight = UDim.new(0, 16)
+			ContainerListLayout.Padding = UDim.new(0, 8)
 		else
 			ContainerPadding.PaddingTop = UDim.new(0, containerPad)
 			ContainerPadding.PaddingBottom = UDim.new(0, containerPad)
@@ -307,7 +313,7 @@ function TabModule.New(Config, UIScale)
 		local tabTitleFrame = canvas and canvas:FindFirstChild("TabTitle")
 		local tabTitlePad = tabTitleFrame and tabTitleFrame:FindFirstChildOfClass("UIPadding")
 		if tabTitlePad then
-			tabTitlePad.PaddingTop = UDim.new(0, nf and 16 or 4)
+			tabTitlePad.PaddingTop = UDim.new(0, mode == "NewForm" and 16 or 4)
 			tabTitlePad.PaddingBottom = UDim.new(0, 4)
 		end
 	end
@@ -938,6 +944,9 @@ function TabModule:SelectTab(TabIndex)
 
 		if Window and Window.NavBar and Window.NavBar.SetActiveTab then
 			Window.NavBar:SetActiveTab(TabIndex)
+		end
+		if Window and Window.TahoeHeader and Window.TahoeHeader.SetActiveTab then
+			Window.TahoeHeader:SetActiveTab(TabIndex)
 		end
 
 		TabModule.OnChangeFunc(TabIndex)

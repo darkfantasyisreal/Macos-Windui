@@ -6,7 +6,7 @@
 
 > **Languages:** [English](#english) | [Tiếng Việt](#tiếng-việt)
 
-A macOS-styled fork of [WindUI](https://github.com/Footagesus/WindUI) for Roblox Luau scripts. Includes offline icon packs (SF Symbols, Lucide, Solar, Craft, Geist, Gravity), Classic Sidebar and NewForm floating NavBar layouts, a multi-hub workspace switcher, macOS notifications and Dynamic Island, a keybind HUD, search overlay, and automatic desktop/mobile scaling.
+A macOS-styled fork of [WindUI](https://github.com/Footagesus/WindUI) for Roblox Luau scripts. Includes offline icon packs (SF Symbols, Lucide, Solar, Craft, Geist, Gravity), **Tahoe** floating capsule header layout, **NewForm** floating NavBar, and **Classic** Sidebar layouts, Classic (`"Old"`) & Modern (`"New"`) KeySystems, responsive **Screen Size UI Adapt**, multi-hub workspace switcher, macOS notifications and Dynamic Island, a keybind HUD, and search overlay.
 
 ## Quick Start
 
@@ -45,8 +45,8 @@ local Window = WindUI:CreateWindow({
     Theme = "MacOS",        -- "MacOS" (dark) or "MacOSLight" (light)
     Size = UDim2.fromOffset(600, 420),
     Transparent = true,
-    AutoScale = true,
-    LayoutMode = "Classic", -- "Classic" (sidebar) or "NewForm" (floating navigate bar)
+    ScreenAdapt = "Auto",   -- "Auto" | "Compact" | "Standard" | "Large" | "Off" (also Window:SetScreenAdapt / GetScreenAdapt)
+    LayoutMode = "Tahoe",   -- "Tahoe" (capsule tabs) | "NewForm" (floating dock) | "Classic" (sidebar)
     SidebarMode = "Full",   -- "Full" or "IconOnly" (defaults to "IconOnly" on touch-only mobile)
     ToggleKey = Enum.KeyCode.RightShift,
 
@@ -157,8 +157,8 @@ CombatSection:RangeSlider({
 })
 ```
 
-#### Dropdown (macOS Pro)
-Capsule trigger pill (`CornerRadius = 99`) with a 2-line optical Fresnel border, frosted condensation glass popover with UI-behind backdrop blur, auto fuzzy search (`>= 6` items or `SearchBarEnabled = true`), keyboard navigation (`↑` / `↓` / `Enter` / `Esc`), multi-select actions (`All` / `Invert` / `Clear` / `Reset`), and rich item options (`Header`, `Divider`, `Color` swatch dot, `Badge`, `Desc`, `Locked`).
+#### Dropdown & Inline ControlBar (Standard Native macOS)
+Clean raised `CornerRadius = 99` trigger pill with single rotating downward chevron and crisp native macOS `NSMenu` popover (fuzzy search, `↑`/`↓`/`Enter`/`Esc`, Multi `All`/`Invert`/`Clear`/`Reset`, rich items `Header`, `Divider`, `Color`, `Badge`, `Desc`, `Locked` — zero frost glass). Pair with `Tab:ControlBar({ Items = ... })` for inline capsule strips combining `Switch` (`○` OFF ring), `Color` palette pill, Tahoe `Slider`, `Input`, and `Dropdown`.
 
 ```lua
 local Drop = CombatSection:Dropdown({
@@ -173,13 +173,20 @@ local Drop = CombatSection:Dropdown({
     Value = { "Bosses" },
     Multi = true,
     SearchBarEnabled = true, -- auto-enabled when >= 6 items unless explicitly false
-    BackdropBlur = true,     -- frosted condensation backdrop blur behind popover
     Flag = "TargetFilter",
     Callback = function(selected)
         print("Target:", selected)
     end,
 })
--- Runtime helpers: Drop:SelectAll(), Drop:InvertSelection(), Drop:ClearSelection(), Drop:Reset(), Drop:SetSearch("boss")
+
+CombatSection:ControlBar({
+    Dividers = true,
+    Items = {
+        { Type = "Toggle", Title = "Switch", Value = false },
+        { Type = "Colorpicker", Title = "Color", Default = Color3.new(1, 1, 1) },
+        { Type = "Slider", Min = 0, Max = 100, Default = 50 },
+    },
+})
 ```
 
 #### Input & Numeric Stepper
@@ -208,8 +215,8 @@ CombatSection:Input({
 })
 ```
 
-#### Button & Colorpicker (45° Triangle + RGB + Harmonies)
-Capsule `NSColorWell` trigger with 2-line bezel opening a frosted condensation glass studio dialog featuring a **360° Hue Ring + inscribed 45° SV triangle**, **live-gradient RGB sliders with editable `0–255` boxes**, **live Harmonies + macOS System Palette**, Eyedropper, Saved Colors shelf, and UI-behind backdrop blur.
+#### Button & Colorpicker (Palette Pill + 45° Triangle + RGB + Harmonies)
+Clean capsule `NSColorWell` pill (`CornerRadius = 99`) with an auto-contrasting **Palette icon** opening a clean native macOS dialog (no frost glass) featuring a **360° Hue Ring + inscribed 45° SV triangle**, **live-gradient RGB sliders with editable `0–255` boxes**, **live Harmonies + macOS System Palette**, Eyedropper, and Saved Colors shelf.
 
 ```lua
 CombatSection:Button({
@@ -282,7 +289,8 @@ WindUI:Notify({
 ```lua
 Window:CreateSettingsTab({ Title = "Settings" })
 
-Window:SetLayoutMode("NewForm") -- or "Classic"
+Window:SetLayoutMode("Tahoe")   -- "Tahoe" | "NewForm" | "Classic"
+Window:SetScreenAdapt("Auto")   -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
 Window:SetNavBarPosition("Bottom") -- "Bottom" | "Top" | "Left" | "Right"
 
 -- Quick search (Ctrl+K / Cmd+K)
@@ -318,13 +326,17 @@ local Window = WindUI:CreateWindow({
 -- Window:ShowWelcome()
 ```
 
-### 8. Key System
+### 8. Key System (`Type = "New"` or `"Old"`)
+
+Supports both the **New** macOS Welcome Login screen (`Type = "New"` / `"Modern"`, default) and the compact **Classic / Old** WindUI Key Dialog (`Type = "Old"` / `"Classic"`):
 
 ```lua
 local Window = WindUI:CreateWindow({
     Title = "My Hub",
-    LayoutMode = "NewForm",
+    LayoutMode = "Tahoe",
+    ScreenAdapt = "Auto",
     KeySystem = {
+        Type = "Old", -- "Old" / "Classic" or "New" / "Modern"
         Title = "My Hub",
         Note = "Demo key: <b>MACOS-2026</b>",
         URL = "https://github.com/darkfantasyisreal/Macos-Windui",
@@ -388,8 +400,8 @@ local Window = WindUI:CreateWindow({
     Theme = "MacOS",        -- "MacOS" (tối) hoặc "MacOSLight" (sáng)
     Size = UDim2.fromOffset(600, 420),
     Transparent = true,
-    AutoScale = true,       -- Tự co giãn theo màn hình điện thoại và PC
-    LayoutMode = "Classic", -- "Classic" (sidebar) hoặc "NewForm" (thanh điều hướng nổi)
+    ScreenAdapt = "Auto",   -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
+    LayoutMode = "Tahoe",   -- "Tahoe" (tab capsule) | "NewForm" (thanh điều hướng nổi) | "Classic" (sidebar)
     SidebarMode = "Full",   -- "Full" hoặc "IconOnly" (tự dùng "IconOnly" trên mobile cảm ứng)
     ToggleKey = Enum.KeyCode.RightShift,
     OpenButton = {
@@ -457,8 +469,16 @@ FarmSection:Dropdown({
     Value = { "Boss" },
     Multi = true,
     SearchBarEnabled = true,
-    BackdropBlur = true,
     Callback = function(selected) end,
+})
+
+FarmSection:ControlBar({
+    Dividers = true,
+    Items = {
+        { Type = "Toggle", Title = "Switch", Value = false },
+        { Type = "Colorpicker", Title = "Color", Default = Color3.new(1, 1, 1) },
+        { Type = "Slider", Min = 0, Max = 100, Default = 50 },
+    },
 })
 
 FarmSection:Colorpicker({
@@ -492,7 +512,8 @@ FarmSection:Button({
 
 ```lua
 Window:CreateSettingsTab({ Title = "Cài đặt" })
-Window:SetLayoutMode("NewForm")
+Window:SetLayoutMode("Tahoe")   -- "Tahoe" | "NewForm" | "Classic"
+Window:SetScreenAdapt("Auto")   -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
 Window:SetNavBarPosition("Bottom") -- "Bottom" | "Top" | "Left" | "Right"
 MainTab:Select()
 ```

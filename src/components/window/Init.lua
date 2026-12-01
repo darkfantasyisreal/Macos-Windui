@@ -29,6 +29,8 @@ local ToggleUI = require("../ui/Toggle")
 local ConfigManager = require("../../config/Init")
 local WorkspaceManager = require("./WorkspaceManager")
 local NewFormHandleModule = require("./NewFormHandle")
+local TahoeHeaderModule = require("./TahoeHeader")
+local ScreenAdaptModule = require("./ScreenAdapt")
 
 local Notified = false
 
@@ -51,7 +53,25 @@ return function(Config)
 		return "Bottom"
 	end
 
-	local initialIsNewForm = (Config.LayoutMode == "NewForm" or Config.NewForm == true or Config.MacOSNewForm == true)
+	local function normalizeLayoutMode(mode)
+		if mode == true then
+			return "NewForm"
+		elseif type(mode) ~= "string" then
+			return "Classic"
+		end
+		local s = string.lower((string.gsub(mode, "[%s_%-]+", "")))
+		if s == "newform" or s == "macosnewform" then
+			return "NewForm"
+		elseif s == "tahoe" or s == "capsule" or s == "pill" or s == "topbar" or s == "top" then
+			return "Tahoe"
+		end
+		return "Classic"
+	end
+
+	local initialLayoutMode = normalizeLayoutMode(
+		Config.LayoutMode or ((Config.NewForm == true or Config.MacOSNewForm == true) and "NewForm" or "Classic")
+	)
+	local initialIsNewForm = (initialLayoutMode == "NewForm")
 	local initialNavBarPosition = normalizeNavBarPosition(
 		Config.NavBarPosition or (typeof(Config.NavBar) == "table" and (Config.NavBar.Position or Config.NavBar.Edge)) or "Bottom"
 	)
@@ -104,12 +124,13 @@ return function(Config)
 			or Config.SidebarIconOnly == true
 			or (Config.SidebarMode == nil and isTouchOnly)
 		) and "IconOnly" or "Full",
-		LayoutMode = initialIsNewForm and "NewForm" or "Classic",
+		LayoutMode = initialLayoutMode,
 		NewFormScaleFactor = Config.NewFormScaleFactor or 0.85,
 		NavBarConfig = Config.NavBar,
 		NavBarPosition = initialNavBarPosition,
 		NavBar = nil,
 		NewFormHandle = nil,
+		TahoeHeader = nil,
 		WelcomeConfig = Config.Welcome,
 		WelcomeTab = nil,
 		_WelcomeTopbarHidden = false,
@@ -342,7 +363,7 @@ return function(Config)
 		}),
 	})
 
-	local initialSidebarW = (Window.LayoutMode == "NewForm" or Window.SidebarCollapsed) and 0
+	local initialSidebarW = (Window.LayoutMode ~= "Classic" or Window.SidebarCollapsed) and 0
 		or (Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth)
 
 	Window.UIElements.SideBarContainer = New("Frame", {
@@ -379,7 +400,12 @@ return function(Config)
 	end
 
 	Window.UIElements.MainBar = New("Frame", {
-		Size = UDim2.new(1, -initialSidebarW, 1, Window.LayoutMode == "NewForm" and 0 or -Window.Topbar.Height),
+		Size = UDim2.new(
+			1,
+			-initialSidebarW,
+			1,
+			Window.LayoutMode == "NewForm" and 0 or (Window.LayoutMode == "Tahoe" and -52 or -Window.Topbar.Height)
+		),
 		Position = UDim2.new(1, 0, 1, 0),
 		AnchorPoint = Vector2.new(1, 1),
 		BackgroundTransparency = 1,
@@ -559,14 +585,14 @@ return function(Config)
 		})
 
 		local function getCurrentSidebarWidth()
-			if Window.SidebarCollapsed or Window.LayoutMode == "NewForm" then
+			if Window.SidebarCollapsed or Window.LayoutMode ~= "Classic" then
 				return 0
 			end
 			return Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth
 		end
 
 		local function syncUserSidebarState(animate)
-			local isCollapsed = Window.SidebarCollapsed or Window.LayoutMode == "NewForm"
+			local isCollapsed = Window.SidebarCollapsed or Window.LayoutMode ~= "Classic"
 			UserIcon.Visible = Window.User.Enabled and (not isCollapsed)
 			if Window._ApplySidebarLayout then
 				Window._ApplySidebarLayout(animate ~= false)
@@ -1148,7 +1174,7 @@ return function(Config)
 	local SidebarToggleBtn = nil
 
 	local function getEffectiveSidebarWidth()
-		if Window.SidebarCollapsed or Window.LayoutMode == "NewForm" then
+		if Window.SidebarCollapsed or Window.LayoutMode ~= "Classic" then
 			return 0
 		end
 		if Window.SidebarMode == "IconOnly" then
@@ -1168,7 +1194,7 @@ return function(Config)
 		end
 		local toggleVisible = SidebarToggleBtn and SidebarToggleBtn.Visible
 		local afterTraffic = RightWidth + (toggleVisible and 42 or 12)
-		if Window.IsMacOS and not Window.SidebarCollapsed and Window.LayoutMode ~= "NewForm" then
+		if Window.IsMacOS and not Window.SidebarCollapsed and Window.LayoutMode == "Classic" then
 			return math.max(afterTraffic, getEffectiveSidebarWidth())
 		end
 		return afterTraffic
@@ -1181,7 +1207,7 @@ return function(Config)
 		local ActionsFrame = topbar:FindFirstChild("Actions")
 		local ActionsWidth = ActionsFrame and (ActionsFrame.AbsoluteSize.X / scale + 8) or 0
 		local welcomeHidden = Window._WelcomeTopbarHidden == true
-		local topbarHidden = welcomeHidden or Window.LayoutMode == "NewForm"
+		local topbarHidden = welcomeHidden or Window.LayoutMode ~= "Classic"
 
 		local leftOffsetX = getEffectiveLeftAnchorX()
 		if Window.Topbar.ButtonsType ~= "Default" then
@@ -1332,6 +1358,8 @@ return function(Config)
 
 	-- NewForm Top-Center Dynamic Glass Pill (• • •) -> Frosted 2-Line Action Pill (ZERO CanvasGroups!)
 	Window.NewFormHandle = NewFormHandleModule.New(Window, NewFormDragBar)
+	-- macOS 26 Tahoe Floating Capsule Header (active only in LayoutMode == "Tahoe")
+	Window.TahoeHeader = TahoeHeaderModule.New(Window, Config.WindUI)
 
 	local function applyLayoutProps(inst, dur, props)
 		if not inst then
@@ -1355,16 +1383,26 @@ return function(Config)
 		end
 	end
 
+	local function getMainBarTopOffset(welcomeHidden)
+		if welcomeHidden or Window.LayoutMode == "NewForm" then
+			return 0
+		elseif Window.LayoutMode == "Tahoe" then
+			return -52
+		end
+		return -Window.Topbar.Height
+	end
+
 	local function applyWelcomeChromeState(animate)
 		local hidden = Window._WelcomeTopbarHidden == true
 		local dur = animate and 0.24 or 0
 		local topbar = Window.UIElements.Main.Main.Topbar
 		local targetW = getEffectiveSidebarWidth()
 		local isNewForm = Window.LayoutMode == "NewForm"
-		local topbarRemoved = isNewForm
+		local isTahoe = Window.LayoutMode == "Tahoe"
+		local topbarRemoved = isNewForm or isTahoe
 		local topbarSuppressed = hidden or topbarRemoved
 
-		-- In NewForm: Topbar is completely removed and replaced by top-center 3 grey dots pull-down handle!
+		-- In NewForm/Tahoe: Classic Topbar is removed cleanly; replaced by NewFormHandle or TahoeHeader.
 		-- In Classic: Welcome Tab hides Topbar chrome while keeping the 3 macOS traffic light buttons visible.
 		topbar.Visible = not topbarRemoved
 		topbar.Right.Visible = not topbarRemoved
@@ -1388,6 +1426,9 @@ return function(Config)
 		if Window.NewFormHandle and Window.NewFormHandle.SetVisible then
 			Window.NewFormHandle:SetVisible(isNewForm)
 		end
+		if Window.TahoeHeader and Window.TahoeHeader.SetVisible then
+			Window.TahoeHeader:SetVisible(isTahoe and not hidden, dur > 0)
+		end
 
 		local mainPad = Window.UIElements.MainBar:FindFirstChildOfClass("UIPadding")
 		if mainPad then
@@ -1397,7 +1438,7 @@ return function(Config)
 			mainPad.PaddingBottom = UDim.new(0, p)
 		end
 
-		local targetMainSize = UDim2.new(1, -targetW, 1, topbarSuppressed and 0 or -Window.Topbar.Height)
+		local targetMainSize = UDim2.new(1, -targetW, 1, getMainBarTopOffset(hidden))
 		applyLayoutProps(Window.UIElements.MainBar, dur, { Size = targetMainSize })
 
 		updateTopbarCenterLayout(false)
@@ -1408,13 +1449,13 @@ return function(Config)
 		applyWelcomeChromeState(animate ~= false)
 	end
 
-	local lastSidebarCollapsed = (Window.LayoutMode == "NewForm" or Window.SidebarCollapsed)
+	local lastSidebarCollapsed = (Window.LayoutMode ~= "Classic" or Window.SidebarCollapsed)
 	local lastSidebarIconOnly = nil
 
 	local function applySidebarLayout(animate)
 		local dur = animate and 0.22 or 0
-		local isNewForm = Window.LayoutMode == "NewForm"
-		local effectivelyCollapsed = Window.SidebarCollapsed or isNewForm
+		local isFramelessSide = Window.LayoutMode ~= "Classic"
+		local effectivelyCollapsed = Window.SidebarCollapsed or isFramelessSide
 		local wasCollapsed = lastSidebarCollapsed
 		lastSidebarCollapsed = effectivelyCollapsed
 
@@ -1422,7 +1463,7 @@ return function(Config)
 		local isIconOnly = (Window.SidebarMode == "IconOnly") and not effectivelyCollapsed
 		local sideHOffset = Window.User.Enabled and (-Window.Topbar.Height - 58) or -Window.Topbar.Height
 		local welcomeHidden = Window._WelcomeTopbarHidden == true
-		local topbarSuppressed = welcomeHidden or isNewForm
+		local topbarSuppressed = welcomeHidden or isFramelessSide
 
 		sidebarLayoutToken = sidebarLayoutToken + 1
 		local mySidebarToken = sidebarLayoutToken
@@ -1432,7 +1473,7 @@ return function(Config)
 		end
 
 		if SidebarEdgeHandle then
-			if Window.SidebarCollapsed and not isNewForm then
+			if Window.SidebarCollapsed and not isFramelessSide then
 				SidebarEdgeHandle:Show(animate)
 			else
 				SidebarEdgeHandle:Hide(animate)
@@ -1448,7 +1489,7 @@ return function(Config)
 		-- ZERO-LAG SIDEBAR SLIDE:
 		-- Update MainBar.Size ONCE directly (eliminates 18 frames of cascading C++ TextWrapped/Element reflows!)
 		-- and slide SideBarContainer purely via Position.X so sidebar tab rows never thrash during collapse/expand.
-		Window.UIElements.MainBar.Size = UDim2.new(1, -targetW, 1, topbarSuppressed and 0 or -Window.Topbar.Height)
+		Window.UIElements.MainBar.Size = UDim2.new(1, -targetW, 1, getMainBarTopOffset(welcomeHidden))
 
 		if not effectivelyCollapsed then
 			if sideContainer then
@@ -1496,7 +1537,7 @@ return function(Config)
 				if sidebarLayoutToken ~= mySidebarToken or Window.Destroyed then
 					return
 				end
-				if Window.SidebarCollapsed or Window.LayoutMode == "NewForm" then
+				if Window.SidebarCollapsed or Window.LayoutMode ~= "Classic" then
 					if sideContainer then
 						sideContainer.Visible = false
 						sideContainer.Size = UDim2.new(0, 0, 1, sideHOffset)
@@ -1739,10 +1780,7 @@ return function(Config)
 	end
 
 	function Window:SetLayoutMode(mode, animate)
-		local target = "Classic"
-		if mode == true or mode == "NewForm" or mode == "newform" or mode == "MacOSNewForm" then
-			target = "NewForm"
-		end
+		local target = normalizeLayoutMode(mode)
 		local isNewForm = target == "NewForm"
 		local doAnim = animate ~= false
 		local targetScaleY = getNewFormCenterScaleY(isNewForm)
@@ -1752,7 +1790,7 @@ return function(Config)
 		applySidebarLayout(doAnim)
 		applyWelcomeChromeState(doAnim)
 
-		-- Apply exact -15% UI scale in NewForm (or restore 100% base scale in Classic)
+		-- Apply exact -15% UI scale in NewForm (or restore 100% base scale in Classic/Tahoe)
 		if Window.SetUIScale then
 			Window:SetUIScale(Window._BaseUIScale or 1)
 		end
@@ -1782,7 +1820,7 @@ return function(Config)
 			end
 		end
 
-		-- Live-transform all registered macOS NewForm components (Sections, Elements, Controls, Toolbar)
+		-- Live-transform all registered macOS Layout components (Sections, Elements, Controls, Toolbar)
 		if Window._LayoutListeners then
 			for i = #Window._LayoutListeners, 1, -1 do
 				local cb = Window._LayoutListeners[i]
@@ -1797,6 +1835,9 @@ return function(Config)
 			end
 		end
 
+		if Window.UpdateScreenAdapt then
+			Window:UpdateScreenAdapt(not doAnim)
+		end
 		WorkspaceManager:Refresh()
 		return Window
 	end
@@ -1864,6 +1905,9 @@ return function(Config)
 		Window.Position = UDim2.new(0.5, 0, getNewFormCenterScaleY(Window.LayoutMode == "NewForm"), 0)
 		if Window.IsFullscreen and refreshFullscreenSize then
 			refreshFullscreenSize(animate ~= false)
+		end
+		if Window.UpdateScreenAdapt then
+			Window:UpdateScreenAdapt(animate == false)
 		end
 		WorkspaceManager:Refresh()
 		return Window
@@ -2125,7 +2169,7 @@ return function(Config)
 
 	local WindowDragModule = Creator.Drag(
 		Window.UIElements.Main,
-		{ Window.UIElements.Main.Main.Topbar, NewFormDragBar, BottomDragFrame.Frame },
+		{ Window.UIElements.Main.Main.Topbar, NewFormDragBar, Window.TahoeHeader.Root, BottomDragFrame.Frame },
 		function(dragging, frame) -- On drag
 			if not Window.Closed then
 				if dragging and frame == BottomDragFrame.Frame then
@@ -3043,75 +3087,15 @@ return function(Config)
 		end
 	end
 
-	do
-		local Margin = 40
-		local cameraViewportConn = nil
-
-		local function applyAutoScale(instant)
-			if Window.Destroyed or Window.IsFullscreen or not Window.AutoScale then
-				return
-			end
-			local cam = workspace.CurrentCamera
-			if not cam then
-				return
-			end
-			local ViewportSize = cam.ViewportSize
-			local WindowSize = Vector2.new(Window.Size.X.Offset, Window.Size.Y.Offset)
-			if WindowSize.X <= 0 or WindowSize.Y <= 0 then
-				return
-			end
-
-			local isCompact = isTouchOnly or ViewportSize.X <= 900 or ViewportSize.Y <= 480
-			local topInset = 0
-			local okInset, insetTopLeft = pcall(function()
-				return GuiService:GetGuiInset()
-			end)
-			if okInset and typeof(insetTopLeft) == "Vector2" then
-				topInset = insetTopLeft.Y
-			end
-
-			local MarginX = isCompact and 12 or Margin
-			local MarginY = isCompact and (12 + math.floor(topInset * 0.5)) or ((Window.LayoutMode == "NewForm") and 54 or Margin)
-			local AvailableWidth = ViewportSize.X - (MarginX * 2)
-			local AvailableHeight = ViewportSize.Y - (MarginY * 2)
-
-			local ScaleX = AvailableWidth / WindowSize.X
-			local ScaleY = AvailableHeight / WindowSize.Y
-
-			local RequiredScale = math.min(ScaleX, ScaleY)
-			local FinalScale = math.clamp(RequiredScale, 0.3, 1.0)
-
-			local CurrentBase = Window._BaseUIScale or 1
-			local targetMult = (Window.LayoutMode == "NewForm" and not isCompact) and (Window.NewFormScaleFactor or 0.85) or 1
-			if math.abs(FinalScale - CurrentBase) > 0.05 or math.abs((Window:GetUIScale() or 1) - FinalScale * targetMult) > 0.02 then
-				Window:SetUIScale(FinalScale, instant == true)
-			end
-		end
-
-		local function bindCameraViewport()
-			if cameraViewportConn then
-				cameraViewportConn:Disconnect()
-				cameraViewportConn = nil
-			end
-			local cam = workspace.CurrentCamera
-			if cam then
-				CurrentCamera = cam
-				cameraViewportConn = Creator.AddSignal(cam:GetPropertyChangedSignal("ViewportSize"), function()
-					applyAutoScale(false)
-				end)
-			end
-			applyAutoScale(true)
-		end
-
-		Creator.AddSignal(workspace:GetPropertyChangedSignal("CurrentCamera"), bindCameraViewport)
-		Creator.AddSignal(Window.UIElements.Main.Destroying, function()
-			if cameraViewportConn then
-				cameraViewportConn:Disconnect()
-				cameraViewportConn = nil
-			end
-		end)
-		bindCameraViewport()
-	end
+	Window.ScreenAdaptController = ScreenAdaptModule.Attach(Window, Config, {
+		Creator = Creator,
+		Tween = Tween,
+		GuiService = GuiService,
+		UserInputService = UserInputService,
+		isTouchOnly = isTouchOnly,
+		updateTopbarCenterLayout = updateTopbarCenterLayout,
+		applySidebarLayout = applySidebarLayout,
+	})
 
 	if Window.OpenButtonMain then
 		if Window.OpenButtonMain.OnRestore then
@@ -3169,7 +3153,11 @@ return function(Config)
 
 	function Window:Tab(TabConfig)
 		TabConfig.Parent = Window.UIElements.SideBar.Frame
-		return TabModule.New(TabConfig, Config.WindUI.UIScale)
+		local tab = TabModule.New(TabConfig, Config.WindUI.UIScale)
+		if Window.TahoeHeader and Window.TahoeHeader.SyncTabs then
+			Window.TahoeHeader:SyncTabs()
+		end
+		return tab
 	end
 
 	function Window:SelectTab(Tab)
@@ -3768,8 +3756,8 @@ return function(Config)
 		return WorkspaceManager:Search(query, o)
 	end
 
-	if Window.LayoutMode == "NewForm" then
-		Window:SetLayoutMode("NewForm", false)
+	if Window.LayoutMode ~= "Classic" then
+		Window:SetLayoutMode(Window.LayoutMode, false)
 	elseif Window.SidebarMode == "IconOnly" and Window._ApplySidebarLayout then
 		Window._ApplySidebarLayout(false)
 	end

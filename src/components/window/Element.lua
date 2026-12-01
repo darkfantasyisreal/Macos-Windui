@@ -352,7 +352,11 @@ return function(Config)
 		Parent = ElementFullFrame,
 	})
 
-	-- Subtle flat macOS row hover tint for NewForm (replaces radial spotlight gradient)
+	-- Subtle flat macOS row hover tint for NewForm & Tahoe (replaces radial spotlight gradient)
+	local FlatHoverCorner = New("UICorner", {
+		Name = "FlatHoverCorner",
+		CornerRadius = UDim.new(0, 0),
+	})
 	local MacFlatHover = New("Frame", {
 		Name = "MacFlatHover",
 		Size = UDim2.fromScale(1, 1),
@@ -361,6 +365,33 @@ return function(Config)
 		ZIndex = 1,
 		ThemeTag = { BackgroundColor3 = "Text" },
 		Parent = ElementFullFrame,
+	}, {
+		FlatHoverCorner,
+	})
+
+	-- Clean soft capsule backdrop card shown only in LayoutMode == "Tahoe" (matches Reference Images 1 & 2)
+	local TahoeCardStroke = New("UIStroke", {
+		Name = "TahoeCardStroke",
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		ThemeTag = {
+			Color = "ElementBorder",
+			Transparency = "ElementBorderTransparency",
+		},
+	})
+	local TahoeCard = New("Frame", {
+		Name = "TahoeCard",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 0.04,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 0,
+		ThemeTag = {
+			BackgroundColor3 = "ElementBackground",
+		},
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 22) }),
+		TahoeCardStroke,
 	})
 
 	local MacBorder, MacBorderTable
@@ -526,6 +557,7 @@ return function(Config)
 		},
 		ImageColor3 = resolvedColor or nil,
 	}, {
+		TahoeCard,
 		ContentSlot,
 		ElementFullFrame,
 	}, true, true)
@@ -702,10 +734,45 @@ return function(Config)
 		if not Main or not Main.Parent then
 			return
 		end
-		local nf = Config.Window and Config.Window.LayoutMode == "NewForm"
+		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
+		local nf = mode == "NewForm"
+		local isTahoe = mode == "Tahoe"
 		local groupedNF = nf and inGroupedSection and not resolvedColor
 
-		if nf then
+		if isTahoe then
+			-- macOS 26 Tahoe floating capsule pill row card (matches Reference Images 1 & 2)
+			local padY = 9 + (Element.Size == "Small" and -2 or Element.Size == "Large" and 2 or 0)
+			MainPadding.PaddingTop = UDim.new(0, padY)
+			MainPadding.PaddingBottom = UDim.new(0, padY)
+			MainPadding.PaddingLeft = UDim.new(0, 18)
+			MainPadding.PaddingRight = UDim.new(0, 14)
+
+			TitleInnerPadding.PaddingTop = UDim.new(0, 0)
+			TitleInnerPadding.PaddingBottom = UDim.new(0, 0)
+			TitleInnerPadding.PaddingLeft = UDim.new(0, 0)
+			TitleInnerPadding.PaddingRight = UDim.new(0, 0)
+			TitleListLayout.Padding = UDim.new(0, 2)
+			ContainerListLayout.Padding = UDim.new(0, 8)
+
+			Title.TextSize = 14
+			Title.FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold)
+			Desc.TextSize = 11
+			Desc.TextTransparency = 0.42
+
+			RowDivider.Visible = false
+			if MacBorder then
+				MacBorder.Visible = false
+			end
+			FlatHoverCorner.CornerRadius = UDim.new(0, 22)
+			if not resolvedColor then
+				TahoeCard.Visible = true
+				Main.ImageTransparency = 1
+			else
+				TahoeCard.Visible = false
+			end
+		elseif nf then
+			TahoeCard.Visible = false
+			FlatHoverCorner.CornerRadius = UDim.new(0, 0)
 			-- Authentic macOS Sequoia System Settings row rhythm & SF Pro hierarchy
 			local padY = 10 + (Element.Size == "Small" and -2 or Element.Size == "Large" and 2 or 0)
 			local padX = 14
@@ -740,6 +807,8 @@ return function(Config)
 				}, 0)
 			end
 		else
+			TahoeCard.Visible = false
+			FlatHoverCorner.CornerRadius = UDim.new(0, 0)
 			-- Classic macOS card style (WindUI Squircle + crisp macOS typography)
 			local classicPadY = isMac and 10 or Element.UIPadding
 			local classicPadX = isMac and 13 or Element.UIPadding
@@ -807,7 +876,8 @@ return function(Config)
 		Creator.AddSignal(Main.MouseEnter, function()
 			if CanHover then
 				Hovering = true
-				if Config.Window and Config.Window.LayoutMode == "NewForm" then
+				local m = Config.Window and Config.Window.LayoutMode
+				if m == "NewForm" or m == "Tahoe" then
 					Tween(MacFlatHover, 0.12, { BackgroundTransparency = 0.95 }):Play()
 				else
 					Tween(Hover, 0.12, { ImageTransparency = isMac and 0.93 or 0.9 }):Play()
@@ -816,7 +886,8 @@ return function(Config)
 			end
 		end)
 		Creator.AddSignal(Main.MouseMoved, function(x)
-			if Hovering and CanHover and Main.AbsoluteSize.X > 0 and not (Config.Window and Config.Window.LayoutMode == "NewForm") then
+			local m = Config.Window and Config.Window.LayoutMode
+			if Hovering and CanHover and Main.AbsoluteSize.X > 0 and m ~= "NewForm" and m ~= "Tahoe" then
 				local offset = Vector2.new(((x - Main.AbsolutePosition.X) / Main.AbsoluteSize.X) - 0.5, 0)
 				Hover.HoverGradient.Offset = offset
 				HoverOutline.HoverGradient.Offset = offset

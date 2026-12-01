@@ -19,6 +19,7 @@ return {
 		Space = require("./Space"),
 		Image = require("./Image"),
 		Group = require("./Group"),
+		ControlBar = require("./ControlBar"),
 		HStack = require("./HStack"),
 		VStack = require("./VStack"),
 		Viewport = require("./Viewport"),

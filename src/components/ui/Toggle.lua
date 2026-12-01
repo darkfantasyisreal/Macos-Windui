@@ -444,6 +444,28 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 		ZIndex = 12,
 	})
 
+	-- Subtle hollow circle indicator `○` on right side of OFF track (matches macOS/iOS 26 Tahoe reference)
+	-- MUST include UICorner(1, 0) on parent alongside UIStroke!
+	local OffRingStroke = New("UIStroke", {
+		Name = "OffRingStroke",
+		Thickness = 1.2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = isLightTheme() and Color3.fromHex("#555866") or Color3.new(1, 1, 1),
+		Transparency = currentValue and 1 or (isLightTheme() and 0.65 or 0.58),
+	})
+	local OffIndicatorRing = New("Frame", {
+		Name = "OffIndicatorRing",
+		Size = UDim2.fromOffset(7, 7),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -6, 0.5, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		OffRingStroke,
+	})
+
 	local ToggleFrame = New("Frame", {
 		Name = "ToggleFrame",
 		Size = UDim2.fromOffset(trackW, trackH),
@@ -456,6 +478,7 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 		Parent = ToggleContainer,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		OffIndicatorRing,
 		OnLayer,
 		TrackRimStroke,
 		ThumbCarrier,
@@ -492,6 +515,8 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 		RefractOffImg.ImageColor3 = offColor
 		TrackRimStroke.Transparency = light and 0.58 or 0.48
 		ThumbShadow.BackgroundTransparency = light and 0.86 or 0.80
+		OffRingStroke.Color = light and Color3.fromHex("#555866") or Color3.new(1, 1, 1)
+		OffRingStroke.Transparency = currentValue and 1 or (light and 0.65 or 0.58)
 	end
 	refreshTrackSurface()
 
@@ -668,6 +693,7 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 			ThumbCarrier.Size = UDim2.fromOffset(thumbW, thumbH)
 			ThumbCarrier.Position = UDim2.new(0, targetX, 0.5, 0)
 			OnLayer.BackgroundTransparency = currentValue and 0 or 1
+			OffRingStroke.Transparency = currentValue and 1 or (isLightTheme() and 0.65 or 0.58)
 			applyRefractFrame(targetPct)
 			if IconToggleFrame then
 				IconToggleFrame.ImageTransparency = currentValue and 0 or 1
@@ -686,6 +712,7 @@ function Toggle.New(Value, Icon, IconSize, Parent, Callback, NewElement, Config)
 			local didChange = (prevVal ~= currentValue)
 
 			Tween(OnLayer, 0.22, { BackgroundTransparency = currentValue and 0 or 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			Tween(OffRingStroke, 0.16, { Transparency = currentValue and 1 or (isLightTheme() and 0.65 or 0.58) }):Play()
 			if IconToggleFrame then
 				Tween(IconToggleFrame, 0.16, { ImageTransparency = currentValue and 0 or 1 }):Play()
 			end

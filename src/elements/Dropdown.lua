@@ -1,18 +1,13 @@
-local cloneref = (cloneref or clonereference or function(instance)
-	return instance
-end)
-
 local Creator = require("../modules/Creator")
 local New = Creator.New
 local Tween = Creator.Tween
 
 local CreateDropdown = require("../components/ui/Dropdown").New
-local FrostedGlass = require("../components/ui/FrostedGlass")
 
 local Element = {
 	UICorner = 99,
 	UIPadding = 12,
-	MenuCorner = 14,
+	MenuCorner = 12,
 	MenuPadding = 6,
 	TabPadding = 8,
 	SearchBarHeight = 28,
@@ -30,9 +25,15 @@ local function cloneValue(v)
 	return copy
 end
 
-function Element:New(Config)
-	FrostedGlass.PreloadGlassAssets()
+local function isLightTheme()
+	if Creator.IsThemeDark then
+		return not Creator.IsThemeDark(Creator.Theme)
+	end
+	local name = string.lower(tostring(Creator.Theme or ""))
+	return string.find(name, "light", 1, true) ~= nil
+end
 
+function Element:New(Config)
 	local hasItemCallback = false
 	for _, v in next, (Config.Values or {}) do
 		if typeof(v) == "table" and typeof(v.Callback) == "function" then
@@ -70,7 +71,6 @@ function Element:New(Config)
 		MultiActions = Config.MultiActions ~= false,
 		KeepOpen = Config.KeepOpen,
 		ValuesProvider = Config.ValuesProvider,
-		BackdropBlur = Config.BackdropBlur ~= false,
 		Callback = Config.Callback or nil,
 		IsMenu = isMenu,
 
@@ -79,7 +79,7 @@ function Element:New(Config)
 		Opened = false,
 		Tabs = {},
 
-		Width = Config.Width or 154,
+		Width = Config.Width or 148,
 	}
 
 	if Dropdown.Multi and not Dropdown.Value then
@@ -105,13 +105,12 @@ function Element:New(Config)
 	})
 
 	local dropdownControlParent = Dropdown.DropdownFrame.UIElements.Content or Dropdown.DropdownFrame.UIElements.Main
-	local DropdownIconData = Creator.Icon("sfsymbols:chevronUpChevronDown") or Creator.Icon("chevrons-up-down")
+	local DropdownIconData = Creator.Icon("sfsymbols:chevronDown") or Creator.Icon("chevron-down")
 
 	if not isMenu then
 		-- =====================================================================
-		-- MACOS PRO CAPSULE PILL TRIGGER (Corner 99 + True 2-Line Fresnel Stroke)
-		-- IMPORTANT: Inner bevel ring lives in pillHolder (NOT inside innerPill's
-		-- UIListLayout) so text & dot stay cleanly padded inside the capsule!
+		-- STANDARD MACOS NSPOPUPBUTTON CAPSULE PILL (Corner 99 + Clean Single Stroke)
+		-- Matches Reference Image 2: raised clean pill + single downward chevron
 		-- =====================================================================
 		local pillColorDot = New("Frame", {
 			Name = "ColorDot",
@@ -127,8 +126,8 @@ function Element:New(Config)
 		local valueTextLabel = New("TextLabel", {
 			Name = "TextLabel",
 			BackgroundTransparency = 1,
-			TextSize = 12,
-			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
+			TextSize = 13,
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
 			Size = UDim2.new(1, 0, 1, 0),
 			TextXAlignment = "Left",
 			TextTruncate = "AtEnd",
@@ -140,8 +139,8 @@ function Element:New(Config)
 		})
 
 		local innerPadding = New("UIPadding", {
-			PaddingLeft = UDim.new(0, 11),
-			PaddingRight = UDim.new(0, 28),
+			PaddingLeft = UDim.new(0, 13),
+			PaddingRight = UDim.new(0, 29),
 		})
 
 		local multiCountLabel = New("TextLabel", {
@@ -157,7 +156,7 @@ function Element:New(Config)
 		local multiCountBadge = New("Frame", {
 			Name = "MultiCountBadge",
 			Size = UDim2.fromOffset(18, 16),
-			Position = UDim2.new(1, -27, 0.5, 0),
+			Position = UDim2.new(1, -28, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
 			BorderSizePixel = 0,
 			BackgroundTransparency = 0.14,
@@ -169,44 +168,40 @@ function Element:New(Config)
 			multiCountLabel,
 		})
 
-		local popBadgeIcon = New("ImageLabel", {
+		local chevronIcon = New("ImageLabel", {
 			Name = "Chevron",
 			Image = DropdownIconData and DropdownIconData[1] or "",
 			ImageRectOffset = DropdownIconData and DropdownIconData[2] and DropdownIconData[2].ImageRectPosition or Vector2.zero,
 			ImageRectSize = DropdownIconData and DropdownIconData[2] and DropdownIconData[2].ImageRectSize or Vector2.zero,
-			Size = UDim2.fromOffset(10, 10),
-			Position = UDim2.fromScale(0.5, 0.5),
-			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(13, 13),
+			Position = UDim2.new(1, -11, 0.5, 0),
+			AnchorPoint = Vector2.new(1, 0.5),
 			BackgroundTransparency = 1,
+			Rotation = 0,
+			ImageTransparency = 0.16,
+			ZIndex = 5,
 			ThemeTag = { ImageColor3 = "Text" },
 		})
 
-		local popBadge = New("Frame", {
-			Name = "PopUpBadge",
-			Size = UDim2.fromOffset(18, 18),
-			Position = UDim2.new(1, -5, 0.5, 0),
-			AnchorPoint = Vector2.new(1, 0.5),
-			BorderSizePixel = 0,
-			BackgroundTransparency = 0.88,
-			ZIndex = 5,
-			ThemeTag = { BackgroundColor3 = "Text" },
-		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			popBadgeIcon,
+		local pillStroke = New("UIStroke", {
+			Name = "DropdownStroke",
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Color3.fromHex("#D2D6E0"),
+			Transparency = 0.25,
 		})
 
 		local innerPill = New("Frame", {
 			Name = "Frame",
 			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.fromHex("#FFFFFF"),
+			BackgroundTransparency = 0.02,
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
 			ZIndex = 1,
-			ThemeTag = {
-				BackgroundColor3 = "LabelBackground",
-				BackgroundTransparency = "LabelBackgroundTransparency",
-			},
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+			pillStroke,
 			innerPadding,
 			New("UIListLayout", {
 				FillDirection = "Horizontal",
@@ -226,22 +221,14 @@ function Element:New(Config)
 		}, {
 			innerPill,
 			multiCountBadge,
-			popBadge,
-		})
-
-		-- True 2-line stroke (outer line on innerPill, inner line with 1px gap on pillHolder — ZERO UIListLayout conflict!)
-		local pillDoubleStroke = FrostedGlass.ApplyDoubleStroke(innerPill, 99, {
-			Variant = "Pill",
-			InnerParent = pillHolder,
-			InnerZIndex = 3,
-			Inset = 2,
+			chevronIcon,
 		})
 
 		local pillScale = New("UIScale", { Scale = 1 })
 
 		Dropdown.UIElements.Dropdown = New("TextButton", {
-			Name = "MacProDropdownPill",
-			Size = UDim2.new(0, Dropdown.Width, 0, 28),
+			Name = "MacDropdownPill",
+			Size = UDim2.new(0, Dropdown.Width, 0, 30),
 			Position = UDim2.new(1, 0, 0.5, 0),
 			AnchorPoint = Vector2.new(1, 0.5),
 			BackgroundTransparency = 1,
@@ -259,70 +246,76 @@ function Element:New(Config)
 		Dropdown.UIElements.PillHolder = pillHolder
 		Dropdown.UIElements.PillInner = innerPill
 		Dropdown.UIElements.PillInnerPadding = innerPadding
-		Dropdown.UIElements.PillDoubleStroke = pillDoubleStroke
-		Dropdown.UIElements.PopUpBadge = popBadge
-		Dropdown.UIElements.PopUpBadgeIcon = popBadgeIcon
+		Dropdown.UIElements.DropdownStroke = pillStroke
+		Dropdown.UIElements.Chevron = chevronIcon
 		Dropdown.UIElements.MultiCountBadge = multiCountBadge
 		Dropdown.UIElements.MultiCountLabel = multiCountLabel
 		Dropdown.UIElements.PillColorDot = pillColorDot
 
-		local function syncPillTheme()
+		local function syncPillTheme(animate)
 			if not innerPill or not innerPill.Parent then
 				return
 			end
-			pillDoubleStroke:ApplyTheme(false)
-		end
-		syncPillTheme()
-		if Creator.OnThemeChange then
-			Creator:OnThemeChange(syncPillTheme)
-		end
-
-		function Dropdown:_SetMorphHidden(hidden)
-			if not pillHolder or not pillHolder.Parent then
-				return
+			local light = isLightTheme()
+			local bg = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2B2C32")
+			local bgT = light and 0.02 or 0.06
+			local strokeCol = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")
+			local strokeT = light and 0.25 or 0.86
+			if Dropdown.Opened then
+				strokeCol = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
+				strokeT = 0.28
 			end
-			pillHolder.Visible = not hidden
+			if animate then
+				Tween(innerPill, 0.14, { BackgroundColor3 = bg, BackgroundTransparency = bgT }):Play()
+				Tween(pillStroke, 0.14, { Color = strokeCol, Transparency = strokeT }):Play()
+			else
+				innerPill.BackgroundColor3 = bg
+				innerPill.BackgroundTransparency = bgT
+				pillStroke.Color = strokeCol
+				pillStroke.Transparency = strokeT
+			end
+		end
+		syncPillTheme(false)
+		if Creator.OnThemeChange then
+			Creator:OnThemeChange(function()
+				syncPillTheme(false)
+			end)
 		end
 
 		function Dropdown:_SetTriggerOpenState(isOpen)
+			local light = isLightTheme()
 			if isOpen then
 				local primary = Creator.GetThemeProperty("Primary", Creator.Theme) or Color3.fromHex("#0A84FF")
-				Tween(popBadge, 0.14, { BackgroundColor3 = primary, BackgroundTransparency = 0.14 }):Play()
-				Tween(popBadgeIcon, 0.14, { ImageColor3 = Color3.new(1, 1, 1) }):Play()
-				pillDoubleStroke:SetHover(1.0, 0.14)
-				Tween(pillDoubleStroke.OuterStroke, 0.14, { Color = primary, Transparency = 0.30 }):Play()
+				Tween(chevronIcon, 0.18, { Rotation = 180, ImageTransparency = 0 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				Tween(pillStroke, 0.14, { Color = primary, Transparency = 0.28 }):Play()
 			else
-				local textCol = Creator.GetThemeProperty("Text", Creator.Theme) or Color3.new(1, 1, 1)
-				Tween(popBadge, 0.14, { BackgroundColor3 = textCol, BackgroundTransparency = 0.88 }):Play()
-				Tween(popBadgeIcon, 0.14, { ImageColor3 = textCol }):Play()
-				pillDoubleStroke:SetHover(0, 0.14)
-				pillDoubleStroke:ApplyTheme(true)
+				local strokeCol = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")
+				local strokeT = light and 0.25 or 0.86
+				Tween(chevronIcon, 0.16, { Rotation = 0, ImageTransparency = 0.16 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				Tween(pillStroke, 0.14, { Color = strokeCol, Transparency = strokeT }):Play()
 			end
 		end
 
 		Creator.AddSignal(Dropdown.UIElements.Dropdown.MouseEnter, function()
-			if Dropdown.Locked then
+			if Dropdown.Locked or Dropdown.Opened then
 				return
 			end
-			if not Dropdown.Opened then
-				Tween(popBadge, 0.12, { BackgroundTransparency = 0.78 }):Play()
-				pillDoubleStroke:SetHover(0.7, 0.12)
-			end
+			local light = isLightTheme()
+			Tween(pillStroke, 0.12, { Transparency = light and 0.12 or 0.72 }):Play()
 		end)
 		Creator.AddSignal(Dropdown.UIElements.Dropdown.MouseLeave, function()
 			Tween(pillScale, 0.12, { Scale = 1 }):Play()
 			if not Dropdown.Opened then
-				Tween(popBadge, 0.12, { BackgroundTransparency = 0.88 }):Play()
-				pillDoubleStroke:SetHover(0, 0.12)
+				syncPillTheme(true)
 			end
 		end)
 		Creator.AddSignal(Dropdown.UIElements.Dropdown.MouseButton1Down, function()
 			if not Dropdown.Locked then
-				Tween(pillScale, 0.08, { Scale = 0.97 }):Play()
+				Tween(pillScale, 0.08, { Scale = 0.98 }):Play()
 			end
 		end)
 		Creator.AddSignal(Dropdown.UIElements.Dropdown.InputEnded, function()
-			Tween(pillScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+			Tween(pillScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
 		end)
 	else
 		New("ImageLabel", {

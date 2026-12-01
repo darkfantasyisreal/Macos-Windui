@@ -122,45 +122,53 @@ function Element:New(Config)
 		Tags = Config.Tags,
 	})
 
-	-- Authentic macOS Sequoia NSSlider circular knob (16x16 rest -> Liquid Glass 22x17 lens on drag)
-	local restThumbW = 16
-	local restThumbH = 16
-	local dragThumbW = 24
-	local dragThumbH = 18
+	-- macOS 26 Tahoe horizontal white capsule pill thumb (26x15 rest -> 30x17 active)
+	local restThumbW = 26
+	local restThumbH = 15
+	local dragThumbW = 30
+	local dragThumbH = 17
 
-	local ThumbHighlight = Creator.NewRoundFrame(999, "SquircleGlass", {
-		Size = UDim2.new(1, 1, 1, 1),
+	local ThumbShadow = New("Frame", {
+		Name = "ThumbShadow",
+		Size = UDim2.new(1, 4, 1, 4),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 0),
-		ImageColor3 = Color3.new(1, 1, 1),
-		Name = "Highlight",
-		ImageTransparency = 0.48,
+		Position = UDim2.new(0.5, 0, 0.5, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.84,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 	})
 
-	local Thumb = Creator.NewRoundFrame(999, "Squircle", {
+	local Thumb = New("Frame", {
+		Name = "Thumb",
 		Size = UDim2.fromOffset(restThumbW, restThumbH),
 		Position = UDim2.new(1, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		ImageTransparency = 0,
+		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
 		ZIndex = 3,
 		ThemeTag = {
-			ImageColor3 = "SliderThumb",
+			BackgroundColor3 = "SliderThumb",
 		},
-		Name = "Thumb",
 	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 		New("UIStroke", {
+			Name = "ThumbStroke",
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Color = Color3.new(0, 0, 0),
-			Transparency = 0.80,
+			Transparency = 0.84,
 		}),
-		ThumbHighlight,
+		ThumbShadow,
 	})
 
 	Slider.UIElements.SliderIcon = New("Frame", {
-		BackgroundTransparency = 0.84,
+		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, not Slider.IsTextbox and -TotalSliderWidth or (-46), 0, 4),
+		Size = UDim2.new(1, not Slider.IsTextbox and -TotalSliderWidth or (-46), 0, 6),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		Name = "Frame",
@@ -168,7 +176,7 @@ function Element:New(Config)
 			BackgroundColor3 = "Text",
 		},
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 		New("Frame", {
 			Name = "Frame",
 			Size = UDim2.new(delta, 0, 1, 0),
@@ -178,7 +186,7 @@ function Element:New(Config)
 				BackgroundColor3 = "Slider",
 			},
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
 			Thumb,
 		}),
 	})
@@ -343,13 +351,13 @@ function Element:New(Config)
 						if Config.WindUI then
 							Config.WindUI.CurrentInput = nil
 						end
-						Tween(Thumb, 0.2, {
-							ImageTransparency = 0,
+						Tween(Thumb, 0.18, {
+							BackgroundTransparency = 0,
 							Size = UDim2.fromOffset(restThumbW, restThumbH),
-						}, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut):Play()
-						Tween(ThumbHighlight, 0.2, {
-							ImageTransparency = 0.45,
-						}, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut):Play()
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+						Tween(ThumbShadow, 0.18, {
+							BackgroundTransparency = 0.84,
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 						if Tooltip then
 							Tooltip:Close(false)
 						end
@@ -448,13 +456,13 @@ function Element:New(Config)
 
 			Slider:Set(Value, input)
 
-			-- Authentic Apple Liquid Glass Slider lens morph on drag
-			Tween(Thumb, 0.24, {
-				ImageTransparency = 0.85,
+			-- Tahoe pill thumb subtle expansion on active drag
+			Tween(Thumb, 0.18, {
+				BackgroundTransparency = 0.06,
 				Size = UDim2.fromOffset(dragThumbW, dragThumbH),
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-			Tween(ThumbHighlight, 0.22, {
-				ImageTransparency = 0.12,
+			Tween(ThumbShadow, 0.18, {
+				BackgroundTransparency = 0.78,
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			if Tooltip then
 				Tooltip:Open()

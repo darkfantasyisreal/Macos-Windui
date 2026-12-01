@@ -326,30 +326,30 @@ function Element:New(Config)
 			return
 		end
 		local nf = isNewFormMode()
-
-		-- Header typography & authentic macOS System Settings group caption
-		TitleFrame.TextSize = nf and 12 or Section.TextSize
-		TitleFrame.TextTransparency = nf and 0.30 or Section.TextTransparency
+		local isTahoe = Config.Window and Config.Window.LayoutMode == "Tahoe" and not Section.Box
+		-- Header typography & authentic macOS caption
+		TitleFrame.TextSize = (nf or isTahoe) and 12 or Section.TextSize
+		TitleFrame.TextTransparency = (nf or isTahoe) and 0.30 or Section.TextTransparency
 		if DescFrame then
-			DescFrame.TextSize = nf and 11 or Section.DescTextSize
-			DescFrame.TextTransparency = nf and 0.46 or Section.DescTextTransparency
+			DescFrame.TextSize = (nf or isTahoe) and 11 or Section.DescTextSize
+			DescFrame.TextTransparency = (nf or isTahoe) and 0.46 or Section.DescTextTransparency
 		end
 		if TopPadding then
-			TopPadding.PaddingTop = UDim.new(0, nf and 2 or 6)
-			TopPadding.PaddingBottom = UDim.new(0, nf and 3 or 6)
-			TopPadding.PaddingLeft = UDim.new(0, nf and 8 or 0)
-			TopPadding.PaddingRight = UDim.new(0, nf and 8 or 0)
+			TopPadding.PaddingTop = UDim.new(0, (nf or isTahoe) and 2 or 6)
+			TopPadding.PaddingBottom = UDim.new(0, (nf or isTahoe) and 3 or 6)
+			TopPadding.PaddingLeft = UDim.new(0, (nf and 8) or (isTahoe and 14) or 0)
+			TopPadding.PaddingRight = UDim.new(0, (nf or isTahoe) and 8 or 0)
 		end
-		local chevSz = nf and 11 or Section.IconSize
+		local chevSz = (nf or isTahoe) and 11 or Section.IconSize
 		ChevronIconFrame.Size = UDim2.fromOffset(chevSz, chevSz)
 		Main.Outline.Top.Size = UDim2.new(1, 0, 0, 0)
 		Main.Outline.Top.AutomaticSize = "Y"
 
-		-- Unified macOS Grouped Inset Card for child elements
+		-- Unified macOS Grouped Inset Card for NewForm vs separated floating capsules in Tahoe
 		if not Section.Box then
 			ContentStroke.Enabled = nf and Section.Expandable
 			ContentFrame.ClipsDescendants = nf
-			ContentList.Padding = UDim.new(0, nf and 0 or Config.Tab.Gap)
+			ContentList.Padding = UDim.new(0, nf and 0 or (isTahoe and 8 or Config.Tab.Gap))
 			ContentFrame.Size = UDim2.new(1, nf and -2 or 0, 0, 0)
 			if nf and Section.Expandable then
 				local bgT = Creator.GetThemeProperty("ElementBackgroundTransparency", Creator.Theme)

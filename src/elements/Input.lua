@@ -39,7 +39,7 @@ function Element:New(Config)
 		ClearTextOnFocus = Config.ClearTextOnFocus or false,
 		UIElements = {},
 
-		Width = Config.Width or (isStepper and 128 or 132),
+		Width = Config.Width or (isStepper and 136 or 148),
 	}
 
 	local CanCallback = true
@@ -161,6 +161,7 @@ function Element:New(Config)
 		makeStepButton("sfsymbols:minus", "minus", 1, -1)
 	end
 
+	local inputRadius = (Input.Type == "Textarea") and 10 or (Config.Radius or 99)
 	local InputComponent = CreateInput(
 		Input.Placeholder,
 		Input.InputIcon,
@@ -170,7 +171,7 @@ function Element:New(Config)
 			Input:Set(v, true)
 		end,
 		Input.OnChange,
-		6,
+		inputRadius,
 		Input.ClearTextOnFocus,
 		false,
 		{
@@ -181,11 +182,11 @@ function Element:New(Config)
 
 	if isStepper and Input.Type ~= "Textarea" then
 		InputComponent.LayoutOrder = 2
-		InputComponent.Size = UDim2.new(1, -(24 * 2) - 8, 0, 26)
+		InputComponent.Size = UDim2.new(1, -(24 * 2) - 8, 0, 28)
 		makeStepButton("sfsymbols:plus", "plus", 3, 1)
 		InputComponent.Frame.Frame.TextBox.TextXAlignment = "Center"
 	elseif Input.Type ~= "Textarea" then
-		InputComponent.Size = UDim2.new(0, Input.Width, 0, 26)
+		InputComponent.Size = UDim2.new(0, Input.Width, 0, 30)
 		InputComponent.Position = UDim2.new(1, 0, 0.5, 0)
 		InputComponent.AnchorPoint = Vector2.new(1, 0.5)
 	else

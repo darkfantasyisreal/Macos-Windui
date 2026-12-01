@@ -156,6 +156,31 @@ local function ToRGB(color)
 	}
 end
 
+local function isLightTheme()
+	if Creator.IsThemeDark then
+		return not Creator.IsThemeDark(Creator.Theme)
+	end
+	local name = string.lower(tostring(Creator.Theme or ""))
+	return string.find(name, "light", 1, true) ~= nil
+end
+
+local function getPaletteIconContrastColor(color, transparency)
+	local col = typeof(color) == "Color3" and color or Color3.new(1, 1, 1)
+	local t = math.clamp(tonumber(transparency) or 0, 0, 1)
+	local bg = isLightTheme() and Color3.fromHex("#FFFFFF") or Color3.fromHex("#26272B")
+	local r = col.R * (1 - t) + bg.R * t
+	local g = col.G * (1 - t) + bg.G * t
+	local b = col.B * (1 - t) + bg.B * t
+	local lum = 0.299 * r + 0.587 * g + 0.114 * b
+	return lum > 0.56 and Color3.fromHex("#111216") or Color3.fromHex("#FFFFFF")
+end
+
+local function preloadWheelTriAssets()
+	FrostedGlass.GetAsset("colorwheel_ring")
+	FrostedGlass.GetAsset("colortriangle_hue")
+	FrostedGlass.GetAsset("colortriangle_shade")
+end
+
 local function colorsNearlyEqual(a, b)
 	return math.abs(a.R - b.R) < 0.004 and math.abs(a.G - b.G) < 0.004 and math.abs(a.B - b.B) < 0.004
 end
@@ -985,7 +1010,7 @@ end
 --   3. Unified Corner-99 pill controls + live row swatch preview!
 -- =========================================================================
 function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
-	FrostedGlass.PreloadColorAssets()
+	preloadWheelTriAssets()
 
 	local initialColor = Config.Value or Config.Default or Color3.new(1, 1, 1)
 	local initialTransparency = Config.Transparency
@@ -1047,66 +1072,50 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 
 	local mainCorner = mainContainer:FindFirstChildOfClass("UICorner")
 	if mainCorner then
-		mainCorner.CornerRadius = UDim.new(0, 16)
+		mainCorner.CornerRadius = UDim.new(0, 14)
 	end
 	local oldStroke = mainContainer:FindFirstChildOfClass("UIStroke")
 	if oldStroke then
 		oldStroke:Destroy()
 	end
 
-	local condensationSurface = FrostedGlass.ApplyCondensationSurface(mainContainer, 16, {
-		Variant = "Panel",
-		LayerZIndex = 1,
-		InnerZIndex = 20,
-		Inset = 2,
-		StartHidden = true,
-		BaseTransparency = FrostedGlass.IsLightTheme() and 0.08 or 0.10,
+	local DialogStroke = New("UIStroke", {
+		Name = "DialogStroke",
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Color3.fromHex("#FFFFFF"),
+		Transparency = 0.85,
+		Parent = mainContainer,
 	})
-	Colorpicker.UIElements.CondensationSurface = condensationSurface
+
+	local function syncDialogTheme()
+		if cleanedUp or not mainContainer or not mainContainer.Parent then
+			return
+		end
+		local l = isLightTheme()
+		if l then
+			mainContainer.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+		else
+			mainContainer.BackgroundColor3 = Creator.GetThemeProperty("DialogBackground", Creator.Theme)
+				or Creator.GetThemeProperty("Dialog", Creator.Theme)
+				or Color3.fromHex("#1C1D22")
+		end
+		DialogStroke.Color = l and Color3.fromHex("#D0D4DF") or Color3.fromHex("#FFFFFF")
+		DialogStroke.Transparency = l and 0.25 or 0.85
+	end
+	syncDialogTheme()
+	if Creator.OnThemeChange then
+		table.insert(Connections, Creator:OnThemeChange(syncDialogTheme))
+	end
 
 	local dialogShadow = nil
 	if ColorpickerFrame.UIElements.FullScreen then
 		local fs = ColorpickerFrame.UIElements.FullScreen
-		-- Keep FullScreen ClipsDescendants = false so rotated Triangle renders cleanly;
-		-- clip only the frosted backdrop frost layer inside its own sibling frame.
+		-- Keep FullScreen ClipsDescendants = false so rotated Triangle renders cleanly
 		fs.ClipsDescendants = false
 
-		local winCorner = UDim.new(0, (Window and Window.UICorner) or 14)
-
-		local frostHost = New("Frame", {
-			Name = "BackdropFrostClip",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			ClipsDescendants = true,
-			ZIndex = 1,
-			Parent = fs,
-		}, {
-			New("UICorner", { CornerRadius = winCorner }),
-		})
-
-		local fsFrost = New("ImageLabel", {
-			Name = "BackdropCondensationMist",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Image = "",
-			ImageColor3 = FrostedGlass.IsLightTheme() and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(224, 234, 248),
-			ImageTransparency = 1,
-			ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(96, 96),
-			ZIndex = 1,
-			Parent = frostHost,
-		}, {
-			New("UICorner", { CornerRadius = winCorner }),
-		})
-		FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
-			if not cleanedUp and fsFrost and fsFrost.Parent then
-				fsFrost.Image = assetId
-				Tween(fsFrost, 0.18, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.84 or 0.88 }):Play()
-			end
-		end)
-
 		dialogShadow = New("ImageLabel", {
-			Name = "CondensationShadow",
+			Name = "DialogShadow",
 			Size = UDim2.fromOffset(panelWidth + 34, 330),
 			Position = UDim2.new(0.5, 0, 0.5, 7),
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1136,26 +1145,21 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 		table.insert(Connections, mainContainer:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncShadowBounds))
 	end
 
-	local backdropBlurHandle = FrostedGlass.AcquireBackdropBlur(Window, {
-		BlurSize = 10,
-		ShowWindowVeil = false,
-	})
-
 	local origDialogOpen = ColorpickerFrame.Open
 	function ColorpickerFrame:Open()
 		origDialogOpen(self)
 		task.defer(function()
 			if not cleanedUp and mainContainer and mainContainer.Parent then
-				condensationSurface:SetVisibleState(true, 0.20)
+				Tween(DialogStroke, 0.16, { Transparency = isLightTheme() and 0.25 or 0.85 }):Play()
 				if dialogShadow and dialogShadow.Parent then
-					Tween(dialogShadow, 0.20, { ImageTransparency = FrostedGlass.IsLightTheme() and 0.78 or 0.54 }):Play()
+					Tween(dialogShadow, 0.18, { ImageTransparency = isLightTheme() and 0.78 or 0.54 }):Play()
 				end
 			end
 		end)
 	end
 	local origDialogClose = ColorpickerFrame.Close
 	function ColorpickerFrame:Close()
-		condensationSurface:SetVisibleState(false, 0.14)
+		Tween(DialogStroke, 0.12, { Transparency = 1 }):Play()
 		if dialogShadow and dialogShadow.Parent then
 			Tween(dialogShadow, 0.12, { ImageTransparency = 1 }):Play()
 		end
@@ -1199,11 +1203,6 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 		end
 		cleanedUp = true
 		stopEyedropper(false)
-		if backdropBlurHandle then
-			local h = backdropBlurHandle
-			backdropBlurHandle = nil
-			h.Release(false)
-		end
 		Config.IsShowed = false
 		ActiveSlider = nil
 		if WindUI.CurrentInput == CurInput then
@@ -2233,8 +2232,121 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 	return Colorpicker
 end
 
+function Element._CreatePaletteWell(opts)
+	local wellW = opts.Width or 48
+	local wellH = opts.Height or 24
+	local initColor = opts.Color or Color3.new(1, 1, 1)
+	local initTrans = opts.Transparency
+
+	local SwatchFill = New("Frame", {
+		Name = "SwatchFill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = initColor,
+		BackgroundTransparency = initTrans or 0,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+	})
+
+	local SwatchChecker = New("ImageLabel", {
+		Name = "Checker",
+		Image = "rbxassetid://14204231522",
+		ImageTransparency = 0.45,
+		ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(8, 8),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Visible = initTrans ~= nil,
+		ZIndex = 1,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+	})
+
+	local paletteData = Creator.Icon("sfsymbols:paintpaletteFill")
+		or Creator.Icon("sfsymbols:paintpalette")
+		or Creator.Icon("palette")
+	local PaletteIcon = New("ImageLabel", {
+		Name = "PaletteIcon",
+		Size = UDim2.fromOffset(14, 14),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 7, 0.5, 0),
+		BackgroundTransparency = 1,
+		Image = paletteData and paletteData[1] or "",
+		ImageRectOffset = paletteData and paletteData[2] and paletteData[2].ImageRectPosition or Vector2.zero,
+		ImageRectSize = paletteData and paletteData[2] and paletteData[2].ImageRectSize or Vector2.zero,
+		ImageColor3 = getPaletteIconContrastColor(initColor, initTrans),
+		ZIndex = 4,
+	})
+
+	local WellStroke = New("UIStroke", {
+		Name = "WellStroke",
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = isLightTheme() and Color3.fromHex("#C8CCD6") or Color3.fromHex("#FFFFFF"),
+		Transparency = isLightTheme() and 0.25 or 0.78,
+	})
+
+	local SwatchScale = New("UIScale", { Scale = 1 })
+
+	local Button = New("TextButton", {
+		Name = opts.Name or "MacColorWell",
+		Size = UDim2.fromOffset(wellW, wellH),
+		AnchorPoint = opts.AnchorPoint or Vector2.new(1, 0.5),
+		Position = opts.Position or UDim2.new(1, 0, 0.5, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = false,
+		Active = true,
+		LayoutOrder = opts.LayoutOrder or 1,
+		ZIndex = opts.ZIndex or 2,
+		Parent = opts.Parent,
+	}, {
+		SwatchScale,
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+		WellStroke,
+		SwatchChecker,
+		SwatchFill,
+		PaletteIcon,
+	})
+
+	local function syncVisual(col, trans)
+		local c = col or SwatchFill.BackgroundColor3
+		local t = trans
+		if t ~= nil then
+			SwatchFill.BackgroundTransparency = t
+		end
+		SwatchFill.BackgroundColor3 = c
+		PaletteIcon.ImageColor3 = getPaletteIconContrastColor(c, t ~= nil and t or SwatchFill.BackgroundTransparency)
+	end
+
+	local function syncStrokeTheme()
+		if not Button or not Button.Parent then
+			return
+		end
+		local light = isLightTheme()
+		WellStroke.Color = light and Color3.fromHex("#C8CCD6") or Color3.fromHex("#FFFFFF")
+		WellStroke.Transparency = light and 0.25 or 0.78
+		syncVisual(SwatchFill.BackgroundColor3, SwatchFill.BackgroundTransparency)
+	end
+	if Creator.OnThemeChange then
+		Creator:OnThemeChange(syncStrokeTheme)
+	end
+
+	return {
+		Button = Button,
+		Fill = SwatchFill,
+		Checker = SwatchChecker,
+		PaletteIcon = PaletteIcon,
+		Stroke = WellStroke,
+		Scale = SwatchScale,
+		SyncVisual = syncVisual,
+	}
+end
+
 function Element:New(Config)
-	FrostedGlass.PreloadColorAssets()
+	preloadWheelTriAssets()
 
 	local Colorpicker = {
 		__type = "Colorpicker",
@@ -2257,7 +2369,7 @@ function Element:New(Config)
 		Title = Colorpicker.Title,
 		Desc = Colorpicker.Desc,
 		Parent = Config.Parent,
-		TextOffset = 50,
+		TextOffset = 58,
 		Hover = false,
 		Tab = Config.Tab,
 		Index = Config.Index,
@@ -2267,73 +2379,29 @@ function Element:New(Config)
 		Tags = Config.Tags,
 	})
 
-	local SwatchFill = New("Frame", {
-		Name = "SwatchFill",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Colorpicker.Default,
-		BackgroundTransparency = Colorpicker.Transparency or 0,
-		BorderSizePixel = 0,
-		ZIndex = 2,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-	})
-
-	local SwatchChecker = New("ImageLabel", {
-		Name = "Checker",
-		Image = "rbxassetid://14204231522",
-		ImageTransparency = 0.45,
-		ScaleType = Enum.ScaleType.Tile,
-		TileSize = UDim2.fromOffset(8, 8),
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Visible = Colorpicker.Transparency ~= nil,
-		ZIndex = 1,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-	})
-
-	local SwatchScale = New("UIScale", { Scale = 1 })
-
-	Colorpicker.UIElements.Colorpicker = New("TextButton", {
-		Name = "MacColorWell",
-		Size = UDim2.fromOffset(40, 22),
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Text = "",
-		AutoButtonColor = false,
-		Active = true,
-		ZIndex = 2,
+	local well = Element._CreatePaletteWell({
+		Width = 48,
+		Height = 24,
+		Color = Colorpicker.Default,
+		Transparency = Colorpicker.Transparency,
 		Parent = Colorpicker.ColorpickerFrame.UIElements.Content or Colorpicker.ColorpickerFrame.UIElements.Main,
-	}, {
-		SwatchScale,
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-		SwatchChecker,
-		SwatchFill,
 	})
 
-	local wellDoubleStroke = FrostedGlass.ApplyDoubleStroke(Colorpicker.UIElements.Colorpicker, 99, {
-		Variant = "Pill",
-		InnerZIndex = 4,
-		Inset = 2,
-	})
-	if Creator.OnThemeChange then
-		Creator:OnThemeChange(function()
-			if Colorpicker.UIElements.Colorpicker and Colorpicker.UIElements.Colorpicker.Parent then
-				wellDoubleStroke:ApplyTheme(false)
-			end
-		end)
-	end
+	local SwatchFill = well.Fill
+	local SwatchChecker = well.Checker
+	local SwatchScale = well.Scale
+	Colorpicker.UIElements.Colorpicker = well.Button
+	Colorpicker.UIElements.PaletteIcon = well.PaletteIcon
+	Colorpicker.UIElements.WellStroke = well.Stroke
 
-	Creator.AddSignal(Colorpicker.UIElements.Colorpicker.MouseEnter, function()
+	Creator.AddSignal(well.Button.MouseEnter, function()
 		if CanCallback then
-			wellDoubleStroke:SetHover(0.85, 0.12)
-			Tween(SwatchScale, 0.12, { Scale = 1.05 }):Play()
+			Tween(well.Stroke, 0.12, { Transparency = isLightTheme() and 0.10 or 0.56 }):Play()
+			Tween(SwatchScale, 0.12, { Scale = 1.04 }):Play()
 		end
 	end)
-	Creator.AddSignal(Colorpicker.UIElements.Colorpicker.MouseLeave, function()
-		wellDoubleStroke:SetHover(0, 0.12)
+	Creator.AddSignal(well.Button.MouseLeave, function()
+		Tween(well.Stroke, 0.12, { Transparency = isLightTheme() and 0.25 or 0.78 }):Play()
 		Tween(SwatchScale, 0.12, { Scale = 1 }):Play()
 	end)
 
@@ -2353,8 +2421,8 @@ function Element:New(Config)
 	end
 
 	function Colorpicker:Update(Color, Transparency, fireCallback)
-		SwatchFill.BackgroundColor3 = Color
-		SwatchFill.BackgroundTransparency = Transparency or 0
+		local nextTrans = Transparency ~= nil and Transparency or Colorpicker.Transparency
+		well.SyncVisual(Color, nextTrans or 0)
 		SwatchChecker.Visible = (Transparency ~= nil and Transparency > 0) or (Colorpicker.Transparency ~= nil)
 		Colorpicker.Default = Color
 		if Transparency ~= nil then
@@ -2372,7 +2440,7 @@ function Element:New(Config)
 		return Colorpicker:Update(c, t, fireCallback)
 	end
 
-	Creator.AddSignal(Colorpicker.UIElements.Colorpicker.MouseButton1Click, function()
+	Creator.AddSignal(well.Button.MouseButton1Click, function()
 		if CanCallback and not Colorpicker.IsShowed then
 			Colorpicker.IsShowed = true
 
@@ -2384,8 +2452,7 @@ function Element:New(Config)
 					Colorpicker:Update(color, transparency, true)
 				end,
 				function(liveColor, liveTrans)
-					SwatchFill.BackgroundColor3 = liveColor
-					SwatchFill.BackgroundTransparency = liveTrans or 0
+					well.SyncVisual(liveColor, liveTrans or 0)
 				end
 			).ColorpickerFrame:Open()
 		end
