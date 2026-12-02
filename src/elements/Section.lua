@@ -339,12 +339,25 @@ function Element:New(Config)
 		end
 	end
 
+	local function hasOnlyControlBars()
+		if #Section.Elements == 0 then
+			return false
+		end
+		for _, el in ipairs(Section.Elements) do
+			if not el or el.__type ~= "ControlBar" then
+				return false
+			end
+		end
+		return true
+	end
+
 	local function applySectionMacStyle()
 		if not Main or not Main.Parent then
 			return
 		end
 		local nf = isNewFormMode()
 		local isTahoe = Config.Window and Config.Window.LayoutMode == "Tahoe" and not Section.Box
+		local useGroupedCard = nf and Section.Expandable and not hasOnlyControlBars()
 		-- Header typography & authentic macOS caption
 		TitleFrame.TextSize = (nf or isTahoe) and 12 or Section.TextSize
 		TitleFrame.TextTransparency = (nf or isTahoe) and 0.38 or Section.TextTransparency
@@ -368,15 +381,15 @@ function Element:New(Config)
 		Main.Outline.Top.Size = UDim2.new(1, 0, 0, 0)
 		Main.Outline.Top.AutomaticSize = "Y"
 
-		-- Unified macOS Grouped Inset Card for NewForm vs separated floating capsules in Tahoe
+		-- Unified macOS Grouped Inset Card for NewForm vs separated floating capsules in Tahoe (never double-wrap standalone ControlBar pills!)
 		if not Section.Box then
-			ContentStroke.Enabled = nf and Section.Expandable
-			ContentStroke.Parent = (nf and Section.Expandable) and ContentFrame or nil
-			ContentCorner.Parent = nf and ContentFrame or nil
-			ContentFrame.ClipsDescendants = nf
-			ContentList.Padding = UDim.new(0, nf and 0 or (isTahoe and 6 or Config.Tab.Gap))
-			ContentFrame.Size = UDim2.new(1, nf and -2 or 0, 0, 0)
-			if nf and Section.Expandable then
+			ContentStroke.Enabled = useGroupedCard
+			ContentStroke.Parent = useGroupedCard and ContentFrame or nil
+			ContentCorner.Parent = useGroupedCard and ContentFrame or nil
+			ContentFrame.ClipsDescendants = useGroupedCard
+			ContentList.Padding = UDim.new(0, useGroupedCard and 0 or (isTahoe and 6 or Config.Tab.Gap))
+			ContentFrame.Size = UDim2.new(1, useGroupedCard and -2 or 0, 0, 0)
+			if useGroupedCard then
 				local bgT = Creator.GetThemeProperty("ElementBackgroundTransparency", Creator.Theme)
 				ContentFrame.BackgroundTransparency = bgT ~= nil and bgT or 0.08
 				Creator.SetThemeTag(ContentFrame, {
@@ -410,13 +423,21 @@ function Element:New(Config)
 
 	local ElementsModule = Config.ElementsModule
 
+	local lastOnlyControlBars = false
 	ElementsModule.Load(Section, ContentFrame, ElementsModule.Elements, Config.Window, Config.WindUI, function()
 		if not Section.Expandable then
 			Section.Expandable = true
 			ChevronIconFrame.Visible = true
 			ContentFrame.Visible = true
 			UpdateTitleSize()
+			lastOnlyControlBars = hasOnlyControlBars()
 			applySectionMacStyle()
+		else
+			local curOnlyCB = hasOnlyControlBars()
+			if curOnlyCB ~= lastOnlyControlBars then
+				lastOnlyControlBars = curOnlyCB
+				applySectionMacStyle()
+			end
 		end
 	end, ElementsModule, Config.UIScale, Config.Tab)
 
@@ -426,6 +447,21 @@ function Element:New(Config)
 	if Config.Window and Config.Window.OnLayoutModeChanged then
 		disconnectLayout = Config.Window:OnLayoutModeChanged(function()
 			applySectionMacStyle()
+		end)
+	end
+
+	local tabVisConn = nil
+	local tabContainer = Config.Tab and ((Config.Tab.UIElements and Config.Tab.UIElements.ContainerFrame) or Config.Tab.ContainerFrame)
+	if tabContainer and tabContainer.GetPropertyChangedSignal then
+		tabVisConn = Creator.AddSignal(tabContainer:GetPropertyChangedSignal("Visible"), function()
+			if tabContainer.Visible and Main and Main.Parent then
+				applySectionMacStyle()
+				task.defer(function()
+					if Main and Main.Parent and Section.Expandable and Section.Opened then
+						Section:Open(true)
+					end
+				end)
+			end
 		end)
 	end
 
@@ -451,6 +487,12 @@ function Element:New(Config)
 		if disconnectLayout then
 			disconnectLayout()
 			disconnectLayout = nil
+		end
+		if tabVisConn then
+			pcall(function()
+				tabVisConn:Disconnect()
+			end)
+			tabVisConn = nil
 		end
 		for i = #Section.Elements, 1, -1 do
 			local element = Section.Elements[i]
@@ -515,11 +557,13 @@ function Element:New(Config)
 		if Section.Expandable and Main and Main.Parent then
 			Section.Opened = false
 			animToken = animToken + 1
+			local tok = animToken
 			Main.Outline.ClipsDescendants = true
 			local targetH = getTopHeight()
 			if IsNotAnim then
 				Main.Size = UDim2.new(Main.Size.X.Scale, Main.Size.X.Offset, 0, targetH)
 				ChevronIconFrame.ImageLabel.Rotation = 0
+				ContentFrame.Visible = false
 			else
 				Tween(Main, 0.26, {
 					Size = UDim2.new(Main.Size.X.Scale, Main.Size.X.Offset, 0, targetH),
@@ -531,6 +575,11 @@ function Element:New(Config)
 					Enum.EasingStyle.Quint,
 					Enum.EasingDirection.Out
 				):Play()
+				task.delay(0.28, function()
+					if animToken == tok and not Section.Opened and ContentFrame and ContentFrame.Parent then
+						ContentFrame.Visible = false
+					end
+				end)
 			end
 		end
 	end

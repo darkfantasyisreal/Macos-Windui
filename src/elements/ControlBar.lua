@@ -488,8 +488,8 @@ function Element:New(Config)
 		local currentVal = quantize(initVal)
 		local initRatio = calcRatio(currentVal)
 
-		local restThumbW, restThumbH = 28, 18
-		local dragThumbW, dragThumbH = 32, 19
+		local restThumbW, restThumbH = 24, 15
+		local dragThumbW, dragThumbH = 27, 16
 
 		local Thumb = New("Frame", {
 			Name = "Thumb",

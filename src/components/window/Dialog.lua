@@ -103,18 +103,56 @@ function DialogModule.Create(Key, Type, Window, WindUI, Parent)
 	local shadowParent = (not Key and Dialog.UIElements.FullScreen) or Parent
 	local DialogShadow = nil
 	local dialogOpened = false
+	local function computeFitScale()
+		if Key then
+			return 1
+		end
+		local fs = Dialog.UIElements.FullScreen
+		local mc = Dialog.UIElements.MainContainer
+		if not fs or not mc then
+			return 1
+		end
+		local hostW, hostH = fs.AbsoluteSize.X, fs.AbsoluteSize.Y
+		local liveUiScale = math.max((Creator.GetLiveScale and Creator.GetLiveScale()) or 1, 0.1)
+		local curS = math.max(DialogScale.Scale or 1, 0.1)
+		local cardUnscaledW = mc.AbsoluteSize.X / (curS * liveUiScale)
+		local cardUnscaledH = mc.AbsoluteSize.Y / (curS * liveUiScale)
+		local hostLogicalW = hostW / liveUiScale
+		local hostLogicalH = hostH / liveUiScale
+		if hostLogicalW <= 40 or hostLogicalH <= 40 or cardUnscaledW <= 20 or cardUnscaledH <= 20 then
+			return 1
+		end
+		local fit = math.min((hostLogicalW - 14) / cardUnscaledW, (hostLogicalH - 12) / cardUnscaledH, 1)
+		return math.clamp(fit, 0.58, 1)
+	end
+
 	local function syncDialogShadowSize()
 		if not DialogShadow or not DialogShadow.Parent or not Dialog.UIElements.MainContainer then
 			return
 		end
 		local s = Dialog.UIElements.MainContainer.AbsoluteSize
-		local scale = (Creator.GetLiveScale and Creator.GetLiveScale()) or 1
+		local scale = math.max((Creator.GetLiveScale and Creator.GetLiveScale()) or 1, 0.1)
 		if s and s.X > 0 and s.Y > 0 then
 			DialogShadow.Size = UDim2.fromOffset(
 				math.floor(s.X / scale + 34),
 				math.floor(s.Y / scale + 34)
 			)
 		end
+	end
+
+	local function syncDialogFit(animate)
+		if not dialogOpened or Key then
+			return
+		end
+		local fit = computeFitScale()
+		if math.abs((DialogScale.Scale or 1) - fit) > 0.015 then
+			if animate then
+				Tween(DialogScale, 0.16, { Scale = fit }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			else
+				DialogScale.Scale = fit
+			end
+		end
+		syncDialogShadowSize()
 	end
 
 	if shadowParent then
@@ -128,7 +166,15 @@ function DialogModule.Create(Key, Type, Window, WindUI, Parent)
 			Visible = false,
 			Parent = shadowParent,
 		})
-		Creator.AddSignal(Dialog.UIElements.MainContainer:GetPropertyChangedSignal("AbsoluteSize"), syncDialogShadowSize)
+		Creator.AddSignal(Dialog.UIElements.MainContainer:GetPropertyChangedSignal("AbsoluteSize"), function()
+			syncDialogShadowSize()
+			syncDialogFit(false)
+		end)
+		if Dialog.UIElements.FullScreen then
+			Creator.AddSignal(Dialog.UIElements.FullScreen:GetPropertyChangedSignal("AbsoluteSize"), function()
+				syncDialogFit(false)
+			end)
+		end
 		if Creator.OnThemeChange then
 			local shadowThemeConn = Creator:OnThemeChange(function()
 				if dialogOpened and DialogShadow and DialogShadow.Parent and DialogShadow.Visible then
@@ -157,6 +203,9 @@ function DialogModule.Create(Key, Type, Window, WindUI, Parent)
 			Dialog.UIElements.MainContainer.Visible = true
 			Dialog.UIElements.Main.Visible = true
 
+			local fitScale = computeFitScale()
+			DialogScale.Scale = math.max(0.50, fitScale * 0.94)
+
 			local hasExternalShadow = Dialog.UIElements.FullScreen and Dialog.UIElements.FullScreen:FindFirstChild("DialogShadow") ~= nil
 			if DialogShadow and not hasExternalShadow then
 				syncDialogShadowSize()
@@ -172,7 +221,10 @@ function DialogModule.Create(Key, Type, Window, WindUI, Parent)
 			end
 			Tween(Dialog.UIElements.MainContainer, 0.16, { BackgroundTransparency = Key and 0.04 or 0.02 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			Tween(DialogBorderStroke, 0.16, { Transparency = 0.74 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-			Tween(DialogScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+			Tween(DialogScale, 0.22, { Scale = fitScale }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+			task.defer(function()
+				syncDialogFit(true)
+			end)
 		end)
 	end
 

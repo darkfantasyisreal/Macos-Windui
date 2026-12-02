@@ -168,10 +168,10 @@ local function buildActiveLensUI()
 
 	local LensRimStroke = New("UIStroke", {
 		Name = "LiquidLensStroke",
-		Thickness = 1.2,
+		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.new(1, 1, 1),
-		Transparency = 0.14,
+		Transparency = 0.34,
 	}, {
 		LensRimGradient,
 	})
@@ -1496,6 +1496,24 @@ function NavBar.New(Window, WindUI, Config)
 	end
 	syncSecondaryBtnsVisibility(false, false)
 
+	local function syncIslandMeniscus(isl, extentPx, vert)
+		if not isl or not isl.TopMeniscus or not isl.BottomLip then
+			return
+		end
+		-- Only show flat horizontal specular meniscus on elongated horizontal capsules;
+		-- circular 44x44 orbs & vertical rails have zero flat top/bottom span!
+		local flatSpan = (not vert) and math.max(0, math.floor((extentPx or 0) - ISLAND_HEIGHT - 8)) or 0
+		if flatSpan >= 16 then
+			isl.TopMeniscus.Size = UDim2.fromOffset(flatSpan, 1)
+			isl.BottomLip.Size = UDim2.fromOffset(flatSpan, 1)
+			isl.TopMeniscus.Visible = true
+			isl.BottomLip.Visible = true
+		else
+			isl.TopMeniscus.Visible = false
+			isl.BottomLip.Visible = false
+		end
+	end
+
 	local function layoutThreeIslands(railExtent, animateOrbs)
 		currentCenterExtent = railExtent
 		local vert = isVertical()
@@ -1526,6 +1544,9 @@ function NavBar.New(Window, WindUI, Config)
 				LeftIsland.Wrapper.Size = lTarget
 				RightIsland.Wrapper.Size = rTarget
 			end
+			syncIslandMeniscus(LeftIsland, ISLAND_HEIGHT, true)
+			syncIslandMeniscus(CenterIsland, ISLAND_HEIGHT, true)
+			syncIslandMeniscus(RightIsland, ISLAND_HEIGHT, true)
 		else
 			BarFrame.Size = UDim2.fromOffset(baseVisibleExtent + SHADOW_MARGIN_X * 2, ISLAND_HEIGHT + SHADOW_MARGIN_Y * 2)
 			CenterIsland.Wrapper.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1551,6 +1572,9 @@ function NavBar.New(Window, WindUI, Config)
 				LeftIsland.Wrapper.Size = lTarget
 				RightIsland.Wrapper.Size = rTarget
 			end
+			syncIslandMeniscus(LeftIsland, leftMorphTarget, false)
+			syncIslandMeniscus(CenterIsland, railExtent, false)
+			syncIslandMeniscus(RightIsland, rightMorphTarget, false)
 		end
 	end
 
@@ -1663,18 +1687,18 @@ function NavBar.New(Window, WindUI, Config)
 			isl.Shell.BackgroundTransparency = dockT
 			if light then
 				isl.Shadow.ImageTransparency = 0.78
-				isl.TopMeniscus.BackgroundTransparency = 0.16
+				isl.TopMeniscus.BackgroundTransparency = 0.56
 				isl.BottomLip.BackgroundColor3 = Color3.new(0, 0, 0)
-				isl.BottomLip.BackgroundTransparency = 0.88
+				isl.BottomLip.BackgroundTransparency = 0.92
 				isl.RimStroke.Color = Color3.fromHex("#FFFFFF")
-				isl.RimStroke.Transparency = 0.22
+				isl.RimStroke.Transparency = 0.34
 			else
 				isl.Shadow.ImageTransparency = 0.54
-				isl.TopMeniscus.BackgroundTransparency = 0.42
+				isl.TopMeniscus.BackgroundTransparency = 0.78
 				isl.BottomLip.BackgroundColor3 = Color3.new(1, 1, 1)
-				isl.BottomLip.BackgroundTransparency = 0.82
+				isl.BottomLip.BackgroundTransparency = 0.90
 				isl.RimStroke.Color = Color3.new(1, 1, 1)
-				isl.RimStroke.Transparency = 0.16
+				isl.RimStroke.Transparency = 0.44
 			end
 		end
 
@@ -1689,10 +1713,10 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.RimStroke.Color = Color3.fromHex("#D4DCEB")
 			if Lens.PrismaticStroke.Transparency >= 0.96 then
 				Lens.RimStroke.Enabled = true
-				Lens.RimStroke.Transparency = 0.24
+				Lens.RimStroke.Transparency = 0.32
 			end
-			Lens.TopMeniscus.BackgroundTransparency = 0.12
-			Lens.BottomCaustic.BackgroundTransparency = 0.50
+			Lens.TopMeniscus.BackgroundTransparency = 0.52
+			Lens.BottomCaustic.BackgroundTransparency = 0.78
 			if Lens.Occluder then
 				Lens.Occluder.BackgroundColor3 = Color3.fromHex("#F6F7FB")
 			end
@@ -1700,17 +1724,17 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
 			Lens.Root.BackgroundTransparency = 0.18
 			Lens.BaseGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.72),
-				NumberSequenceKeypoint.new(0.50, 0.92),
-				NumberSequenceKeypoint.new(1.0, 0.78),
+				NumberSequenceKeypoint.new(0.0, 0.80),
+				NumberSequenceKeypoint.new(0.50, 0.94),
+				NumberSequenceKeypoint.new(1.0, 0.84),
 			})
 			Lens.RimStroke.Color = Color3.new(1, 1, 1)
 			if Lens.PrismaticStroke.Transparency >= 0.96 then
 				Lens.RimStroke.Enabled = true
-				Lens.RimStroke.Transparency = 0.16
+				Lens.RimStroke.Transparency = 0.34
 			end
-			Lens.TopMeniscus.BackgroundTransparency = 0.20
-			Lens.BottomCaustic.BackgroundTransparency = 0.54
+			Lens.TopMeniscus.BackgroundTransparency = 0.74
+			Lens.BottomCaustic.BackgroundTransparency = 0.88
 			if Lens.Occluder then
 				Lens.Occluder.BackgroundColor3 = dockBg:Lerp(Color3.fromHex("#1E2230"), 0.35)
 			end
@@ -1798,8 +1822,8 @@ function NavBar.New(Window, WindUI, Config)
 			LensOverlay.Size = UDim2.new(1, 0, 1, -10)
 			TabScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 			for _, isl in ipairs(Islands) do
-				isl.TopMeniscus.Size = UDim2.new(1, -18, 0, 1)
-				isl.BottomLip.Size = UDim2.new(1, -18, 0, 1)
+				isl.TopMeniscus.Visible = false
+				isl.BottomLip.Visible = false
 			end
 		else
 			LeftLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -1828,10 +1852,9 @@ function NavBar.New(Window, WindUI, Config)
 			LensOverlay.Size = UDim2.new(1, -10, 1, 0)
 			TabScroll.ScrollingDirection = Enum.ScrollingDirection.X
 			hideSideTabTooltip()
-			for _, isl in ipairs(Islands) do
-				isl.TopMeniscus.Size = UDim2.new(1, -22, 0, 1)
-				isl.BottomLip.Size = UDim2.new(1, -22, 0, 1)
-			end
+			syncIslandMeniscus(LeftIsland, leftMorphTarget, false)
+			syncIslandMeniscus(CenterIsland, currentCenterExtent, false)
+			syncIslandMeniscus(RightIsland, rightMorphTarget, false)
 		end
 	end
 
@@ -2011,6 +2034,8 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.DropShadow.AnchorPoint = Vector2.new(0.5, 0)
 			Lens.DropShadow.Position = UDim2.new(0, CENTER_Y, 0, math.floor(localY - shPad * 0.5 + 0.5))
 			Lens.DropShadow.Size = UDim2.fromOffset(iw + shPad, ih + shPad + 2)
+			Lens.TopMeniscus.Visible = false
+			Lens.BottomCaustic.Visible = false
 			syncMagnifiedTabRow(localY, ih, iw, b)
 		else
 			local scrollX = TabScroll.CanvasPosition.X
@@ -2021,6 +2046,18 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.Root.AnchorPoint = Vector2.new(0, 0.5)
 			Lens.Root.Position = UDim2.new(0, ix, 0, CENTER_Y)
 			Lens.Root.Size = UDim2.fromOffset(iw, ih)
+
+			-- Keep specular meniscus strictly inside the flat pill span & hide during bulging droplet glide!
+			local flatSpan = math.max(0, math.floor(iw - ih - 6))
+			if flatSpan >= 14 and b < 0.20 then
+				Lens.TopMeniscus.Size = UDim2.fromOffset(flatSpan, 1)
+				Lens.BottomCaustic.Size = UDim2.fromOffset(flatSpan, 1)
+				Lens.TopMeniscus.Visible = true
+				Lens.BottomCaustic.Visible = true
+			else
+				Lens.TopMeniscus.Visible = false
+				Lens.BottomCaustic.Visible = false
+			end
 
 			local shPad = math.floor(8 + b * 12 + 0.5)
 			Lens.DropShadow.AnchorPoint = Vector2.new(0, 0.5)
@@ -2929,18 +2966,26 @@ function NavBar.New(Window, WindUI, Config)
 		if lensVisibleTarget and Lens.Root.Visible then
 			if not lensInFlight then
 				capturedIdx = Nav.ActiveTabIndex
-			else
-				local candIdx = (isScrubbing and scrubHoverTabIndex) or Nav.ActiveTabIndex
-				local candEntry = candIdx and Nav.TabPills[candIdx] or nil
-				if candEntry then
-					local tx, tw = measurePillGeometry(candEntry)
-					if tx and tw and tw > 0 and isFiniteNumber(lensX) and isFiniteNumber(lensW) then
-						local lensCenter = lensX + lensW * 0.5
-						if lensCenter >= (tx + tw * 0.15) and lensCenter <= (tx + tw * 0.85) then
-							capturedIdx = candIdx
+			elseif isFiniteNumber(lensX) and isFiniteNumber(lensW) and lensW > 0 then
+				-- Pick the single tab with the largest overlap under the gliding droplet
+				-- so magnified text stays luminous & sharp with ZERO simultaneous base+magnified ghosting!
+				local bestIdx = nil
+				local bestOverlap = 6
+				local l0 = lensX
+				local l1 = lensX + lensW
+				for idx, entry in pairs(Nav.TabPills) do
+					if entry and entry.Button and entry.Button.Visible then
+						local tx, tw = measurePillGeometry(entry)
+						if tx and tw and tw > 0 then
+							local ov = math.min(l1, tx + tw) - math.max(l0, tx)
+							if ov > bestOverlap then
+								bestOverlap = ov
+								bestIdx = idx
+							end
 						end
 					end
 				end
+				capturedIdx = bestIdx
 			end
 		end
 
@@ -3012,7 +3057,7 @@ function NavBar.New(Window, WindUI, Config)
 		lensInFlight = nextFlight
 		local light = isLightTheme()
 		if Lens.Occluder then
-			Lens.Occluder.BackgroundTransparency = light and 0.72 or 0.78
+			Lens.Occluder.BackgroundTransparency = nextFlight and (light and 0.86 or 0.92) or (light and 0.72 or 0.82)
 		end
 		if liquidLensEnabled then
 			syncLensTextExclusivity()
@@ -3690,7 +3735,7 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.RimStroke.Transparency = 1
 		else
 			Lens.RimStroke.Enabled = true
-			Lens.RimStroke.Transparency = isLightTheme() and 0.24 or math.clamp(0.16 - (bulgeAmt or 0) * 0.10, 0.04, 0.30)
+			Lens.RimStroke.Transparency = isLightTheme() and 0.32 or math.clamp(0.34 - (bulgeAmt or 0) * 0.12, 0.16, 0.42)
 		end
 	end
 

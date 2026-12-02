@@ -274,7 +274,7 @@ end
 -- MODE 1: HUE-SYNCHRONIZED 360° RING + ROTATING 45° SV TRIANGLE
 --   Triangle pure-Hue vertex ALWAYS points directly at the Hue ring knob!
 -- =========================================================================
-local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPointerPos)
+local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPointerPos, wheelSz)
 	local WheelGroup = New("Frame", {
 		Name = "WheelGroup",
 		Size = UDim2.fromScale(1, 1),
@@ -284,7 +284,7 @@ local function buildWheelMode(parent, Colorpicker, Connections, beginDrag, getPo
 		Parent = parent,
 	})
 
-	local WHEEL_SZ = 158
+	local WHEEL_SZ = wheelSz or 158
 	local WheelStage = New("Frame", {
 		Name = "WheelStage",
 		Size = UDim2.fromOffset(WHEEL_SZ, WHEEL_SZ),
@@ -596,7 +596,7 @@ end
 -- =========================================================================
 -- MODE 2: CLEAN APP-GRADE RGB SLIDERS + EDITABLE 0..255 INPUTS
 -- =========================================================================
-local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPointerPos)
+local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPointerPos, compact)
 	local RgbGroup = New("Frame", {
 		Name = "RgbGroup",
 		Size = UDim2.fromScale(1, 1),
@@ -608,7 +608,7 @@ local function buildRgbMode(parent, Colorpicker, Connections, beginDrag, getPoin
 		New("UIListLayout", {
 			FillDirection = "Vertical",
 			VerticalAlignment = "Center",
-			Padding = UDim.new(0, 13),
+			Padding = UDim.new(0, compact and 8 or 13),
 			SortOrder = "LayoutOrder",
 		}),
 	})
@@ -1050,9 +1050,20 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 	Colorpicker.ColorpickerFrame = ColorpickerFrame
 
 	-- Explicitly lock MainContainer & Main width to 256px BEFORE adding glass layers!
+	-- On compact mobile viewports (e.g. 844x390 Phone where WinMain is ~272px tall),
+	-- tighten vertical rhythm so the entire Colorpicker + Cancel/Apply fits without clipping!
+	local hostMain = Window and Window.UIElements and Window.UIElements.Main and Window.UIElements.Main.Main
+	local camVP = workspace and workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+	local liveUiScale = math.max((Creator.GetLiveScale and Creator.GetLiveScale()) or 1, 0.1)
+	local hostLogicalH = (hostMain and hostMain.AbsoluteSize.Y > 40) and (hostMain.AbsoluteSize.Y / liveUiScale)
+		or (camVP and camVP.Y > 0 and camVP.Y or 720)
+	local compactDialog = hostLogicalH < 355 or (camVP ~= nil and camVP.Y > 0 and camVP.Y <= 440)
+
 	local panelWidth = 256
-	local innerPad = 12
-	local rowGap = 8
+	local innerPad = compactDialog and 8 or 12
+	local rowGap = compactDialog and 5 or 8
+	local pickerBodyH = compactDialog and 118 or 160
+	local wheelSizePx = compactDialog and 116 or 158
 	local contentWidth = panelWidth - (innerPad * 2)
 
 	local mainContainer = ColorpickerFrame.UIElements.MainContainer
@@ -1352,17 +1363,17 @@ function Element:Colorpicker(Config, Window, WindUI, OnApply, OnLivePreview)
 	})
 	Colorpicker.UIElements.Title = HeaderRow
 
-	-- 2. Fixed-Height Picker Body (160px)
+	-- 2. Fixed-Height Picker Body (responsive: 118px on Phone, 160px on Desktop)
 	local PickerBody = New("Frame", {
 		Name = "PickerBody",
-		Size = UDim2.new(1, 0, 0, 160),
+		Size = UDim2.new(1, 0, 0, pickerBodyH),
 		BackgroundTransparency = 1,
 		LayoutOrder = 2,
 		Parent = ColorpickerFrame.UIElements.Main,
 	})
 
-	local wheelMode = buildWheelMode(PickerBody, Colorpicker, Connections, beginDrag, getPointerPos)
-	local rgbMode = buildRgbMode(PickerBody, Colorpicker, Connections, beginDrag, getPointerPos)
+	local wheelMode = buildWheelMode(PickerBody, Colorpicker, Connections, beginDrag, getPointerPos, wheelSizePx)
+	local rgbMode = buildRgbMode(PickerBody, Colorpicker, Connections, beginDrag, getPointerPos, compactDialog)
 	local paletteMode = buildPaletteMode(PickerBody, Colorpicker, Connections)
 
 	local function setMode(mode)
@@ -2269,8 +2280,8 @@ function Element._CreatePaletteWell(opts)
 	local PaletteIcon = New("ImageLabel", {
 		Name = "PaletteIcon",
 		Size = UDim2.fromOffset(15, 15),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 8, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundTransparency = 1,
 		Image = paletteData and paletteData[1] or "",
 		ImageRectOffset = paletteData and paletteData[2] and paletteData[2].ImageRectPosition or Vector2.zero,
