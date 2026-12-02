@@ -210,10 +210,11 @@ WindowSection:Dropdown({
 	end,
 })
 
+local initAdapt = Window:GetScreenAdapt()
 WindowSection:Dropdown({
 	Title = "Screen Adapt",
 	Values = { "Auto", "Compact", "Standard", "Large", "Off" },
-	Value = Window:GetScreenAdapt() or "Auto",
+	Value = (type(initAdapt) == "table" and initAdapt.Mode) or (type(initAdapt) == "string" and initAdapt) or "Auto",
 	Callback = function(mode)
 		Window:SetScreenAdapt(mode, true)
 	end,

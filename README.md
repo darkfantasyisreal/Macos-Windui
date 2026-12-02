@@ -289,7 +289,9 @@ WindUI:Notify({
 In `LayoutMode = "NewForm"`, WindUI renders a minimalist **iOS 26 / macOS 26 Liquid Glass Navigate Bar**:
 - **Morphing Orbs + Hero Tab Capsule**: Resting `44×44` Hub (`✨`) and Search (`🔍`) orbs bloom outward on hover/touch (`✨ ⚙️ ⌘` / `🔍 👁️ ✕`) with zero shift on the center tab capsule.
 - **Unclipped Bulging Crystal Lens**: Selecting or drag-scrubbing tabs swells the active quartz lens (`34px` → `50–52px` tall, `ClipsDescendants = false` outside `TabScroll`) with `1.15x` live optical tab magnification and chromatic Snell rim dispersion.
-- **Live GUI & 3D Backdrop Refraction**: Overlapping Window cards and colored controls (`Toggle`, `Slider`, `Colorpicker`) bend and refract through the translucent dock (`1.09x`) and active lens (`1.22x`).
+- **Dedicated Dual-Layer `LiquidBlurEngine` (`src/modules/LiquidBlurEngine.lua`)**:
+  - **3D Workspace Glass + Near-DoF Blur**: Places camera-locked 3D `Material.Glass` spheres/capsules (`z = 0.55` studs) paired with a ref-counted `Lighting.DepthOfFieldEffect` (`FocusDistance = 500`, `InFocusRadius = 498.6`, `NearIntensity = 1.0`, `FarIntensity = 0`) so 100% of the 3D game world stays razor-sharp while 3D studs behind the glass capsules softly blur (`WorkspaceBlur = true`).
+  - **2D Golden-Angle Vogel Disk UI Mirror**: Automatically scans visible UI behind `NavBar`, blocks raw sharp text bleed-through, ignores mobile system overlays (`TouchGui`), and stamps flat UI `Frame`s, `ImageLabel`s, and stroked `TextLabel`s across a 5–7 tap Vogel disk (`1.05x` dock / `1.18x` convex lens magnification) with **zero** 9-slice star (`✦`) artifacts (`UIBlur = true`).
 
 ```lua
 Window:CreateSettingsTab({ Title = "Settings" })
@@ -524,7 +526,7 @@ MainTab:Select()
 ```
 
 - Mở tìm kiếm nhanh bằng `Ctrl+K` / `Cmd+K` hoặc `Window:OpenSearch()`.
-- Chế độ `NewForm` trang bị **Liquid Glass Navigate Bar** tối giản chuẩn iOS 26 / macOS 26: 2 nút cầu `44×44` (`✨` / `🔍`) tự nở mượt ra ngoài khi chạm/di chuột mà không xê dịch thanh tab giữa, giọt kính chọn tab phình lồi `50–52px` không bị cắt (`ClipsDescendants = false`) kèm phóng đại chữ `1.15x`, và khúc xạ biến dạng quang học GUI nằm phía sau thanh kính (`1.09x` trên dock, `1.22x` trong giọt kính).
+- Chế độ `NewForm` trang bị **Liquid Glass Navigate Bar** tối giản chuẩn iOS 26 / macOS 26 kèm **`LiquidBlurEngine` độc lập** kết hợp đồng thời **Blur 3D Workspace** (`DepthOfField` tầm gần `0.55` studs + viên nang `Material.Glass` bám camera) và **Blur 2D UI Vogel Disk** (nhân bản đa điểm góc vàng cho chữ, nút, thẻ UI nằm sau thanh kính với độ phóng đại `1.05x` trên dock / `1.18x` trong giọt kính lồi `50–52px`, không bị cắt `ClipsDescendants` và không tạo vệt ngôi sao `✦`).
 - Thanh `• • •` trên cùng trong chế độ `NewForm` là dạng Dynamic Glass Pill viền 2 line (hover hiện 3 chấm Traffic Light, kéo xuống/bấm mở khay kính ngưng tụ gồm Đóng / Ẩn / Toàn màn hình / Keybind HUD).
 - Bấm nút `⌘` để chuyển giữa nhiều script WindUI chạy cùng lúc (`Window:ToggleWorkspaceSwitcher()`, `Window:SwitchWorkspace(idOrTitle)`).
 - Đặt `Welcome = false` trong `CreateWindow` nếu muốn bỏ qua màn hình Welcome.

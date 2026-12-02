@@ -87,6 +87,8 @@ function Element:New(Config)
 	end
 	if Dropdown.Values and typeof(Dropdown.Value) == "number" then
 		Dropdown.Value = Dropdown.Values[Dropdown.Value]
+	elseif not Dropdown.Multi and typeof(Dropdown.Value) == "table" and Dropdown.Value.Title == nil then
+		Dropdown.Value = Dropdown.Value.Mode or Dropdown.Value.Name or Dropdown.Value.Label or Dropdown.Value.Value
 	end
 	Dropdown.DefaultValue = cloneValue(Dropdown.Value)
 

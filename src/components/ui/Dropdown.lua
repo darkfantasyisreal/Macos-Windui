@@ -501,9 +501,17 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				Str = Str:sub(1, #Str - 2)
 			end
 		else
-			local val = typeof(Dropdown.Value) == "table" and (Dropdown.Value.Title or Dropdown.Value[1])
+			local val = typeof(Dropdown.Value) == "table"
+					and (
+						Dropdown.Value.Title
+						or Dropdown.Value.Mode
+						or Dropdown.Value.Name
+						or Dropdown.Value.Label
+						or Dropdown.Value.Value
+						or Dropdown.Value[1]
+					)
 				or Dropdown.Value
-			Str = val ~= nil and tostring(val) or ""
+			Str = (val ~= nil and typeof(val) ~= "table") and tostring(val) or ""
 			if typeof(Dropdown.Value) == "table" and Dropdown.Value.Color ~= nil then
 				activeSwatchColor = toColor3(Dropdown.Value.Color)
 			else
@@ -1315,7 +1323,16 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					end
 					TabMain.Selected = found
 				else
-					local currentValue = typeof(Dropdown.Value) == "table" and Dropdown.Value.Title or Dropdown.Value
+					local currentValue = typeof(Dropdown.Value) == "table"
+							and (
+								Dropdown.Value.Title
+								or Dropdown.Value.Mode
+								or Dropdown.Value.Name
+								or Dropdown.Value.Label
+								or Dropdown.Value.Value
+								or Dropdown.Value[1]
+							)
+						or Dropdown.Value
 					TabMain.Selected = currentValue == TabMain.Name
 				end
 
@@ -1388,7 +1405,11 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 	function DropdownModule:Select(Items, skipCallback)
 		if Items ~= nil then
-			Dropdown.Value = Items
+			if not Dropdown.Multi and typeof(Items) == "table" and Items.Title == nil then
+				Dropdown.Value = Items.Mode or Items.Name or Items.Label or Items.Value or Items[1]
+			else
+				Dropdown.Value = Items
+			end
 		else
 			if Dropdown.Multi then
 				Dropdown.Value = {}
