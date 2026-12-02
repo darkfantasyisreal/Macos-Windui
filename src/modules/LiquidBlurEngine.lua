@@ -174,11 +174,21 @@ local function boostGlassVibrancy(col, boost)
 		return Color3.fromHex("#222530")
 	end
 	local r, g, b = col.R, col.G, col.B
+	local maxC = math.max(r, g, b)
+	local minC = math.min(r, g, b)
+	local chroma = maxC - minC
 	local luma = 0.299 * r + 0.587 * g + 0.114 * b
+	-- Bypass vibrancy boost on near-white, pastel, or neutral grays (prevents cool blue cast on Light glass!)
+	if luma >= 0.82 or chroma <= 0.10 then
+		return col
+	end
+	local effBoost = 1 + (boost - 1)
+		* math.clamp((chroma - 0.10) / 0.25, 0, 1)
+		* math.clamp((0.88 - luma) / 0.25, 0, 1)
 	return Color3.new(
-		math.clamp(luma + (r - luma) * boost, 0, 1),
-		math.clamp(luma + (g - luma) * boost, 0, 1),
-		math.clamp(luma + (b - luma) * boost, 0, 1)
+		math.clamp(luma + (r - luma) * effBoost, 0, 1),
+		math.clamp(luma + (g - luma) * effBoost, 0, 1),
+		math.clamp(luma + (b - luma) * effBoost, 0, 1)
 	)
 end
 
@@ -264,7 +274,7 @@ function LiquidBlurEngine.New(Config)
 
 	local Engine = {
 		Enabled = false,
-		WorkspaceBlurEnabled = Config.WorkspaceBlur ~= false,
+		WorkspaceBlurEnabled = Config.WorkspaceBlur == true,
 		UIBlurEnabled = Config.UIBlur ~= false,
 		Regions = {},
 		RigFolder3D = nil,
@@ -324,13 +334,15 @@ function LiquidBlurEngine.New(Config)
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Image = "",
-			ImageColor3 = Color3.fromHex("#DCE6FA"),
+			ImageColor3 = Color3.new(1, 1, 1),
 			ImageTransparency = 0.90,
 			ScaleType = Enum.ScaleType.Tile,
 			TileSize = UDim2.fromOffset(96, 96),
 			Visible = false,
 			ZIndex = baseZ + 2,
 			Parent = clipGroup,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		})
 		FrostedGlass.GetAsset("glass_condensation_frost", function(assetId)
 			if assetId and assetId ~= "" and frostGrain and frostGrain.Parent then
@@ -343,10 +355,12 @@ function LiquidBlurEngine.New(Config)
 			Name = "FrostedTintVeil",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Color3.fromHex("#171922"),
-			BackgroundTransparency = isLens and 0.74 or 0.56,
+			BackgroundTransparency = isLens and 0.72 or 0.56,
 			BorderSizePixel = 0,
 			ZIndex = baseZ + 2,
 			Parent = clipGroup,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		})
 
 		local rimEcho = New("Frame", {
@@ -1000,6 +1014,17 @@ function LiquidBlurEngine.New(Config)
 							strokeCol = nil,
 							strokeAlpha = 0,
 						})
+						table.insert(scene.Rects, {
+							x = rx + 14,
+							y = ry + rh - 1,
+							w = math.max(24, rw - 28),
+							h = 1,
+							col = light and Color3.fromHex("#D8DCE6") or Color3.fromHex("#343846"),
+							alpha = 0.55,
+							corner = 0,
+							strokeCol = nil,
+							strokeAlpha = 0,
+						})
 						table.insert(scene.Texts, {
 							x = rx + 14,
 							y = ry,
@@ -1078,23 +1103,31 @@ function LiquidBlurEngine.New(Config)
 		local pRefrX, pRefrY, pLocW, pLocH = nil, nil, nil, nil
 		local mag = reg.Mag + (reg.IsLens and (extraLensBulge or 0) * 0.06 or 0)
 
+		local pillR = math.floor(math.min(capW, capH) * 0.5 + 0.5)
 		for _, rt in ipairs(scene.Roots) do
 			if usedBlockers >= #reg.Blockers then
 				break
 			end
 			if (rt.x + rt.w) > cx and rt.x < (cx + cw) and (rt.y + rt.h) > cy and rt.y < (cy + ch) then
-				usedBlockers = usedBlockers + 1
-				local blk = reg.Blockers[usedBlockers]
-				blk.Frame.Position = UDim2.fromOffset(math.floor((rt.x - cx) / scale), math.floor((rt.y - cy) / scale))
-				blk.Frame.Size = UDim2.fromOffset(math.ceil(rt.w / scale), math.ceil(rt.h / scale))
-				blk.Frame.BackgroundColor3 = rt.col
-				blk.Frame.BackgroundTransparency = 0
-				blk.Frame.Visible = true
-				if usedBlockers == 1 then
-					pRefrX = halfW + (((rt.x - cx) / scale) - halfW) * mag
-					pRefrY = halfH + (((rt.y - cy) / scale) - halfH) * mag + 2
-					pLocW = (rt.w / scale) * mag
-					pLocH = (rt.h / scale) * mag
+				local ix0 = math.max(0, math.floor((rt.x - cx) / scale))
+				local iy0 = math.max(0, math.floor((rt.y - cy) / scale))
+				local ix1 = math.min(math.ceil(capW), math.ceil((rt.x + rt.w - cx) / scale))
+				local iy1 = math.min(math.ceil(capH), math.ceil((rt.y + rt.h - cy) / scale))
+				if ix1 > ix0 and iy1 > iy0 then
+					usedBlockers = usedBlockers + 1
+					local blk = reg.Blockers[usedBlockers]
+					blk.Frame.Position = UDim2.fromOffset(ix0, iy0)
+					blk.Frame.Size = UDim2.fromOffset(ix1 - ix0, iy1 - iy0)
+					blk.Corner.CornerRadius = UDim.new(0, math.min(pillR, math.floor(math.min(ix1 - ix0, iy1 - iy0) * 0.5 + 0.5)))
+					blk.Frame.BackgroundColor3 = rt.col
+					blk.Frame.BackgroundTransparency = 0
+					blk.Frame.Visible = true
+					if usedBlockers == 1 then
+						pRefrX = halfW + (((rt.x - cx) / scale) - halfW) * mag
+						pRefrY = halfH + (((rt.y - cy) / scale) - halfH) * mag + 2
+						pLocW = (rt.w / scale) * mag
+						pLocH = (rt.h / scale) * mag
+					end
 				end
 			end
 		end
@@ -1110,9 +1143,9 @@ function LiquidBlurEngine.New(Config)
 		reg:EnsureTapPools()
 		clip.Visible = true
 
-		-- Sync smoked Apple frosted glaze (balanced so Vogel-blurred UI shines through while foreground tab text stays crisp!)
-		reg.FrostedVeil.BackgroundColor3 = light and Color3.fromHex("#F2F5FC") or Color3.fromHex("#161821")
-		reg.FrostedVeil.BackgroundTransparency = reg.IsLens and (light and 0.66 or 0.70) or (light and 0.50 or 0.56)
+		-- Sync neutral smoked Apple frosted glaze (no blue cast in Light mode!)
+		reg.FrostedVeil.BackgroundColor3 = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#161821")
+		reg.FrostedVeil.BackgroundTransparency = reg.IsLens and (light and 0.72 or 0.70) or (light and 0.64 or 0.56)
 		if reg.FrostGrain then
 			reg.FrostGrain.ImageColor3 = light and Color3.new(1, 1, 1) or Color3.fromHex("#DCE6FA")
 			reg.FrostGrain.ImageTransparency = reg.IsLens and 0.94 or (light and 0.87 or 0.90)
@@ -1248,10 +1281,9 @@ function LiquidBlurEngine.New(Config)
 				end
 				tl.TextSize = lt.textSize
 				tl.TextColor3 = lt.col
-				local tapTxtOp = lt.alpha * w * (reg.IsLens and 0.52 or 0.64)
-				tl.TextTransparency = math.clamp(1 - tapTxtOp, 0.18, 1)
-				tl.TextStrokeColor3 = lt.col
-				tl.TextStrokeTransparency = math.clamp(1 - tapTxtOp * 0.90, 0.22, 1)
+				local tapTxtOp = lt.alpha * w * (reg.IsLens and 0.38 or (light and 0.44 or 0.56))
+				tl.TextTransparency = math.clamp(1 - tapTxtOp, 0.28, 1)
+				tl.TextStrokeTransparency = 1
 				tl.TextXAlignment = lt.xAlign or Enum.TextXAlignment.Left
 				tl.TextYAlignment = lt.yAlign or Enum.TextYAlignment.Center
 				tl.RichText = lt.rich
@@ -1311,7 +1343,7 @@ function LiquidBlurEngine.New(Config)
 				reg:Clear()
 			end
 			destroy3DRig()
-		else
+		elseif Engine.WorkspaceBlurEnabled then
 			Engine:Step3D()
 		end
 	end
@@ -1322,6 +1354,7 @@ function LiquidBlurEngine.New(Config)
 		end
 		Engine.Destroyed = true
 		Engine.Enabled = false
+		Engine.CachedScene = nil
 		for _, reg in ipairs(Engine.Regions) do
 			reg:Clear()
 		end

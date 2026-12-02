@@ -51,58 +51,130 @@ function Element:New(Config)
 		Transparency = lightInit and 0.42 or 0.92,
 	})
 
-	local BarList = New("UIListLayout", {
-		FillDirection = "Horizontal",
-		HorizontalAlignment = "Left",
-		VerticalAlignment = "Center",
-		Padding = UDim.new(0, 12),
-		SortOrder = "LayoutOrder",
+	local function makeBarGradColor(isLight)
+		if isLight then
+			return ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#F8F9FC")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#ECEFF6")),
+			})
+		end
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
+			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#F2F4F8")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#DFE3EC")),
+		})
+	end
+
+	local BarGradient = New("UIGradient", {
+		Name = "BarGradient",
+		Rotation = 90,
+		Color = makeBarGradColor(lightInit),
 	})
 
-	local BarPad = New("UIPadding", {
-		PaddingLeft = UDim.new(0, 16),
-		PaddingRight = UDim.new(0, 16),
+	local CapsuleGradient = New("UIGradient", {
+		Name = "CapsuleGradient",
+		Rotation = 90,
+		Color = makeBarGradColor(lightInit),
+	})
+
+	local BarShadow = Creator.NewShadow({
+		Name = "BarShadow",
+		Size = UDim2.new(1, 14, 1, 14),
+		Position = UDim2.new(0.5, 0, 0.5, 2),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 0,
+		LightTransparency = 0.84,
+		DarkTransparency = 0.58,
+	})
+
+	local CapsuleFill = New("Frame", {
+		Name = "BarCapsule",
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromScale(0, 0),
+		BackgroundColor3 = lightInit and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126"),
+		BackgroundTransparency = lightInit and 0.02 or 0.04,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+		BarStroke,
+		CapsuleGradient,
 	})
 
 	local BarFrame = New("Frame", {
 		Name = "TahoeControlBar",
 		Size = UDim2.new(1, 0, 0, ControlBar.Height),
-		BackgroundColor3 = lightInit and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126"),
-		BackgroundTransparency = lightInit and 0.02 or 0.04,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
+		ZIndex = 1,
 		Parent = Config.Parent,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-		BarStroke,
-		BarPad,
-		BarList,
+		BarGradient,
+		BarShadow,
+		CapsuleFill,
 	})
 
 	ControlBar.ElementFrame = BarFrame
 	ControlBar.UIElements.Main = BarFrame
+	ControlBar.UIElements.Capsule = CapsuleFill
+	ControlBar.UIElements.Shadow = BarShadow
+	ControlBar.UIElements.Gradient = BarGradient
 	ControlBar.UIElements.Stroke = BarStroke
+
+	local themedPills = {}
+	local activeDragCleanups = {}
 
 	local function syncTheme()
 		if not BarFrame or not BarFrame.Parent then
 			return
 		end
 		local l = isLightTheme()
-		BarFrame.BackgroundColor3 = l and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126")
-		BarFrame.BackgroundTransparency = l and 0.02 or 0.04
+		CapsuleFill.BackgroundColor3 = l and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126")
+		CapsuleFill.BackgroundTransparency = l and 0.02 or 0.04
 		BarStroke.Color = l and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
 		BarStroke.Transparency = l and 0.42 or 0.92
-	end
-	if Creator.OnThemeChange then
-		local unsub = Creator:OnThemeChange(syncTheme)
-		BarFrame.Destroying:Once(function()
-			if unsub then
-				pcall(unsub)
+
+		local hasLibGrad = (BarFrame:FindFirstChild("LibraryGradient") ~= nil) or (CapsuleFill:FindFirstChild("LibraryGradient") ~= nil)
+		local gradSeq = makeBarGradColor(l)
+		BarGradient.Color = gradSeq
+		BarGradient.Enabled = not hasLibGrad
+		CapsuleGradient.Color = gradSeq
+		CapsuleGradient.Enabled = not hasLibGrad
+
+		for _, tp in ipairs(themedPills) do
+			if tp.Frame and tp.Frame.Parent then
+				tp.Frame.BackgroundColor3 = l and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2B2C32")
+				tp.Frame.BackgroundTransparency = l and 0.02 or (tp.DarkTrans or 0.08)
 			end
+			if tp.Stroke and tp.Stroke.Parent then
+				tp.Stroke.Color = l and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF")
+				tp.Stroke.Transparency = l and 0.25 or 0.85
+			end
+		end
+	end
+	syncTheme()
+	if Creator.OnThemeChange then
+		local themeConn = Creator:OnThemeChange(syncTheme)
+		BarFrame.Destroying:Once(function()
+			if type(themeConn) == "table" and themeConn.Disconnect then
+				pcall(function()
+					themeConn:Disconnect()
+				end)
+			elseif type(themeConn) == "function" then
+				pcall(themeConn)
+			end
+			for _, fn in ipairs(activeDragCleanups) do
+				pcall(fn)
+			end
+			table.clear(activeDragCleanups)
 		end)
 	end
 
 	local orderCounter = 0
+	local orderedEntries = {}
 	local fixedEntries = {}
 	local flexEntries = {}
 	local dividerCount = 0
@@ -136,16 +208,9 @@ function Element:New(Config)
 		local tight = absW < 380
 		local padSide = tight and 12 or 16
 		local listGap = tight and 9 or 12
-		if BarPad.PaddingLeft.Offset ~= padSide then
-			BarPad.PaddingLeft = UDim.new(0, padSide)
-			BarPad.PaddingRight = UDim.new(0, padSide)
-		end
-		if BarList.Padding.Offset ~= listGap then
-			BarList.Padding = UDim.new(0, listGap)
-		end
 
 		local innerW = math.max(120, absW - padSide * 2)
-		local totalChildren = #fixedEntries + #flexEntries + dividerCount
+		local totalChildren = #orderedEntries
 		local gapTotal = math.max(0, totalChildren - 1) * listGap
 		local usedW = dividerCount * 1 + gapTotal
 		for _, entry in ipairs(fixedEntries) do
@@ -158,9 +223,25 @@ function Element:New(Config)
 			local eachW = math.floor(remainW / #flexEntries)
 			for _, fEntry in ipairs(flexEntries) do
 				local w = fEntry.ExplicitWidth or math.max(minEach, eachW)
+				fEntry.computedW = w
 				if fEntry.Frame and fEntry.Frame.Parent then
 					fEntry.Frame.Size = UDim2.new(0, w, 0, fEntry.Height or 28)
 				end
+			end
+		end
+
+		-- Position all items & dividers cleanly left-to-right at ZIndex=2 (zero UIListLayout displacement from BarShadow/CapsuleFill!)
+		local cursorX = padSide
+		for _, entry in ipairs(orderedEntries) do
+			if entry.Frame and entry.Frame.Parent then
+				entry.Frame.AnchorPoint = Vector2.new(0, 0.5)
+				entry.Frame.Position = UDim2.new(0, math.floor(cursorX + 0.5), 0.5, 0)
+				local w = entry.computedW
+				if not w then
+					local realW = (entry.Frame.AbsoluteSize.X > 0) and (entry.Frame.AbsoluteSize.X / scale) or nil
+					w = realW or entry.width or 0
+				end
+				cursorX = cursorX + w + listGap
 			end
 		end
 	end
@@ -182,23 +263,25 @@ function Element:New(Config)
 			return
 		end
 		dividerCount = dividerCount + 1
-		New("Frame", {
+		local div = New("Frame", {
 			Name = "BarDivider_" .. tostring(dividerCount),
 			Size = UDim2.fromOffset(1, 20),
 			BorderSizePixel = 0,
 			BackgroundTransparency = 0.84,
 			LayoutOrder = nextOrder(),
+			ZIndex = 2,
 			Parent = BarFrame,
 			ThemeTag = {
 				BackgroundColor3 = "WindowDivider",
 			},
 		})
+		table.insert(orderedEntries, { width = 1, Frame = div })
 	end
 
 	function ControlBar:Toggle(cfg)
 		cfg = cfg or {}
 		maybeAddDivider()
-		local titleText = tostring(cfg.Title or "Switch")
+		local titleText = Creator.NormalizeDisplayValue(cfg.Title, "Switch")
 		local labelW = approxTextWidth(titleText, 13)
 		local slotW = labelW + 8 + 48
 
@@ -208,6 +291,7 @@ function Element:New(Config)
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
+			ZIndex = 2,
 			Parent = BarFrame,
 		}, {
 			New("UIListLayout", {
@@ -256,7 +340,9 @@ function Element:New(Config)
 
 		itemObj:Set(itemObj.Value, false, true)
 		registerFlag(cfg, itemObj)
-		table.insert(fixedEntries, { width = slotW, Frame = slot })
+		local entry = { width = slotW, Frame = slot }
+		table.insert(fixedEntries, entry)
+		table.insert(orderedEntries, entry)
 		table.insert(ControlBar.Items, itemObj)
 		table.insert(ControlBar.Elements, itemObj)
 		syncFlexWidths()
@@ -266,7 +352,7 @@ function Element:New(Config)
 	function ControlBar:Colorpicker(cfg)
 		cfg = cfg or {}
 		maybeAddDivider()
-		local titleText = tostring(cfg.Title or "Color")
+		local titleText = Creator.NormalizeDisplayValue(cfg.Title, "Color")
 		local labelW = approxTextWidth(titleText, 13)
 		local wellW = 48
 		local slotW = labelW + 8 + wellW
@@ -277,6 +363,7 @@ function Element:New(Config)
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
+			ZIndex = 2,
 			Parent = BarFrame,
 		}, {
 			New("UIListLayout", {
@@ -359,7 +446,9 @@ function Element:New(Config)
 		end)
 
 		registerFlag(cfg, itemObj)
-		table.insert(fixedEntries, { width = slotW, Frame = slot })
+		local entry = { width = slotW, Frame = slot }
+		table.insert(fixedEntries, entry)
+		table.insert(orderedEntries, entry)
 		table.insert(ControlBar.Items, itemObj)
 		table.insert(ControlBar.Elements, itemObj)
 		syncFlexWidths()
@@ -374,8 +463,9 @@ function Element:New(Config)
 		local maxVal = valCfg.Max or cfg.Max or 100
 		local step = cfg.Step or valCfg.Step or 1
 		local initVal = valCfg.Default or cfg.Default or minVal
-		local hasTitle = cfg.Title ~= nil and tostring(cfg.Title) ~= ""
-		local titleText = hasTitle and tostring(cfg.Title) or nil
+		local normTitle = cfg.Title ~= nil and Creator.NormalizeDisplayValue(cfg.Title, "") or ""
+		local hasTitle = normTitle ~= ""
+		local titleText = hasTitle and normTitle or nil
 		local labelW = hasTitle and approxTextWidth(titleText, 13) or 0
 
 		local function calcRatio(v)
@@ -536,11 +626,19 @@ function Element:New(Config)
 						Tween(Thumb, 0.16, { Size = UDim2.fromOffset(restThumbW, restThumbH) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 					end
 				end)
+				table.insert(activeDragCleanups, function()
+					holding = false
+					if moveConn then moveConn:Disconnect() moveConn = nil end
+					if endConn then endConn:Disconnect() endConn = nil end
+				end)
 			end
 		end)
 
 		registerFlag(cfg, itemObj)
-		table.insert(flexEntries, { Frame = slot, Height = 28, ExplicitWidth = tonumber(cfg.Width) })
+		slot.ZIndex = 2
+		local fEntry = { Frame = slot, Height = 28, ExplicitWidth = tonumber(cfg.Width) }
+		table.insert(flexEntries, fEntry)
+		table.insert(orderedEntries, fEntry)
 		table.insert(ControlBar.Items, itemObj)
 		table.insert(ControlBar.Elements, itemObj)
 		syncFlexWidths()
@@ -556,16 +654,17 @@ function Element:New(Config)
 			Size = UDim2.fromOffset(w, 28),
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
+			ZIndex = 2,
 			Parent = BarFrame,
 		})
 		local itemObj = {
 			__type = "Input",
-			Value = tostring(cfg.Value or ""),
+			Value = Creator.NormalizeDisplayValue(cfg.Value, ""),
 			Callback = cfg.Callback or function() end,
 			Frame = holder,
 		}
 		local comp = CreateInput(
-			cfg.Placeholder or "Input",
+			Creator.NormalizeDisplayValue(cfg.Placeholder, "Input"),
 			cfg.InputIcon or cfg.Icon,
 			holder,
 			"Input",
@@ -583,13 +682,15 @@ function Element:New(Config)
 			comp.Frame.Frame.TextBox.Text = itemObj.Value
 		end
 		function itemObj:Set(v)
-			itemObj.Value = tostring(v or "")
+			itemObj.Value = Creator.NormalizeDisplayValue(v, "")
 			if comp.Frame and comp.Frame.Frame and comp.Frame.Frame.TextBox then
 				comp.Frame.Frame.TextBox.Text = itemObj.Value
 			end
 		end
 		registerFlag(cfg, itemObj)
-		table.insert(fixedEntries, { width = w, Frame = holder })
+		local entry = { width = w, Frame = holder }
+		table.insert(fixedEntries, entry)
+		table.insert(orderedEntries, entry)
 		table.insert(ControlBar.Items, itemObj)
 		table.insert(ControlBar.Elements, itemObj)
 		syncFlexWidths()
@@ -599,9 +700,15 @@ function Element:New(Config)
 	function ControlBar:Button(cfg)
 		cfg = cfg or {}
 		maybeAddDivider()
-		local title = tostring(cfg.Title or "Action")
+		local title = Creator.NormalizeDisplayValue(cfg.Title, "Action")
 		local w = tonumber(cfg.Width) or math.max(72, approxTextWidth(title, 12) + 22)
 		local light = isLightTheme()
+		local btnStroke = New("UIStroke", {
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF"),
+			Transparency = light and 0.25 or 0.85,
+		})
 		local btn = New("TextButton", {
 			Name = "BarBtn_" .. title,
 			Size = UDim2.fromOffset(w, 28),
@@ -613,24 +720,23 @@ function Element:New(Config)
 			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
 			AutoButtonColor = false,
 			LayoutOrder = nextOrder(),
+			ZIndex = 2,
 			ThemeTag = { TextColor3 = "Text" },
 			Parent = BarFrame,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-			New("UIStroke", {
-				Thickness = 1,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Color = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF"),
-				Transparency = light and 0.25 or 0.85,
-			}),
+			btnStroke,
 		})
+		table.insert(themedPills, { Frame = btn, Stroke = btnStroke, DarkTrans = 0.08 })
 		if cfg.Callback then
 			Creator.AddSignal(btn.MouseButton1Click, function()
 				Creator.SafeCallback(cfg.Callback)
 			end)
 		end
 		local itemObj = { __type = "Button", Frame = btn }
-		table.insert(fixedEntries, { width = w, Frame = btn })
+		local entry = { width = w, Frame = btn }
+		table.insert(fixedEntries, entry)
+		table.insert(orderedEntries, entry)
 		table.insert(ControlBar.Items, itemObj)
 		table.insert(ControlBar.Elements, itemObj)
 		syncFlexWidths()
@@ -641,12 +747,18 @@ function Element:New(Config)
 		cfg = cfg or {}
 		maybeAddDivider()
 		local w = tonumber(cfg.Width) or 124
+		local ddTitle = Creator.NormalizeDisplayValue(cfg.Title, "Dropdown")
+		local initVal = cfg.Value
+		if not cfg.Multi and typeof(initVal) == "table" and initVal.Title == nil then
+			local resolved = Creator.NormalizeDisplayValue(initVal, "")
+			initVal = (resolved ~= "" and resolved) or nil
+		end
 		local dd = {
 			__type = "Dropdown",
-			Title = cfg.Title or "Dropdown",
+			Title = ddTitle,
 			Values = cfg.Values or {},
 			MenuWidth = cfg.MenuWidth or 210,
-			Value = cfg.Value,
+			Value = initVal,
 			AllowNone = cfg.AllowNone,
 			Multi = cfg.Multi,
 			Callback = cfg.Callback,
@@ -672,12 +784,18 @@ function Element:New(Config)
 			Name = "TextLabel",
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 1, 0),
-			Text = tostring(cfg.Title or "Dropdown"),
+			Text = ddTitle,
 			TextSize = 12,
 			TextXAlignment = "Left",
 			TextTruncate = "AtEnd",
 			FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
 			ThemeTag = { TextColor3 = "Text" },
+		})
+		local innerStroke = New("UIStroke", {
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF"),
+			Transparency = light and 0.25 or 0.85,
 		})
 		local inner = New("Frame", {
 			Name = "Frame",
@@ -687,15 +805,11 @@ function Element:New(Config)
 			BorderSizePixel = 0,
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
-			New("UIStroke", {
-				Thickness = 1,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Color = light and Color3.fromHex("#D2D6E0") or Color3.fromHex("#FFFFFF"),
-				Transparency = light and 0.25 or 0.85,
-			}),
+			innerStroke,
 			New("UIPadding", { PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 24) }),
 			lbl,
 		})
+		table.insert(themedPills, { Frame = inner, Stroke = innerStroke, DarkTrans = 0.06 })
 		local holder = New("Frame", {
 			Name = "Frame",
 			Size = UDim2.fromScale(1, 1),
@@ -711,6 +825,7 @@ function Element:New(Config)
 			Text = "",
 			AutoButtonColor = false,
 			LayoutOrder = nextOrder(),
+			ZIndex = 2,
 			Parent = BarFrame,
 		}, {
 			holder,
@@ -724,7 +839,9 @@ function Element:New(Config)
 		dd.Open = dd.DropdownMenu.Open
 		dd.Close = dd.DropdownMenu.Close
 		registerFlag(cfg, dd)
-		table.insert(fixedEntries, { width = w, Frame = btn })
+		local entry = { width = w, Frame = btn }
+		table.insert(fixedEntries, entry)
+		table.insert(orderedEntries, entry)
 		table.insert(ControlBar.Items, dd)
 		table.insert(ControlBar.Elements, dd)
 		syncFlexWidths()

@@ -287,11 +287,12 @@ WindUI:Notify({
 ### 6. Settings Tab, Liquid Glass NavBar & Search
 
 In `LayoutMode = "NewForm"`, WindUI renders a minimalist **iOS 26 / macOS 26 Liquid Glass Navigate Bar**:
-- **Morphing Orbs + Hero Tab Capsule**: Resting `44×44` Hub (`✨`) and Search (`🔍`) orbs bloom outward on hover/touch (`✨ ⚙️ ⌘` / `🔍 👁️ ✕`) with zero shift on the center tab capsule.
-- **Unclipped Bulging Crystal Lens**: Selecting or drag-scrubbing tabs swells the active quartz lens (`34px` → `50–52px` tall, `ClipsDescendants = false` outside `TabScroll`) with `1.15x` live optical tab magnification and chromatic Snell rim dispersion.
-- **Dedicated Dual-Layer `LiquidBlurEngine` (`src/modules/LiquidBlurEngine.lua`)**:
-  - **3D Workspace Glass + Near-DoF Blur**: Places camera-locked 3D `Material.Glass` spheres/capsules (`z = 0.55` studs) paired with a ref-counted `Lighting.DepthOfFieldEffect` (`FocusDistance = 500`, `InFocusRadius = 498.6`, `NearIntensity = 1.0`, `FarIntensity = 0`) so 100% of the 3D game world stays razor-sharp while 3D studs behind the glass capsules softly blur (`WorkspaceBlur = true`).
-  - **2D Golden-Angle Vogel Disk UI Mirror**: Automatically scans visible UI behind `NavBar`, blocks raw sharp text bleed-through, ignores mobile system overlays (`TouchGui`), and stamps flat UI `Frame`s, `ImageLabel`s, and stroked `TextLabel`s across a 5–7 tap Vogel disk (`1.05x` dock / `1.18x` convex lens magnification) with **zero** 9-slice star (`✦`) artifacts (`UIBlur = true`).
+- **Morphing Orbs + Hero Tab Capsule**: Resting `44×44` Hub (`✨`) and Search (`🔍`) orbs bloom outward on hover/touch (`✨ ⚙️ ⌘` / `🔍 👁️ ✕`) with zero shift on the center tab capsule, pure `Frame` islands (zero `CanvasGroup`s), and asymmetric safe-area clearance across all 4 NavBar edges (`Bottom`, `Top`, `Left`, `Right`) and Roblox TopBar.
+- **Unclipped Bulging Crystal Lens**: Selecting or drag-scrubbing tabs swells the active quartz lens (`34px` → `50–52px` tall, `ClipsDescendants = false` outside `TabScroll`) with `1.15x` live optical tab magnification, exclusive mid-glide text rendering (zero double-text ghosting), a single crisp rim stroke, frosted Light-mode contrast, and zero inner diamond/star overlay artifacts.
+- **Dedicated `LiquidBlurEngine` (`src/modules/LiquidBlurEngine.lua`)**:
+  - **2D Golden-Angle Vogel Disk UI Mirror (`UIBlur = true`, default)**: Automatically scans visible UI behind `NavBar`, blocks raw sharp text bleed-through, ignores mobile system overlays (`TouchGui`), preserves neutral Light/pastel tones (zero blue vibrancy cast or dark text-stroke bleed), and stamps flat UI `Frame`s, `ImageLabel`s, and `TextLabel`s across a 5–7 tap Vogel disk (`1.05x` dock / `1.18x` convex lens magnification).
+  - **Opt-In 3D Workspace Glass + Near-DoF (`WorkspaceBlur = false` by default)**: Disabled by default so zero 3D `Material.Glass` parts or `Lighting.DepthOfFieldEffect` appear on screen; pass `NavBar = { WorkspaceBlur = true }` to opt in.
+- **Tahoe Visual Polish & Surface Hierarchy**: Unlinked `Tahoe` elements render as clean isolated capsules without redundant 9-slice link frames or corner artifacts; subtle `UIGradient` sheen, `Creator.NewShadow` elevation shadows (`Dialog`, `Notification`, `TahoeSidebarCard`, `TahoeCard`, `ControlBar`), and individual outer-corner hover/header styling (`TL-TR` / `0` / `BL-BR`) apply cleanly across Dark and Light themes.
 
 ```lua
 Window:CreateSettingsTab({ Title = "Settings" })
@@ -526,7 +527,8 @@ MainTab:Select()
 ```
 
 - Mở tìm kiếm nhanh bằng `Ctrl+K` / `Cmd+K` hoặc `Window:OpenSearch()`.
-- Chế độ `NewForm` trang bị **Liquid Glass Navigate Bar** tối giản chuẩn iOS 26 / macOS 26 kèm **`LiquidBlurEngine` độc lập** kết hợp đồng thời **Blur 3D Workspace** (`DepthOfField` tầm gần `0.55` studs + viên nang `Material.Glass` bám camera) và **Blur 2D UI Vogel Disk** (nhân bản đa điểm góc vàng cho chữ, nút, thẻ UI nằm sau thanh kính với độ phóng đại `1.05x` trên dock / `1.18x` trong giọt kính lồi `50–52px`, không bị cắt `ClipsDescendants` và không tạo vệt ngôi sao `✦`).
+- Chế độ `NewForm` trang bị **Liquid Glass Navigate Bar** tối giản chuẩn iOS 26 / macOS 26 (100% pure `Frame`, không `CanvasGroup`) với giọt kính lồi `50–52px` một viền sắc nét (đã loại bỏ hoàn toàn vệt hình thoi/ngôi sao, chồng chữ mid-glide và viền đen mờ chữ), tự động chừa khoảng an toàn cho cả Roblox TopBar và 4 cạnh NavBar, kèm **`LiquidBlurEngine`** blur UI 2D Vogel Disk mặc định (`WorkspaceBlur = false` mặc định để không xuất hiện chấm/thanh kính 3D thừa, có thể bật opt-in qua `NavBar = { WorkspaceBlur = true }`).
+- Chế độ `Tahoe` giữ các phần tử độc lập gọn gàng không sinh frame link/góc 9-slice dư thừa, áp dụng đồng bộ **UIShadow/elevation**, **UIGradient** tinh tế, và bo góc đơn lẻ (`TL-TR` / `0` / `BL-BR`) cho hover từng hàng và header Code.
 - Thanh `• • •` trên cùng trong chế độ `NewForm` là dạng Dynamic Glass Pill viền 2 line (hover hiện 3 chấm Traffic Light, kéo xuống/bấm mở khay kính ngưng tụ gồm Đóng / Ẩn / Toàn màn hình / Keybind HUD).
 - Bấm nút `⌘` để chuyển giữa nhiều script WindUI chạy cùng lúc (`Window:ToggleWorkspaceSwitcher()`, `Window:SwitchWorkspace(idOrTitle)`).
 - Đặt `Welcome = false` trong `CreateWindow` nếu muốn bỏ qua màn hình Welcome.

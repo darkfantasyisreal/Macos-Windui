@@ -37,6 +37,18 @@ return {
 			end
 		end
 
+		local function hasLinkedElements(list, owner)
+			if not list then
+				return false
+			end
+			for _, v in next, list do
+				if v ~= nil and (not v._ParentTable or v._ParentTable == owner) and v.Linked == true then
+					return true
+				end
+			end
+			return false
+		end
+
 		for name, module in next, Elements do
 			tbl[name] = function(self, config)
 				config = config or {}
@@ -55,6 +67,9 @@ return {
 				if typeof(content) == "table" then
 					content._ParentTable = tbl
 					content._Tab = Tab or tbl
+					if config.Linked ~= nil then
+						content.Linked = config.Linked == true
+					end
 				end
 
 				if config.Flag and typeof(config.Flag) == "string" and config.Flag ~= "" then
@@ -95,6 +110,34 @@ return {
 					end
 				end
 
+				local function cleanupElement(el)
+					removeElementRef(Window.AllElements, el)
+					removeElementRef(tbl.Elements, el)
+					if Tab and Tab ~= tbl then
+						removeElementRef(Tab.Elements, el)
+					end
+					if el.Flag then
+						if WindUI and WindUI.Flags and WindUI.Flags[el.Flag] == el then
+							WindUI.Flags[el.Flag] = nil
+						end
+						if Window.PendingFlags and Window.PendingFlags[el.Flag] == el then
+							Window.PendingFlags[el.Flag] = nil
+						end
+						if Window.CurrentConfig and Window.CurrentConfig.Elements then
+							Window.CurrentConfig.Elements[el.Flag] = nil
+						end
+					end
+					local mode = Window and Window.LayoutMode
+					if
+						(mode ~= "Tahoe" and (Window.NewElements or mode == "NewForm"))
+						or tbl.Linked == true
+						or el.Linked == true
+						or (mode == "Tahoe" and hasLinkedElements(tbl.Elements, tbl))
+					then
+						tbl:UpdateAllElementShapes(tbl)
+					end
+				end
+
 				local frame
 				for key, value in next, content do
 					if typeof(value) == "table" and key ~= "ElementFrame" and key:match("Frame$") then
@@ -123,26 +166,29 @@ return {
 					function content:Highlight()
 						frame:Highlight()
 					end
+					local destroyed = false
 					function content:Destroy()
+						if destroyed then
+							return
+						end
+						destroyed = true
 						frame:Destroy()
-
-						removeElementRef(Window.AllElements, content)
-						removeElementRef(tbl.Elements, content)
-						if Tab and Tab ~= tbl then
-							removeElementRef(Tab.Elements, content)
+						cleanupElement(content)
+					end
+				elseif typeof(content) == "table" and (type(content.Destroy) == "function" or content.ElementFrame ~= nil) then
+					local origDestroy = type(content.Destroy) == "function" and content.Destroy or nil
+					local destroyed = false
+					function content:Destroy(...)
+						if destroyed then
+							return
 						end
-						if content.Flag then
-							if WindUI and WindUI.Flags and WindUI.Flags[content.Flag] == content then
-								WindUI.Flags[content.Flag] = nil
-							end
-							if Window.PendingFlags and Window.PendingFlags[content.Flag] == content then
-								Window.PendingFlags[content.Flag] = nil
-							end
-							if Window.CurrentConfig and Window.CurrentConfig.Elements then
-								Window.CurrentConfig.Elements[content.Flag] = nil
-							end
+						destroyed = true
+						if origDestroy then
+							origDestroy(self, ...)
+						elseif content.ElementFrame and content.ElementFrame.Destroy then
+							content.ElementFrame:Destroy()
 						end
-						tbl:UpdateAllElementShapes(tbl)
+						cleanupElement(content)
 					end
 				end
 
@@ -152,7 +198,8 @@ return {
 					table.insert(Tab.Elements, content)
 				end
 
-				if Window.NewElements then
+				local mode = Window and Window.LayoutMode
+				if (mode ~= "Tahoe" and (Window.NewElements or mode == "NewForm")) or tbl.Linked == true or config.Linked == true then
 					tbl:UpdateAllElementShapes(tbl)
 				end
 
@@ -164,24 +211,26 @@ return {
 		end
 		function tbl:UpdateAllElementShapes(bbb)
 			for i, element in next, bbb.Elements do
-				local frame
-				for key, value in pairs(element) do
-					if typeof(value) == "table" and key:match("Frame$") then
-						frame = value
-						break
+				if element and (not element._ParentTable or element._ParentTable == bbb) then
+					local frame
+					for key, value in pairs(element) do
+						if typeof(value) == "table" and key ~= "ElementFrame" and key:match("Frame$") then
+							frame = value
+							break
+						end
 					end
-				end
 
-				if not frame and element.UpdateShape then
-					frame = element
-				end
+					if not frame and element.UpdateShape then
+						frame = element
+					end
 
-				if frame then
-					--print("idx changed : " .. i .. " " .. (element.Title or "not found"))
-					frame.Index = i
-					if frame.UpdateShape then
-						--print(" .changed: " .. i)
-						frame.UpdateShape(bbb)
+					if frame then
+						--print("idx changed : " .. i .. " " .. (element.Title or "not found"))
+						frame.Index = i
+						if frame.UpdateShape then
+							--print(" .changed: " .. i)
+							frame.UpdateShape(bbb)
+						end
 					end
 				end
 			end

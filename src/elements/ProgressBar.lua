@@ -116,6 +116,16 @@ function Element:New(Config)
 		Tags = Config.Tags,
 	})
 
+	local FillGradient = New("UIGradient", {
+		Name = "FillGradient",
+		Rotation = 0,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 232, 246)),
+			ColorSequenceKeypoint.new(0.65, Color3.fromRGB(246, 250, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+		}),
+	})
+
 	ProgressBar.UIElements.Fill = New("Frame", {
 		Name = "Fill",
 		Size = ProgressBar.Indeterminate and UDim2.new(0.3, 0, 1, 0)
@@ -129,7 +139,15 @@ function Element:New(Config)
 		New("UICorner", {
 			CornerRadius = UDim.new(1, 0),
 		}),
+		FillGradient,
 	})
+
+	local function syncFillGradient()
+		if ProgressBar.UIElements.Fill and FillGradient then
+			FillGradient.Enabled = (ProgressBar.UIElements.Fill:FindFirstChild("LibraryGradient") == nil)
+		end
+	end
+	syncFillGradient()
 
 	ProgressBar.UIElements.Bar = New("Frame", {
 		Name = "Bar",
@@ -180,6 +198,19 @@ function Element:New(Config)
 		ProgressBar.UIElements.Bar,
 		ProgressBar.UIElements.Value,
 	})
+
+	local themeGradConn = nil
+	if Creator.OnThemeChange then
+		themeGradConn = Creator:OnThemeChange(syncFillGradient)
+	end
+	Creator.AddSignal(ProgressBar.UIElements.Bar.Destroying, function()
+		if themeGradConn and themeGradConn.Disconnect then
+			pcall(function()
+				themeGradConn:Disconnect()
+			end)
+			themeGradConn = nil
+		end
+	end)
 
 	if ProgressBar.Indeterminate then
 		local IndeterminateTween = Tween(

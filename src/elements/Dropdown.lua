@@ -56,8 +56,8 @@ function Element:New(Config)
 
 	local Dropdown = {
 		__type = "Dropdown",
-		Title = Config.Title or "Dropdown",
-		Desc = Config.Desc or nil,
+		Title = Creator.NormalizeDisplayValue(Config.Title, "Dropdown"),
+		Desc = Config.Desc ~= nil and Creator.NormalizeDisplayValue(Config.Desc, "") or nil,
 		Locked = Config.Locked or false,
 		LockedTitle = Config.LockedTitle,
 		Values = valuesList,
@@ -88,7 +88,8 @@ function Element:New(Config)
 	if Dropdown.Values and typeof(Dropdown.Value) == "number" then
 		Dropdown.Value = Dropdown.Values[Dropdown.Value]
 	elseif not Dropdown.Multi and typeof(Dropdown.Value) == "table" and Dropdown.Value.Title == nil then
-		Dropdown.Value = Dropdown.Value.Mode or Dropdown.Value.Name or Dropdown.Value.Label or Dropdown.Value.Value
+		local resolved = Creator.NormalizeDisplayValue(Dropdown.Value, "")
+		Dropdown.Value = (resolved ~= "" and resolved) or nil
 	end
 	Dropdown.DefaultValue = cloneValue(Dropdown.Value)
 
@@ -279,9 +280,19 @@ function Element:New(Config)
 		end
 		syncPillTheme(false)
 		if Creator.OnThemeChange then
-			Creator:OnThemeChange(function()
+			local pillThemeConn = Creator:OnThemeChange(function()
 				syncPillTheme(false)
 			end)
+			if pillThemeConn and pillThemeConn.Disconnect then
+				Dropdown.UIElements.Dropdown.Destroying:Once(function()
+					if pillThemeConn and pillThemeConn.Disconnect then
+						pcall(function()
+							pillThemeConn:Disconnect()
+						end)
+						pillThemeConn = nil
+					end
+				end)
+			end
 		end
 
 		function Dropdown:_SetTriggerOpenState(isOpen)

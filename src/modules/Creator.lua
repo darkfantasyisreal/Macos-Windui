@@ -747,6 +747,114 @@ function Creator.NewRoundFrame(Radius, Type, Properties, Children, IsButton, Ret
 	return DynamicShapeModule:New(Radius, Type, Properties, Children, IsButton, nil)
 end
 
+function Creator.NewShadow(props)
+	props = props or {}
+
+	local function resolveShadowAlpha()
+		if props.Transparency ~= nil then
+			return props.Transparency
+		end
+		local dark = if Creator.IsThemeDark then Creator.IsThemeDark() else true
+		return dark and (props.DarkTransparency or 0.56) or (props.LightTransparency or 0.80)
+	end
+
+	local shadowProps = {
+		Name = props.Name or "Shadow",
+		Image = "rbxassetid://8992230677",
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(99, 99, 99, 99),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ImageColor3 = props.Color or Color3.new(0, 0, 0),
+		ImageTransparency = resolveShadowAlpha(),
+		Size = props.Size or UDim2.new(1, 28, 1, 28),
+		Position = props.Position or UDim2.new(0.5, 0, 0.5, 4),
+		AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5),
+		ZIndex = props.ZIndex ~= nil and props.ZIndex or 0,
+		Visible = props.Visible ~= false,
+		ThemeTag = props.Tag,
+		Parent = props.Parent,
+	}
+
+	local Shadow = Creator.New("ImageLabel", shadowProps)
+
+	if props.NativeUIShadow == true then
+		local okProbe, probe = pcall(Instance.new, "UIShadow")
+		if okProbe and probe then
+			local isUiComp = false
+			pcall(function()
+				isUiComp = probe:IsA("UIComponent")
+			end)
+			if isUiComp then
+				pcall(function()
+					probe.Color = props.Color or Color3.new(0, 0, 0)
+					if props.CornerRadius ~= nil then
+						probe.Radius = props.CornerRadius
+					end
+					probe.Parent = Shadow
+				end)
+			else
+				pcall(function()
+					probe:Destroy()
+				end)
+			end
+		end
+	end
+
+	if props.AutoTheme ~= false and props.Transparency == nil and not (props.Tag and props.Tag.ImageTransparency) then
+		local themeConn = Creator:OnThemeChange(function()
+			if Shadow and Shadow.Parent then
+				Shadow.ImageTransparency = resolveShadowAlpha()
+			end
+		end)
+		if themeConn and themeConn.Disconnect then
+			Shadow.Destroying:Once(function()
+				pcall(function()
+					themeConn:Disconnect()
+				end)
+			end)
+		end
+	end
+
+	return Shadow
+end
+
+local function normalizeDisplayValueInner(value, fallback, depth)
+	local fb = fallback ~= nil and tostring(fallback) or ""
+	if type(value) == "string" then
+		if string.match(value, "^table:") then
+			return fb
+		end
+		return value
+	elseif type(value) == "table" then
+		if depth >= 2 then
+			return fb
+		end
+		local keys = { "Title", "Mode", "Name", "Label", "Text", "Value", 1 }
+		for _, k in ipairs(keys) do
+			local candidate = value[k]
+			if candidate ~= nil then
+				local res = normalizeDisplayValueInner(candidate, "", depth + 1)
+				if res ~= "" then
+					return res
+				end
+			end
+		end
+		return fb
+	elseif value ~= nil then
+		local s = tostring(value)
+		if string.match(s, "^table:") then
+			return fb
+		end
+		return s
+	end
+	return fb
+end
+
+function Creator.NormalizeDisplayValue(value, fallback)
+	return normalizeDisplayValueInner(value, fallback, 0)
+end
+
 local New = Creator.New
 local Tween = Creator.Tween
 
@@ -754,17 +862,19 @@ function Creator.SetDraggable(can)
 	Creator.CanDraggable = can
 end
 
-function Creator.Drag(mainFrame, dragFrames, ondrag)
+function Creator.Drag(mainFrame, dragFrames, ondrag, boundsCallback)
 	local CurInput = WindUI.GenerateGUID()
 
 	local currentDragFrame = nil
 	local dragging = false
 	local dragStart, startPos
 	local activeInput = nil
+	local lastClampedPos = nil
 	local dragConnections = {}
 
 	local DragModule = {
 		CanDraggable = true,
+		BoundsCallback = boundsCallback,
 	}
 
 	if not dragFrames or typeof(dragFrames) ~= "table" then
@@ -777,19 +887,66 @@ function Creator.Drag(mainFrame, dragFrames, ondrag)
 		return conn
 	end
 
+	local function clampPos(proposedPos, delta)
+		if typeof(DragModule.BoundsCallback) == "function" then
+			local ok, res = pcall(DragModule.BoundsCallback, proposedPos, mainFrame, delta)
+			if ok and typeof(res) == "UDim2" then
+				return res
+			end
+		end
+		if mainFrame and mainFrame.GetAttribute and mainFrame:GetAttribute("DragClampToParent") == true then
+			local parentObj = mainFrame.Parent
+			if parentObj and parentObj.AbsoluteSize then
+				local parentW = parentObj.AbsoluteSize.X
+				local parentH = parentObj.AbsoluteSize.Y
+				local selfW = mainFrame.AbsoluteSize.X
+				local selfH = mainFrame.AbsoluteSize.Y
+				if parentW > 0 and parentH > 0 and selfW > 0 and selfH > 0 then
+					local padL = tonumber(mainFrame:GetAttribute("DragClampLeft")) or 0
+					local padR = tonumber(mainFrame:GetAttribute("DragClampRight")) or 0
+					local padT = tonumber(mainFrame:GetAttribute("DragClampTop")) or 0
+					local padB = tonumber(mainFrame:GetAttribute("DragClampBottom")) or 0
+
+					local anchor = mainFrame.AnchorPoint or Vector2.new(0, 0)
+					local minX = padL + selfW * anchor.X
+					local maxX = math.max(minX, parentW - padR - selfW * (1 - anchor.X))
+					local minY = padT + selfH * anchor.Y
+					local maxY = math.max(minY, parentH - padB - selfH * (1 - anchor.Y))
+
+					local targetX = proposedPos.X.Scale * parentW + proposedPos.X.Offset
+					local targetY = proposedPos.Y.Scale * parentH + proposedPos.Y.Offset
+
+					local clampedX = math.clamp(targetX, minX, maxX)
+					local clampedY = math.clamp(targetY, minY, maxY)
+
+					return UDim2.new(
+						proposedPos.X.Scale,
+						clampedX - proposedPos.X.Scale * parentW,
+						proposedPos.Y.Scale,
+						clampedY - proposedPos.Y.Scale * parentH
+					)
+				end
+			end
+		end
+		return proposedPos
+	end
+
 	local function update(input)
 		if not dragging or not DragModule.CanDraggable then
 			return
 		end
 
 		local delta = input.Position - dragStart
+		local proposed = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+		local finalPos = clampPos(proposed, delta)
+		lastClampedPos = finalPos
 		Creator.Tween(mainFrame, 0.02, {
-			Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
-			),
+			Position = finalPos,
 		}):Play()
 	end
 
@@ -860,6 +1017,11 @@ function Creator.Drag(mainFrame, dragFrames, ondrag)
 			activeInput = nil
 			currentDragFrame = nil
 
+			if lastClampedPos and mainFrame then
+				mainFrame.Position = lastClampedPos
+				lastClampedPos = nil
+			end
+
 			if ondrag and typeof(ondrag) == "function" then
 				ondrag(false, nil)
 			end
@@ -868,6 +1030,10 @@ function Creator.Drag(mainFrame, dragFrames, ondrag)
 
 	function DragModule:Set(v)
 		DragModule.CanDraggable = v
+	end
+
+	function DragModule:SetBoundsCallback(fn)
+		DragModule.BoundsCallback = fn
 	end
 
 	function DragModule:Destroy()
@@ -1124,7 +1290,7 @@ function Creator:AddColor(base, add, weight)
 	end
 end
 
-function Creator:GetElementPosition(elements, targetIndex, isHStack)
+function Creator:GetElementPosition(elements, targetIndex, isHStack, isTahoeMode)
 	if type(targetIndex) ~= "number" or targetIndex ~= math.floor(targetIndex) then
 		return nil, 1
 	end
@@ -1141,15 +1307,37 @@ function Creator:GetElementPosition(elements, targetIndex, isHStack)
 		return nil, 2
 	end
 
+	local target = elements[targetIndex]
+	local targetParent = target and target._ParentTable
+
+	local function isForeignParent(el)
+		if el == nil then
+			return false
+		end
+		if targetParent ~= nil then
+			return el._ParentTable ~= nil and el._ParentTable ~= targetParent
+		end
+		return el._ParentTable ~= nil
+	end
+
 	local function isDelimiter(el)
 		if el == nil then
 			return true
 		end
 		local t = el.__type
-		return t == "Divider" or t == "Space" or t == "Section" or t == "Group" or t == "HStack"
+		if t == "Divider" or t == "Space" or t == "Section" or t == "Group" or t == "HStack" or t == "VStack" then
+			return true
+		end
+		if isTahoeMode then
+			local elLinked = el.Linked == true or (el._ParentTable ~= nil and el._ParentTable.Linked == true)
+			if not elLinked then
+				return true
+			end
+		end
+		return false
 	end
 
-	if isDelimiter(elements[targetIndex]) then
+	if isDelimiter(target) then
 		return nil, 3
 	end
 
@@ -1170,26 +1358,28 @@ function Creator:GetElementPosition(elements, targetIndex, isHStack)
 		return "Square"
 	end
 
-	local groupStart = 1
 	local groupCount = 0
+	local targetPos = nil
 
 	for i = 1, maxIndex do
 		local el = elements[i]
-		if isDelimiter(el) then
-			if targetIndex >= groupStart and targetIndex <= i - 1 then
-				local pos = targetIndex - groupStart + 1
-				return calculate(pos, groupCount)
+		if not isForeignParent(el) then
+			if isDelimiter(el) then
+				if targetPos ~= nil then
+					return calculate(targetPos, groupCount)
+				end
+				groupCount = 0
+			else
+				groupCount = groupCount + 1
+				if i == targetIndex then
+					targetPos = groupCount
+				end
 			end
-			groupStart = i + 1
-			groupCount = 0
-		else
-			groupCount = groupCount + 1
 		end
 	end
 
-	if targetIndex >= groupStart and targetIndex <= maxIndex then
-		local pos = targetIndex - groupStart + 1
-		return calculate(pos, groupCount)
+	if targetPos ~= nil then
+		return calculate(targetPos, groupCount)
 	end
 
 	return nil, 4

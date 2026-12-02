@@ -256,8 +256,13 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end
 	syncMenuTheme()
+	local menuThemeConn = nil
 	if Creator.OnThemeChange then
-		Creator:OnThemeChange(syncMenuTheme)
+		menuThemeConn = Creator:OnThemeChange(syncMenuTheme)
+	end
+
+	local function normalizeDisplay(v, fallback)
+		return Creator.NormalizeDisplayValue(v, fallback or "")
 	end
 
 	local SearchBarFrame, SearchTextBox, SearchCountLabel, SearchClearBtn
@@ -480,16 +485,18 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 			local selected = {}
 			if typeof(Dropdown.Value) == "table" then
 				for _, item in ipairs(Dropdown.Value) do
-					local title = typeof(item) == "table" and item.Title or item
-					selected[title] = true
+					local title = normalizeDisplay(item, "")
+					if title ~= "" then
+						selected[title] = true
+					end
 				end
 			end
 
 			for _, value in ipairs(Values) do
 				if typeof(value) ~= "table" or (value.Type ~= "Divider" and value.Type ~= "Header") then
-					local title = typeof(value) == "table" and value.Title or value
-					if selected[title] then
-						Str = Str .. tostring(title) .. ", "
+					local title = normalizeDisplay(value, "")
+					if title ~= "" and selected[title] then
+						Str = Str .. title .. ", "
 						if not activeSwatchColor and typeof(value) == "table" and value.Color ~= nil then
 							activeSwatchColor = toColor3(value.Color)
 						end
@@ -501,22 +508,12 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				Str = Str:sub(1, #Str - 2)
 			end
 		else
-			local val = typeof(Dropdown.Value) == "table"
-					and (
-						Dropdown.Value.Title
-						or Dropdown.Value.Mode
-						or Dropdown.Value.Name
-						or Dropdown.Value.Label
-						or Dropdown.Value.Value
-						or Dropdown.Value[1]
-					)
-				or Dropdown.Value
-			Str = (val ~= nil and typeof(val) ~= "table") and tostring(val) or ""
+			Str = normalizeDisplay(Dropdown.Value, "")
 			if typeof(Dropdown.Value) == "table" and Dropdown.Value.Color ~= nil then
 				activeSwatchColor = toColor3(Dropdown.Value.Color)
 			else
 				for _, v in ipairs(Values) do
-					if typeof(v) == "table" and v.Title == val and v.Color ~= nil then
+					if typeof(v) == "table" and Str ~= "" and normalizeDisplay(v, "") == Str and v.Color ~= nil then
 						activeSwatchColor = toColor3(v.Color)
 						break
 					end
@@ -722,7 +719,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				local itemName = tab.Name
 				local isLocked = false
 				for _, lockedItem in next, lockedItems do
-					if itemName == lockedItem then
+					if itemName ~= "" and (itemName == lockedItem or itemName == normalizeDisplay(lockedItem, "")) then
 						isLocked = true
 						break
 					end
@@ -754,7 +751,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					applyTabVisual(TabMain, true)
 
 					for i, v in next, Dropdown.Value do
-						if (typeof(v) == "table" and v.Title == TabMain.Name) or (v == TabMain.Name) then
+						if v == TabMain.Original or (TabMain.Name ~= "" and normalizeDisplay(v, "") == TabMain.Name) then
 							table.remove(Dropdown.Value, i)
 							break
 						end
@@ -1070,7 +1067,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					Name = "Header_" .. tostring(rowOrder),
 					Size = UDim2.new(1, 0, 0, 19),
 					BackgroundTransparency = 1,
-					Text = tostring(Tab.Title or ""),
+					Text = normalizeDisplay(Tab.Title, ""),
 					TextSize = 10,
 					TextXAlignment = "Left",
 					TextTransparency = 0.48,
@@ -1086,13 +1083,17 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				})
 				table.insert(sectionHeaders, hdr)
 			else
+				local rawDesc = typeof(Tab) == "table" and Tab.Desc or nil
+				local normDesc = rawDesc ~= nil and normalizeDisplay(rawDesc, "") or ""
+				local rawBadge = typeof(Tab) == "table" and (Tab.Badge or Tab.Tag) or nil
+				local normBadge = rawBadge ~= nil and normalizeDisplay(rawBadge, "") or ""
 				local TabMain = {
-					Name = typeof(Tab) == "table" and Tab.Title or Tab,
-					Desc = typeof(Tab) == "table" and Tab.Desc or nil,
+					Name = normalizeDisplay(Tab, ""),
+					Desc = normDesc ~= "" and normDesc or nil,
 					Icon = typeof(Tab) == "table" and Tab.Icon or nil,
 					IconSize = typeof(Tab) == "table" and Tab.IconSize or nil,
 					Color = typeof(Tab) == "table" and typeof(Tab.Color) == "Color3" and Tab.Color or nil,
-					Badge = typeof(Tab) == "table" and (Tab.Badge or Tab.Tag) or nil,
+					Badge = normBadge ~= "" and normBadge or nil,
 					Original = Tab,
 					Selected = false,
 					Locked = typeof(Tab) == "table" and (Tab.Locked or Tab.Disabled) or false,
@@ -1299,12 +1300,14 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 				if Dropdown.Multi and typeof(Dropdown.Value) == "string" then
 					for _, i in next, Dropdown.Values do
 						if typeof(i) == "table" then
-							if i.Title == Dropdown.Value then
+							if normalizeDisplay(i, "") == Dropdown.Value then
 								Dropdown.Value = { i }
+								break
 							end
 						else
 							if i == Dropdown.Value then
 								Dropdown.Value = { Dropdown.Value }
+								break
 							end
 						end
 					end
@@ -1314,8 +1317,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					local found = false
 					if typeof(Dropdown.Value) == "table" then
 						for _, item in ipairs(Dropdown.Value) do
-							local itemName = typeof(item) == "table" and item.Title or item
-							if itemName == TabMain.Name then
+							local itemName = normalizeDisplay(item, "")
+							if itemName ~= "" and itemName == TabMain.Name then
 								found = true
 								break
 							end
@@ -1323,17 +1326,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 					end
 					TabMain.Selected = found
 				else
-					local currentValue = typeof(Dropdown.Value) == "table"
-							and (
-								Dropdown.Value.Title
-								or Dropdown.Value.Mode
-								or Dropdown.Value.Name
-								or Dropdown.Value.Label
-								or Dropdown.Value.Value
-								or Dropdown.Value[1]
-							)
-						or Dropdown.Value
-					TabMain.Selected = currentValue == TabMain.Name
+					local currentValue = normalizeDisplay(Dropdown.Value, "")
+					TabMain.Selected = (currentValue ~= "" and currentValue == TabMain.Name)
 				end
 
 				applyTabVisual(TabMain, false)
@@ -1379,7 +1373,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 
 		if Dropdown.Multi and typeof(Dropdown.Value) == "string" then
 			for _, item in next, Dropdown.Values do
-				if typeof(item) == "table" and item.Title == Dropdown.Value then
+				if typeof(item) == "table" and normalizeDisplay(item, "") == Dropdown.Value then
 					Dropdown.Value = { item }
 					break
 				elseif item == Dropdown.Value then
@@ -1406,7 +1400,8 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 	function DropdownModule:Select(Items, skipCallback)
 		if Items ~= nil then
 			if not Dropdown.Multi and typeof(Items) == "table" and Items.Title == nil then
-				Dropdown.Value = Items.Mode or Items.Name or Items.Label or Items.Value or Items[1]
+				local resolved = normalizeDisplay(Items, "")
+				Dropdown.Value = (resolved ~= "" and resolved) or nil
 			else
 				Dropdown.Value = Items
 			end
@@ -1453,16 +1448,18 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		local selectedSet = {}
 		if typeof(Dropdown.Value) == "table" then
 			for _, item in ipairs(Dropdown.Value) do
-				local title = typeof(item) == "table" and item.Title or item
-				selectedSet[title] = true
+				local title = normalizeDisplay(item, "")
+				if title ~= "" then
+					selectedSet[title] = true
+				end
 			end
 		end
 
 		local nextVal = {}
 		for _, v in ipairs(Dropdown.Values or {}) do
 			if typeof(v) ~= "table" or (v.Type ~= "Divider" and v.Type ~= "Header" and not v.Locked and not v.Disabled) then
-				local title = typeof(v) == "table" and v.Title or v
-				if not selectedSet[title] then
+				local title = normalizeDisplay(v, "")
+				if title == "" or not selectedSet[title] then
 					table.insert(nextVal, v)
 				end
 			end
@@ -1475,8 +1472,10 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		if not isMenuDirty then
 			local newSet = {}
 			for _, item in ipairs(nextVal) do
-				local title = typeof(item) == "table" and item.Title or item
-				newSet[title] = true
+				local title = normalizeDisplay(item, "")
+				if title ~= "" then
+					newSet[title] = true
+				end
 			end
 			for _, tab in next, (Dropdown.Tabs or {}) do
 				if tab and not tab.Locked then
@@ -1623,7 +1622,7 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end)
 
-	Creator.AddSignal(UserInputService.InputBegan, function(Input)
+	local inputBeganConn = Creator.AddSignal(UserInputService.InputBegan, function(Input)
 		if destroyed then
 			return
 		end
@@ -1722,13 +1721,28 @@ function DropdownMenu.New(Config, Dropdown, Element, Type)
 		end
 	end)
 
-	DropdownButton.Destroying:Once(function()
+	local function cleanupDropdown()
 		destroyed = true
 		openToken += 1
+		if menuThemeConn and menuThemeConn.Disconnect then
+			pcall(function()
+				menuThemeConn:Disconnect()
+			end)
+			menuThemeConn = nil
+		end
+		if inputBeganConn and inputBeganConn.Disconnect then
+			pcall(function()
+				inputBeganConn:Disconnect()
+			end)
+			inputBeganConn = nil
+		end
 		if Dropdown.UIElements.MenuCanvas then
 			Dropdown.UIElements.MenuCanvas:Destroy()
+			Dropdown.UIElements.MenuCanvas = nil
 		end
-	end)
+	end
+
+	DropdownButton.Destroying:Once(cleanupDropdown)
 
 	return DropdownModule
 end

@@ -201,9 +201,6 @@ function Element:New(Config)
 		Visible = false,
 		ClipsDescendants = false,
 		Position = UDim2.new(0, 0, 0, Section.HeaderSize + 10),
-		ThemeTag = {
-			BackgroundColor3 = "ElementBackground",
-		},
 	}, {
 		ContentCorner,
 		ContentStroke,
@@ -215,47 +212,68 @@ function Element:New(Config)
 		ContentList,
 	})
 
-	Main = Creator.NewRoundFrame(Config.Window.ElementConfig.UICorner, "Squircle", {
-		Size = UDim2.new(1, 0, 0, Section.HeaderSize),
+	local TopButton = New("TextButton", {
+		Size = UDim2.new(1, 0, 0, 0),
 		BackgroundTransparency = 1,
-		Parent = Config.Parent,
-		AutomaticSize = "None",
-		ThemeTag = {
-			ImageTransparency = Section.Box and "SectionBoxBackgroundTransparency" or nil,
-			ImageColor3 = "SectionBoxBackground",
-		},
-		ImageTransparency = not Section.Box and 1 or nil,
+		AutomaticSize = "Y",
+		Text = "",
+		Name = "Top",
 	}, {
-		Creator.NewRoundFrame(Config.Window.ElementConfig.UICorner - 1, "SquircleOutline", {
-			Size = UDim2.new(1, 0, 1, 0),
-			ThemeTag = {
-				ImageColor3 = "SectionBoxBorder",
-			},
-			ImageTransparency = Section.Box and Section.BoxBorder and 0.92 or 1,
-			Name = "Outline",
-			ClipsDescendants = true,
-		}, {
-			New("TextButton", {
-				Size = UDim2.new(1, 0, 0, 0),
-				BackgroundTransparency = 1,
-				AutomaticSize = "Y",
-				Text = "",
-				Name = "Top",
-			}, {
-				BoxTopPadding or TopPadding,
-				Icon,
-				TitleContainer,
-				New("UIListLayout", {
-					Padding = UDim.new(0, 8),
-					FillDirection = "Horizontal",
-					VerticalAlignment = "Center",
-					HorizontalAlignment = "Left",
-				}),
-				ChevronIconFrame,
-			}),
-			ContentFrame,
+		BoxTopPadding or TopPadding,
+		Icon,
+		TitleContainer,
+		New("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			FillDirection = "Horizontal",
+			VerticalAlignment = "Center",
+			HorizontalAlignment = "Left",
 		}),
+		ChevronIconFrame,
 	})
+
+	if Section.Box then
+		Main = Creator.NewRoundFrame(Config.Window.ElementConfig.UICorner, "Squircle", {
+			Size = UDim2.new(1, 0, 0, Section.HeaderSize),
+			BackgroundTransparency = 1,
+			Parent = Config.Parent,
+			AutomaticSize = "None",
+			ThemeTag = {
+				ImageTransparency = "SectionBoxBackgroundTransparency",
+				ImageColor3 = "SectionBoxBackground",
+			},
+		}, {
+			Creator.NewRoundFrame(Config.Window.ElementConfig.UICorner - 1, "SquircleOutline", {
+				Size = UDim2.new(1, 0, 1, 0),
+				ThemeTag = {
+					ImageColor3 = "SectionBoxBorder",
+				},
+				ImageTransparency = Section.BoxBorder and 0.92 or 1,
+				Name = "Outline",
+				ClipsDescendants = true,
+			}, {
+				TopButton,
+				ContentFrame,
+			}),
+		})
+	else
+		Main = New("Frame", {
+			Size = UDim2.new(1, 0, 0, Section.HeaderSize),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Parent = Config.Parent,
+		}, {
+			New("Frame", {
+				Size = UDim2.new(1, 0, 1, 0),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Name = "Outline",
+				ClipsDescendants = true,
+			}, {
+				TopButton,
+				ContentFrame,
+			}),
+		})
+	end
 
 	Section.ElementFrame = Main
 
@@ -353,6 +371,8 @@ function Element:New(Config)
 		-- Unified macOS Grouped Inset Card for NewForm vs separated floating capsules in Tahoe
 		if not Section.Box then
 			ContentStroke.Enabled = nf and Section.Expandable
+			ContentStroke.Parent = (nf and Section.Expandable) and ContentFrame or nil
+			ContentCorner.Parent = nf and ContentFrame or nil
 			ContentFrame.ClipsDescendants = nf
 			ContentList.Padding = UDim.new(0, nf and 0 or (isTahoe and 6 or Config.Tab.Gap))
 			ContentFrame.Size = UDim2.new(1, nf and -2 or 0, 0, 0)
@@ -364,9 +384,9 @@ function Element:New(Config)
 					BackgroundTransparency = "ElementBackgroundTransparency",
 				}, 0)
 			else
-				Creator.SetThemeTag(ContentFrame, {
-					BackgroundColor3 = "ElementBackground",
-				}, 0)
+				if Creator.Objects and Creator.Objects[ContentFrame] then
+					Creator.Objects[ContentFrame] = nil
+				end
 				ContentFrame.BackgroundTransparency = 1
 			end
 		end
@@ -440,6 +460,12 @@ function Element:New(Config)
 		end
 		table.clear(Section.Elements)
 
+		if ContentStroke then
+			ContentStroke:Destroy()
+		end
+		if ContentCorner then
+			ContentCorner:Destroy()
+		end
 		if Main then
 			Main:Destroy()
 			Main = nil

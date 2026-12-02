@@ -165,6 +165,16 @@ function Element:New(Config)
 		ThumbShadow,
 	})
 
+	local FillGradient = New("UIGradient", {
+		Name = "FillGradient",
+		Rotation = 0,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 232, 246)),
+			ColorSequenceKeypoint.new(0.65, Color3.fromRGB(246, 250, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+		}),
+	})
+
 	Slider.UIElements.SliderIcon = New("Frame", {
 		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
@@ -187,9 +197,18 @@ function Element:New(Config)
 			},
 		}, {
 			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+			FillGradient,
 			Thumb,
 		}),
 	})
+
+	local function syncFillGradient()
+		local fill = Slider.UIElements.SliderIcon and Slider.UIElements.SliderIcon:FindFirstChild("Frame")
+		if fill and FillGradient then
+			FillGradient.Enabled = (fill:FindFirstChild("LibraryGradient") == nil)
+		end
+	end
+	syncFillGradient()
 
 	local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	Slider.UIElements.SliderContainer = New("Frame", {
@@ -269,9 +288,20 @@ function Element:New(Config)
 	local ScrollingFrameParent = Config.Tab and Config.Tab.UIElements and Config.Tab.UIElements.ContainerFrame or nil
 	local activeStopDrag = nil
 
+	local themeGradConn = nil
+	if Creator.OnThemeChange then
+		themeGradConn = Creator:OnThemeChange(syncFillGradient)
+	end
+
 	Creator.AddSignal(Slider.SliderFrame.UIElements.Main.Destroying, function()
 		if activeStopDrag then
 			activeStopDrag()
+		end
+		if themeGradConn and themeGradConn.Disconnect then
+			pcall(function()
+				themeGradConn:Disconnect()
+			end)
+			themeGradConn = nil
 		end
 	end)
 

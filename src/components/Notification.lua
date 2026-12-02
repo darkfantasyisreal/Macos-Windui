@@ -747,6 +747,15 @@ local function buildMacOSBannerNotification(Notification, Config, preset, notifI
 		Scale = 0.96,
 	})
 
+	local BannerShadow = Creator.NewShadow({
+		Name = "BannerShadow",
+		Size = UDim2.new(1, 26, 1, 24),
+		Position = UDim2.new(0.5, 0, 0.5, 4),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 1,
+		Transparency = 1,
+	})
+
 	local BannerWrapper = New("Frame", {
 		Name = "MacOSBannerWrapper",
 		Size = UDim2.new(1, 0, 0, 0),
@@ -756,6 +765,7 @@ local function buildMacOSBannerNotification(Notification, Config, preset, notifI
 		ClipsDescendants = false,
 		Active = true,
 	}, {
+		BannerShadow,
 		BannerScale,
 		Card,
 	})
@@ -878,6 +888,15 @@ local function buildMacOSBannerNotification(Notification, Config, preset, notifI
 		end
 	end))
 
+	if Creator.OnThemeChange then
+		track(Creator:OnThemeChange(function()
+			if opened and not Notification.Closed and BannerShadow and BannerShadow.Parent then
+				local dark = if Creator.IsThemeDark then Creator.IsThemeDark() else true
+				BannerShadow.ImageTransparency = dark and 0.56 or 0.80
+			end
+		end))
+	end
+
 	function Notification:Close()
 		if Notification.Closed then
 			return
@@ -888,6 +907,7 @@ local function buildMacOSBannerNotification(Notification, Config, preset, notifI
 		NotificationModule.Notifications[notifIndex] = nil
 
 		Tween(BannerScale, 0.2, { Scale = 0.96 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+		Tween(BannerShadow, 0.18, { ImageTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		Tween(Card, 0.2, { GroupTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		Tween(BannerWrapper, 0.24, {
 			Position = UDim2.new(slideOffsetX, 0, 0, slideOffsetY),
@@ -950,6 +970,10 @@ local function buildMacOSBannerNotification(Notification, Config, preset, notifI
 		Tween(BannerScale, 0.3, {
 			Scale = 1,
 		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+		local dark = if Creator.IsThemeDark then Creator.IsThemeDark() else true
+		Tween(BannerShadow, 0.2, {
+			ImageTransparency = dark and 0.56 or 0.80,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		Tween(Card, 0.2, {
 			GroupTransparency = 0,
 		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
@@ -1317,11 +1341,21 @@ local function buildDynamicIslandNotification(Notification, Config, preset, noti
 		GroupTransparency = 1,
 		ClipsDescendants = true,
 		Active = true,
+		ZIndex = 2,
 	}, {
 		islandCorner,
 		islandStroke,
 		islandScale,
 		bodyRow,
+	})
+
+	local IslandShadow = Creator.NewShadow({
+		Name = "IslandShadow",
+		Size = UDim2.fromOffset(114, 50),
+		Position = UDim2.new(anchorX, 0, anchorY, startYOffset),
+		AnchorPoint = Vector2.new(anchorX, anchorY),
+		ZIndex = 0,
+		Transparency = 1,
 	})
 
 	local MainContainer = New("Frame", {
@@ -1331,6 +1365,7 @@ local function buildDynamicIslandNotification(Notification, Config, preset, noti
 		ClipsDescendants = false,
 		Parent = Config.Holder,
 	}, {
+		IslandShadow,
 		Main,
 	})
 
@@ -1384,6 +1419,7 @@ local function buildDynamicIslandNotification(Notification, Config, preset, noti
 			local h = measureTargetHeight()
 			MainContainer.Size = UDim2.new(1, 0, 0, h)
 			Main.Size = UDim2.new(0, targetWidth, 0, h)
+			IslandShadow.Size = UDim2.fromOffset(targetWidth + 26, h + 20)
 		end
 	end))
 
@@ -1405,6 +1441,11 @@ local function buildDynamicIslandNotification(Notification, Config, preset, noti
 
 		Tween(islandScale, 0.22, { Scale = 0.86 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
 		Tween(islandCorner, 0.22, { CornerRadius = UDim.new(0, 999) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
+		Tween(IslandShadow, 0.22, {
+			Size = UDim2.fromOffset(108, 48),
+			Position = UDim2.new(anchorX, 0, anchorY, startYOffset),
+			ImageTransparency = 1,
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
 		Tween(Main, 0.24, {
 			Size = UDim2.new(0, 82, 0, 28),
 			Position = UDim2.new(anchorX, 0, anchorY, startYOffset),
@@ -1464,6 +1505,11 @@ local function buildDynamicIslandNotification(Notification, Config, preset, noti
 		Tween(Main, 0.38, {
 			Size = UDim2.new(0, targetWidth, 0, targetHeight),
 			Position = UDim2.new(anchorX, 0, anchorY, 0),
+		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+		Tween(IslandShadow, 0.38, {
+			Size = UDim2.fromOffset(targetWidth + 26, targetHeight + 20),
+			Position = UDim2.new(anchorX, 0, anchorY, 0),
+			ImageTransparency = 0.52,
 		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
 		Tween(Main, 0.22, { GroupTransparency = 0 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		Tween(islandScale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()

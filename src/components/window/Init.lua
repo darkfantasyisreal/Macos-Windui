@@ -141,7 +141,7 @@ return function(Config)
 		_Tags = {},
 		_LayoutListeners = {},
 		Acrylic = Config.Acrylic or false,
-		NewElements = Config.NewElements ~= nil and Config.NewElements or (isMacDefault and true or false),
+		NewElements = (Config.NewElements == nil and isMacDefault) or (Config.NewElements == true),
 		IgnoreAlerts = Config.IgnoreAlerts or false,
 		HidePanelBackground = Config.HidePanelBackground ~= nil and Config.HidePanelBackground or isMacDefault,
 		AutoScale = Config.AutoScale ~= false,
@@ -967,11 +967,12 @@ return function(Config)
 	end
 
 	local BottomDragFrame = Creator.NewRoundFrame(99, "Squircle", {
-		ImageTransparency = 0.8,
+		ImageTransparency = (Window.LayoutMode == "Classic") and 0.8 or 1,
 		ImageColor3 = Color3.new(1, 1, 1),
 		Size = UDim2.new(0, 0, 0, 4), -- 200
 		Position = UDim2.new(0.5, 0, 1, 4),
 		AnchorPoint = Vector2.new(0.5, 0),
+		Visible = Window.LayoutMode == "Classic",
 	}, {
 		New("TextButton", {
 			Size = UDim2.new(1, 12, 1, 12),
@@ -1401,10 +1402,38 @@ return function(Config)
 		return -Window.Topbar.Height
 	end
 
+	local function isBottomDragAllowed()
+		return Window.LayoutMode == "Classic" and not Window.Closed and not Window.LibraryHidden and not Window.IsFullscreen
+	end
+
+	local function syncBottomDragVisibility(animate)
+		local allow = isBottomDragAllowed()
+		if not allow then
+			BottomDragFrame.Visible = false
+			BottomDragFrame.ImageTransparency = 1
+			BottomDragFrame.Size = UDim2.new(0, 0, 0, 4)
+		else
+			BottomDragFrame.Visible = true
+			if animate then
+				Tween(
+					BottomDragFrame,
+					0.28,
+					{ Size = UDim2.new(0, Window.DragFrameSize, 0, 4), ImageTransparency = 0.8 },
+					Enum.EasingStyle.Quint,
+					Enum.EasingDirection.Out
+				):Play()
+			else
+				BottomDragFrame.Size = UDim2.new(0, Window.DragFrameSize, 0, 4)
+				BottomDragFrame.ImageTransparency = 0.8
+			end
+		end
+	end
+
 	local function applyWelcomeChromeState(animate)
 		local hidden = Window._WelcomeTopbarHidden == true
 		local dur = animate and 0.24 or 0
-		local topbar = Window.UIElements.Main.Main.Topbar
+		local mainInner = Window.UIElements.Main and Window.UIElements.Main:FindFirstChild("Main")
+		local topbar = mainInner and mainInner:FindFirstChild("Topbar")
 		local targetW = getEffectiveSidebarWidth()
 		local isNewForm = Window.LayoutMode == "NewForm"
 		local isTahoe = Window.LayoutMode == "Tahoe"
@@ -1413,13 +1442,20 @@ return function(Config)
 
 		-- In NewForm/Tahoe: Classic Topbar is removed cleanly; replaced by NewFormHandle or TahoeHeader + Floating SidebarCard.
 		-- In Classic: Welcome Tab hides Topbar chrome while keeping the 3 macOS traffic light buttons visible.
-		topbar.Visible = not topbarRemoved
-		topbar.Right.Visible = not topbarRemoved
-		topbar.Left.Visible = not topbarSuppressed
-		local actionsFrame = topbar:FindFirstChild("Actions")
-		if actionsFrame then
-			actionsFrame.Visible = not topbarSuppressed
+		if topbar then
+			topbar.Visible = not topbarRemoved
+			if topbar:FindFirstChild("Right") then
+				topbar.Right.Visible = not topbarRemoved
+			end
+			if topbar:FindFirstChild("Left") then
+				topbar.Left.Visible = not topbarSuppressed
+			end
+			local actionsFrame = topbar:FindFirstChild("Actions")
+			if actionsFrame then
+				actionsFrame.Visible = not topbarSuppressed
+			end
 		end
+		syncBottomDragVisibility(animate)
 		if SidebarToggleBtn then
 			SidebarToggleBtn.Visible = not topbarSuppressed
 		end
@@ -1855,6 +1891,9 @@ return function(Config)
 				Window.NavBar:RefreshHubInfo()
 			end
 		end
+		if Window.UpdateScreenAdapt then
+			Window:UpdateScreenAdapt(not doAnim)
+		end
 
 		-- Live-transform all registered macOS Layout components (Sections, Elements, Controls, Toolbar)
 		if Window._LayoutListeners then
@@ -2214,14 +2253,45 @@ return function(Config)
 		},
 		function(dragging, frame) -- On drag
 			if not Window.Closed then
-				if dragging and frame == BottomDragFrame.Frame then
-					Tween(BottomDragFrame, 0.1, { ImageTransparency = 0.35 }):Play()
-				else
-					Tween(BottomDragFrame, 0.2, { ImageTransparency = 0.8 }):Play()
+				if isBottomDragAllowed() then
+					if dragging and frame == BottomDragFrame.Frame then
+						Tween(BottomDragFrame, 0.1, { ImageTransparency = 0.35 }):Play()
+					else
+						Tween(BottomDragFrame, 0.2, { ImageTransparency = 0.8 }):Play()
+					end
 				end
 				Window.Position = Window.UIElements.Main.Position
 				Window.Dragging = dragging
 			end
+		end,
+		function(proposedPos, mainFrame)
+			local cam = workspace and workspace.CurrentCamera
+			local vp = cam and cam.ViewportSize
+			if not vp or vp.X <= 0 or vp.Y <= 0 or not mainFrame then
+				return proposedPos
+			end
+			local selfW = math.max(mainFrame.AbsoluteSize.X, mainFrame.Size.X.Offset)
+			local selfH = math.max(mainFrame.AbsoluteSize.Y, mainFrame.Size.Y.Offset)
+			if selfW <= 0 or selfH <= 0 then
+				return proposedPos
+			end
+			local insets = (Window.ScreenAdaptController and Window.ScreenAdaptController.GetSafeInsets and Window.ScreenAdaptController.GetSafeInsets())
+				or { Left = 12, Right = 12, Top = 36, Bottom = (Window.LayoutMode == "NewForm" and 68 or 16) }
+			local anchor = mainFrame.AnchorPoint or Vector2.new(0.5, 0.5)
+			local minX = insets.Left + selfW * anchor.X
+			local maxX = math.max(minX, vp.X - insets.Right - selfW * (1 - anchor.X))
+			local minY = insets.Top + selfH * anchor.Y
+			local maxY = math.max(minY, vp.Y - insets.Bottom - selfH * (1 - anchor.Y))
+			local targetX = proposedPos.X.Scale * vp.X + proposedPos.X.Offset
+			local targetY = proposedPos.Y.Scale * vp.Y + proposedPos.Y.Offset
+			local clampedX = math.clamp(targetX, minX, maxX)
+			local clampedY = math.clamp(targetY, minY, maxY)
+			return UDim2.new(
+				proposedPos.X.Scale,
+				clampedX - proposedPos.X.Scale * vp.X,
+				proposedPos.Y.Scale,
+				clampedY - proposedPos.Y.Scale * vp.Y
+			)
 		end
 	)
 
@@ -2620,13 +2690,7 @@ return function(Config)
 				Enum.EasingDirection.Out
 			):Play()
 
-			Tween(
-				BottomDragFrame,
-				0.32,
-				{ Size = UDim2.new(0, Window.DragFrameSize, 0, 4), ImageTransparency = 0.8 },
-				Enum.EasingStyle.Quint,
-				Enum.EasingDirection.Out
-			):Play()
+			syncBottomDragVisibility(true)
 			WindowDragModule:Set(not Window.IsFullscreen)
 
 			if Window.Resizable and not Window.IsFullscreen then
@@ -2885,7 +2949,10 @@ return function(Config)
 		return Close
 	end
 	function Window:Destroy()
-		return Window:Close():Destroy()
+		local c = Window:Close()
+		if c and c.Destroy then
+			return c:Destroy()
+		end
 	end
 
 	-- Hide / Reveal ONLY the main Library window while keeping the bottom Navigate Bar active
@@ -3006,7 +3073,7 @@ return function(Config)
 				end
 			end
 			Tween(Blur, 0.24, { ImageTransparency = Window.ShadowTransparency }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-			Tween(BottomDragFrame, 0.28, { Size = UDim2.new(0, Window.DragFrameSize, 0, 4), ImageTransparency = 0.8 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			syncBottomDragVisibility(true)
 			WindowDragModule:Set(not Window.IsFullscreen)
 			if Window.Resizable and not Window.IsFullscreen then
 				Tween(ResizeHandle.ImageLabel, 0.28, { ImageTransparency = 0.8 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()

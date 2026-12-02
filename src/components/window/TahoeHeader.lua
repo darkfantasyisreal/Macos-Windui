@@ -31,12 +31,47 @@ function TahoeHeader.New(Window, WindUI)
 	}
 
 	-- 1. macOS 26 Tahoe Floating Inset Left Sidebar Card
+	local SidebarStrokeGradient = New("UIGradient", {
+		Name = "SidebarStrokeGradient",
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0.42),
+			NumberSequenceKeypoint.new(1, 0.72),
+		}),
+	})
+
 	local SidebarStroke = New("UIStroke", {
 		Name = "SidebarStroke",
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.fromHex("#FFFFFF"),
 		Transparency = 0.91,
+	}, {
+		SidebarStrokeGradient,
+	})
+
+	local SidebarShadow = parentRoot and Creator.NewShadow({
+		Name = "TahoeSidebarShadow",
+		Size = UDim2.new(0, math.max(0, initialW - 10) + 24, 1, 8),
+		Position = UDim2.fromOffset(-4, -1),
+		AnchorPoint = Vector2.new(0, 0),
+		ZIndex = 1,
+		LightTransparency = 0.82,
+		DarkTransparency = 0.56,
+		Visible = initialVisible and initialW > 0,
+		Parent = parentRoot,
+	}) or nil
+	Header.SidebarShadow = SidebarShadow
+
+	local SidebarCardGradient = New("UIGradient", {
+		Name = "SidebarCardGradient",
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
+			ColorSequenceKeypoint.new(0.55, Color3.fromHex("#F4F5F9")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#E6E8F0")),
+		}),
 	})
 
 	local SidebarCard = New("Frame", {
@@ -53,6 +88,7 @@ function TahoeHeader.New(Window, WindUI)
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(0, 12) }),
 		SidebarStroke,
+		SidebarCardGradient,
 	})
 	Header.SidebarCard = SidebarCard
 
@@ -369,6 +405,17 @@ function TahoeHeader.New(Window, WindUI)
 		SidebarStroke.Color = l and Color3.fromHex("#D4D8E2") or Color3.fromHex("#FFFFFF")
 		SidebarStroke.Transparency = l and 0.30 or 0.91
 
+		SidebarCardGradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
+			ColorSequenceKeypoint.new(0.55, l and Color3.fromHex("#F8F9FC") or Color3.fromHex("#F4F5F9")),
+			ColorSequenceKeypoint.new(1, l and Color3.fromHex("#EEF0F6") or Color3.fromHex("#E6E8F0")),
+		})
+		SidebarStrokeGradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, l and 0.28 or 0.42),
+			NumberSequenceKeypoint.new(1, l and 0.52 or 0.72),
+		})
+
 		ContentDivider.BackgroundColor3 = l and Color3.fromHex("#D4D8E2") or Color3.fromHex("#FFFFFF")
 		ContentDivider.BackgroundTransparency = l and 0.55 or 0.94
 
@@ -404,6 +451,9 @@ function TahoeHeader.New(Window, WindUI)
 		local isIconOnly = (not isCollapsed) and effW < 120
 
 		SidebarCard.Visible = isTahoe and (not isCollapsed)
+		if SidebarShadow then
+			SidebarShadow.Visible = SidebarCard.Visible
+		end
 		SidebarDots.Visible = not isCollapsed
 		SidebarCollapseBtn.Visible = (not isCollapsed) and (not isIconOnly)
 		ContentDots.Visible = isCollapsed
@@ -431,14 +481,21 @@ function TahoeHeader.New(Window, WindUI)
 
 		local cardW = math.max(0, effW - 10)
 		local targetCardSize = UDim2.new(0, cardW, 1, -16)
+		local targetShadowSize = UDim2.new(0, cardW + 24, 1, 8)
 		local targetRootPos = UDim2.new(0, effW, 0, 0)
 		local targetRootSize = UDim2.new(1, -effW, 0, 48)
 
 		if animate then
 			Tween(SidebarCard, 0.22, { Size = targetCardSize }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			if SidebarShadow then
+				Tween(SidebarShadow, 0.22, { Size = targetShadowSize }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			end
 			Tween(Root, 0.22, { Position = targetRootPos, Size = targetRootSize }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		else
 			SidebarCard.Size = targetCardSize
+			if SidebarShadow then
+				SidebarShadow.Size = targetShadowSize
+			end
 			Root.Position = targetRootPos
 			Root.Size = targetRootSize
 		end
@@ -480,6 +537,9 @@ function TahoeHeader.New(Window, WindUI)
 		Root.Visible = show
 		Root.Active = show
 		SidebarCard.Visible = show and (not Header.Collapsed) and ((Header.SidebarWidth or 0) > 0)
+		if SidebarShadow then
+			SidebarShadow.Visible = SidebarCard.Visible
+		end
 		if show then
 			Header:SetWelcomeMode(Window._WelcomeTopbarHidden == true)
 			Header:SyncTabs()
@@ -502,7 +562,13 @@ function TahoeHeader.New(Window, WindUI)
 		end
 		Header.Destroyed = true
 		if themeConn then
-			pcall(themeConn)
+			if typeof(themeConn) == "table" and themeConn.Disconnect then
+				pcall(function()
+					themeConn:Disconnect()
+				end)
+			elseif typeof(themeConn) == "function" then
+				pcall(themeConn)
+			end
 			themeConn = nil
 		end
 	end

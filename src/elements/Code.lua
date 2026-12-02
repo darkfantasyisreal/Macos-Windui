@@ -68,27 +68,110 @@ function Element:New(Config)
 		return Code:SetCode(code)
 	end
 
+	local function isLinked()
+		return Config.Linked == true or (Config.ParentTable ~= nil and Config.ParentTable.Linked == true)
+	end
+
+	local disconnectLayout = nil
+	local destroyed = false
+
 	function Code:Destroy()
-		CodeElement.Destroy()
-		Code = nil
+		if destroyed then
+			return
+		end
+		destroyed = true
+		if disconnectLayout then
+			disconnectLayout()
+			disconnectLayout = nil
+		end
+		if CodeElement and CodeElement.CodeFrame then
+			CodeElement.CodeFrame:Destroy()
+		elseif CodeElement and CodeElement.Destroy then
+			CodeElement.Destroy()
+		end
 	end
 
 	function Code.UpdateShape(Tab)
-		if Config.Window.NewElements then
+		if destroyed or not CodeElement or not CodeElement.CodeFrame or not CodeElement.CodeFrame.Parent then
+			return
+		end
+		if Config.ParentTable and Config.ParentTable ~= Tab then
+			return
+		end
+		if Tab and Tab.Elements then
+			for i, el in ipairs(Tab.Elements) do
+				if el == Code or (el and el.ElementFrame == Code.ElementFrame) then
+					Code.Index = i
+					break
+				end
+			end
+		end
+		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
+		if mode == "Tahoe" and not isLinked() then
+			if CodeElement.CodeFrameModule then
+				CodeElement.CodeFrameModule:SetType("Squircle")
+			end
+			if CodeElement.OutlineFrameModule then
+				CodeElement.OutlineFrameModule:SetType("SquircleOutline")
+			end
+			if CodeElement.TopbarFrameModule then
+				CodeElement.TopbarFrameModule:SetType("Squircle-TL-TR")
+			end
+			return
+		end
+
+		if Config.Window.NewElements or mode == "NewForm" or (mode == "Tahoe" and isLinked()) then
 			local newShape = Creator:GetElementPosition(
 				Tab.Elements,
 				Code.Index,
-				Config.ParentType == "HStack" or Config.ParentType == "Group"
+				Config.ParentType == "HStack" or Config.ParentType == "Group",
+				mode == "Tahoe"
 			)
 
 			if newShape and CodeElement.CodeFrameModule then
 				CodeElement.CodeFrameModule:SetType(newShape)
-				--CodeElement.BackgroundFrameModule:SetType(newShape)
-				CodeElement.TopbarFrameModule:SetType(
-					table.find({ "Squircle-BL-BR", "SquircleH-BL-BR" }, newShape) ~= nil and "Square" or newShape
-				)
+				if CodeElement.TopbarFrameModule then
+					local topbarShape = "Square"
+					if newShape == "Squircle" or newShape == "Squircle-TL-TR" then
+						topbarShape = "Squircle-TL-TR"
+					elseif newShape == "SquircleH" or newShape == "SquircleH-TL-TR" then
+						topbarShape = "SquircleH-TL-TR"
+					end
+					CodeElement.TopbarFrameModule:SetType(topbarShape)
+				end
+			end
+		else
+			if CodeElement.CodeFrameModule then
+				CodeElement.CodeFrameModule:SetType("Squircle")
+			end
+			if CodeElement.OutlineFrameModule then
+				CodeElement.OutlineFrameModule:SetType("SquircleOutline")
+			end
+			if CodeElement.TopbarFrameModule then
+				CodeElement.TopbarFrameModule:SetType("Squircle-TL-TR")
 			end
 		end
+	end
+
+	if Config.Window and Config.Window.OnLayoutModeChanged then
+		disconnectLayout = Config.Window:OnLayoutModeChanged(function()
+			if destroyed then
+				return
+			end
+			local targetTab = Config.ParentTable or Config.Tab
+			if targetTab and targetTab.Elements and Code then
+				Code.UpdateShape(targetTab)
+			end
+		end)
+	end
+
+	if CodeElement and CodeElement.CodeFrame and CodeElement.CodeFrame.Destroying then
+		CodeElement.CodeFrame.Destroying:Once(function()
+			if disconnectLayout then
+				disconnectLayout()
+				disconnectLayout = nil
+			end
+		end)
 	end
 
 	Code.UIElements = { Main = CodeElement.CodeFrame }

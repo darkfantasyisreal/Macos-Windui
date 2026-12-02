@@ -34,6 +34,42 @@ function TabModule.Init(WindowTable, WindUITable, ToolTipParent, TabHighlight)
 	return TabModule
 end
 
+local function syncTabGradient(tabObj)
+	local mainBtn = tabObj and tabObj.UIElements and tabObj.UIElements.Main
+	if not mainBtn then
+		return
+	end
+	local grad = mainBtn:FindFirstChild("ActivePillGradient")
+	if not grad then
+		return
+	end
+	local isActive = (tabObj.Selected == true)
+	local hasLibGrad = mainBtn:FindFirstChild("LibraryGradient") ~= nil
+	grad.Enabled = isActive and (not hasLibGrad)
+	if grad.Enabled then
+		local dark = if Creator.IsThemeDark then Creator.IsThemeDark(Creator.Theme) else true
+		if dark then
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(221, 232, 255)),
+			})
+			grad.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(1, 0.14),
+			})
+		else
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(239, 244, 255)),
+			})
+			grad.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(1, 0.08),
+			})
+		end
+	end
+end
+
 function TabModule.New(Config, UIScale)
 	local isMac = Window and Window.IsMacOS == true
 	local Tab = {
@@ -94,6 +130,11 @@ function TabModule.New(Config, UIScale)
 		},
 		ImageTransparency = 1,
 	}, {
+		New("UIGradient", {
+			Name = "ActivePillGradient",
+			Rotation = 90,
+			Enabled = false,
+		}),
 		Creator.NewRoundFrame(Tab.UICorner - 1, "Glass-1.4", {
 			Size = UDim2.fromScale(1, 1),
 			ThemeTag = {
@@ -292,7 +333,7 @@ function TabModule.New(Config, UIScale)
 		if mode == "NewForm" then
 			-- MainBar already starts at Y = 30 below NewFormWindowHandle (• • •), so scrolled rows clip cleanly!
 			ContainerPadding.PaddingTop = UDim.new(0, Tab.ShowTabTitle and 4 or 8)
-			ContainerPadding.PaddingBottom = UDim.new(0, 18)
+			ContainerPadding.PaddingBottom = UDim.new(0, 24)
 			ContainerPadding.PaddingLeft = UDim.new(0, 16)
 			ContainerPadding.PaddingRight = UDim.new(0, 16)
 			ContainerListLayout.Padding = UDim.new(0, 12)
@@ -823,6 +864,19 @@ function TabModule.New(Config, UIScale)
 		return Tab
 	end
 
+	if Creator.OnThemeChange then
+		local tabThemeConn = Creator:OnThemeChange(function()
+			syncTabGradient(Tab)
+		end)
+		if tabThemeConn and tabThemeConn.Disconnect then
+			Creator.AddSignal(Tab.UIElements.Main.Destroying, function()
+				pcall(function()
+					tabThemeConn:Disconnect()
+				end)
+			end)
+		end
+	end
+
 	if Window and Window.SidebarMode == "IconOnly" then
 		Tab:SetIconOnly(true)
 	end
@@ -878,6 +932,7 @@ function TabModule:SelectTab(TabIndex)
 					}, 0.15)
 				end
 				TabObject.Selected = false
+				syncTabGradient(TabObject)
 			end
 		end
 
@@ -912,6 +967,7 @@ function TabModule:SelectTab(TabIndex)
 			}, 0.15)
 		end
 		targetTab.Selected = true
+		syncTabGradient(targetTab)
 
 		task.spawn(function()
 			for _, ContainerObject in next, TabModule.Containers do

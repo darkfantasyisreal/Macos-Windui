@@ -157,7 +157,7 @@ function ScreenAdapt.Attach(Window, Config, deps)
 		return math.floor(targetW + 0.5), math.floor(targetH + 0.5)
 	end
 
-	local function getReservedMargins(vp, devClass)
+	local function getSafeInsets(vp, devClass)
 		local topInset = 0
 		if GuiService then
 			local okInset, insetTopLeft = pcall(function()
@@ -170,14 +170,48 @@ function ScreenAdapt.Attach(Window, Config, deps)
 
 		local isPhone = (devClass == "Phone") or vp.X <= 900 or vp.Y <= 480
 		local baseM = state.SafeMargin
-		local mX = isPhone and 16 or baseM
-		local mY = isPhone and (26 + math.floor(topInset * 0.45)) or baseM
+		local leftM = isPhone and 14 or baseM
+		local rightM = isPhone and 14 or baseM
+		local topM = isPhone and math.max(36, topInset + 8) or math.max(36, topInset + 10)
+		local botM = isPhone and 16 or baseM
+
 		if Window.LayoutMode == "NewForm" then
-			mY = math.max(mY, isPhone and 42 or 56)
+			local nav = Window.NavBar
+			local navShowing = (not nav) or (nav.Enabled ~= false and not nav.UserHidden)
+			if navShowing then
+				local navPos = (nav and nav.Position) or Window.NavBarPosition or "Bottom"
+				if navPos == "Bottom" then
+					botM = math.max(botM, 68)
+				elseif navPos == "Top" then
+					topM = math.max(topM, 68)
+				elseif navPos == "Left" then
+					leftM = math.max(leftM, 68)
+				elseif navPos == "Right" then
+					rightM = math.max(rightM, 68)
+				end
+			end
 		elseif Window.LayoutMode == "Tahoe" then
-			mY = math.max(mY, isPhone and 28 or 38)
+			topM = math.max(topM, isPhone and 28 or 38)
+			botM = math.max(botM, isPhone and 16 or 24)
 		end
-		return mX, mY
+
+		return {
+			Left = leftM,
+			Right = rightM,
+			Top = topM,
+			Bottom = botM,
+		}
+	end
+
+	local function syncDragClampAttributes(insets)
+		local mainFrame = Window.UIElements and Window.UIElements.Main
+		if mainFrame and mainFrame.SetAttribute then
+			mainFrame:SetAttribute("DragClampToParent", true)
+			mainFrame:SetAttribute("DragClampLeft", insets.Left)
+			mainFrame:SetAttribute("DragClampRight", insets.Right)
+			mainFrame:SetAttribute("DragClampTop", insets.Top)
+			mainFrame:SetAttribute("DragClampBottom", insets.Bottom)
+		end
 	end
 
 	local function syncWindowSize(adaptedW, adaptedH, instant)
@@ -242,6 +276,9 @@ function ScreenAdapt.Attach(Window, Config, deps)
 			Window.TahoeHeader:SetCompact(devClass == "Phone")
 		end
 
+		local insets = getSafeInsets(vp, devClass)
+		syncDragClampAttributes(insets)
+
 		if not state.Enabled or state.Mode == "Off" then
 			local base = Window._LogicalBaseSize or baseSizeVec
 			syncWindowSize(base.X, base.Y, instant == true)
@@ -254,17 +291,40 @@ function ScreenAdapt.Attach(Window, Config, deps)
 		end
 
 		local adaptedW, adaptedH = computeAdaptedWindowBounds(vp, devClass)
-		syncWindowSize(adaptedW, adaptedH, instant == true)
 		applyAutoSidebar(devClass)
 
 		if Window.IsFullscreen then
+			syncWindowSize(adaptedW, adaptedH, instant == true)
 			notifyListeners()
 			return
 		end
 
-		local marginX, marginY = getReservedMargins(vp, devClass)
-		local availW = math.max(220, vp.X - marginX * 2)
-		local availH = math.max(180, vp.Y - marginY * 2)
+		local centerScaleY = 0.5
+		if Window.LayoutMode == "NewForm" then
+			local nav = Window.NavBar
+			local navShowing = (not nav) or (nav.Enabled ~= false and not nav.UserHidden)
+			if navShowing then
+				local navPos = (nav and nav.Position) or Window.NavBarPosition or "Bottom"
+				if navPos == "Bottom" then
+					centerScaleY = 0.475
+				elseif navPos == "Top" then
+					centerScaleY = 0.525
+				end
+			end
+		end
+
+		local centerX = vp.X * 0.5
+		local centerY = vp.Y * centerScaleY
+		local availW = math.max(220, 2 * math.floor(math.min(centerX - insets.Left, (vp.X - insets.Right) - centerX)))
+		local availH = math.max(160, 2 * math.floor(math.min(centerY - insets.Top, (vp.Y - insets.Bottom) - centerY)))
+
+		-- Fit Window logical bounds directly inside asymmetric safe insets before UIScale
+		-- so Phone/compact viewports keep crisp ~1.0x typography instead of shrinking via tiny UIScale!
+		if state.AutoResizeWindow then
+			adaptedW = math.min(adaptedW, availW)
+			adaptedH = math.min(adaptedH, availH)
+		end
+
 		local fitScale = math.min(availW / adaptedW, availH / adaptedH)
 
 		local modeTarget = 1.0
@@ -284,6 +344,17 @@ function ScreenAdapt.Attach(Window, Config, deps)
 		local curBase = Window._BaseUIScale or 1
 		local isCompactVP = isTouchOnly or vp.X <= 900 or vp.Y <= 480
 		local targetMult = (Window.LayoutMode == "NewForm" and not isCompactVP) and (Window.NewFormScaleFactor or 0.85) or 1
+		local effScale = math.max(0.1, finalBaseScale * targetMult)
+
+		-- Guarantee rendered Window size fits strictly within asymmetric safe insets (even if AutoResizeWindow == false or scale > 1)
+		if adaptedW * effScale > availW then
+			adaptedW = math.max(220, math.floor(availW / effScale))
+		end
+		if adaptedH * effScale > availH then
+			adaptedH = math.max(160, math.floor(availH / effScale))
+		end
+		syncWindowSize(adaptedW, adaptedH, instant == true)
+
 		local liveScale = Window.GetUIScale and (Window:GetUIScale() or 1) or 1
 
 		if math.abs(finalBaseScale - curBase) > 0.02 or math.abs(liveScale - finalBaseScale * targetMult) > 0.015 then
@@ -396,6 +467,11 @@ function ScreenAdapt.Attach(Window, Config, deps)
 	return {
 		Apply = apply,
 		GetState = getStateSnapshot,
+		GetSafeInsets = function()
+			local cam = workspace.CurrentCamera
+			local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+			return getSafeInsets(vp, classifyViewport(vp, isTouchOnly))
+		end,
 	}
 end
 

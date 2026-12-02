@@ -100,7 +100,54 @@ function DialogModule.Create(Key, Type, Window, WindUI, Parent)
 		Dialog.UIElements.Main,
 	})
 
+	local shadowParent = (not Key and Dialog.UIElements.FullScreen) or Parent
+	local DialogShadow = nil
+	local dialogOpened = false
+	local function syncDialogShadowSize()
+		if not DialogShadow or not DialogShadow.Parent or not Dialog.UIElements.MainContainer then
+			return
+		end
+		local s = Dialog.UIElements.MainContainer.AbsoluteSize
+		local scale = (Creator.GetLiveScale and Creator.GetLiveScale()) or 1
+		if s and s.X > 0 and s.Y > 0 then
+			DialogShadow.Size = UDim2.fromOffset(
+				math.floor(s.X / scale + 34),
+				math.floor(s.Y / scale + 34)
+			)
+		end
+	end
+
+	if shadowParent then
+		DialogShadow = Creator.NewShadow({
+			Name = "WindUIDialogShadow",
+			Size = UDim2.new(0, 334, 0, 160),
+			Position = UDim2.new(0.5, 0, 0.5, 7),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			ZIndex = 9998,
+			Transparency = 1,
+			Visible = false,
+			Parent = shadowParent,
+		})
+		Creator.AddSignal(Dialog.UIElements.MainContainer:GetPropertyChangedSignal("AbsoluteSize"), syncDialogShadowSize)
+		if Creator.OnThemeChange then
+			local shadowThemeConn = Creator:OnThemeChange(function()
+				if dialogOpened and DialogShadow and DialogShadow.Parent and DialogShadow.Visible then
+					local dark = if Creator.IsThemeDark then Creator.IsThemeDark() else true
+					DialogShadow.ImageTransparency = dark and 0.54 or 0.78
+				end
+			end)
+			if shadowThemeConn and shadowThemeConn.Disconnect then
+				DialogShadow.Destroying:Once(function()
+					pcall(function()
+						shadowThemeConn:Disconnect()
+					end)
+				end)
+			end
+		end
+	end
+
 	function Dialog:Open()
+		dialogOpened = true
 		if not Key and Dialog.UIElements.FullScreen then
 			Dialog.UIElements.FullScreen.Visible = true
 			Dialog.UIElements.FullScreen.Active = true
@@ -109,6 +156,16 @@ function DialogModule.Create(Key, Type, Window, WindUI, Parent)
 		task.spawn(function()
 			Dialog.UIElements.MainContainer.Visible = true
 			Dialog.UIElements.Main.Visible = true
+
+			local hasExternalShadow = Dialog.UIElements.FullScreen and Dialog.UIElements.FullScreen:FindFirstChild("DialogShadow") ~= nil
+			if DialogShadow and not hasExternalShadow then
+				syncDialogShadowSize()
+				DialogShadow.Visible = true
+				local dark = if Creator.IsThemeDark then Creator.IsThemeDark() else true
+				Tween(DialogShadow, 0.16, { ImageTransparency = dark and 0.54 or 0.78 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			elseif DialogShadow then
+				DialogShadow.Visible = false
+			end
 
 			if not Key and Dialog.UIElements.FullScreen then
 				Tween(Dialog.UIElements.FullScreen, 0.16, { BackgroundTransparency = 0.5 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
@@ -120,17 +177,24 @@ function DialogModule.Create(Key, Type, Window, WindUI, Parent)
 	end
 
 	function Dialog:Close()
+		dialogOpened = false
 		if not Key and Dialog.UIElements.FullScreen then
 			Tween(Dialog.UIElements.FullScreen, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			Dialog.UIElements.FullScreen.Active = false
 		end
 		Dialog.UIElements.Main.Visible = false
 
+		if DialogShadow and DialogShadow.Parent then
+			Tween(DialogShadow, 0.12, { ImageTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		end
 		Tween(Dialog.UIElements.MainContainer, 0.14, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		Tween(DialogBorderStroke, 0.12, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 		Tween(DialogScale, 0.14, { Scale = 0.94 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In):Play()
 
 		task.delay(0.16, function()
+			if DialogShadow and DialogShadow.Parent then
+				DialogShadow:Destroy()
+			end
 			if not Key then
 				if Dialog.UIElements.FullScreen and Dialog.UIElements.FullScreen.Parent then
 					Dialog.UIElements.FullScreen:Destroy()

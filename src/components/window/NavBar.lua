@@ -14,12 +14,8 @@ local FrostedGlass = require("../ui/FrostedGlass")
 local New = Creator.New
 local Tween = Creator.Tween
 
-local LENS_GLASS_ASSET_NAME = "navbar_glass_lens"
 local SHADOW_SLICE_ASSET = "rbxassetid://8992230677"
 local SHADOW_SLICE_CENTER = Rect.new(99, 99, 99, 99)
-
--- 4x Retina 9-slice convex lens (256x208 -> 64x52 logical)
-local LENS_SLICE_CENTER = Rect.new(104, 104, 152, 104)
 
 local ISLAND_HEIGHT = 44
 local LENS_HEIGHT = 34
@@ -218,22 +214,6 @@ local function buildActiveLensUI()
 		}),
 	})
 
-	-- 4x Retina 9-Slice Convex Glass Overlay (navbar_glass_lens.png)
-	local GlassOpticOverlay = New("ImageLabel", {
-		Name = "GlassOpticOverlay",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Image = "",
-		ScaleType = Enum.ScaleType.Slice,
-		SliceCenter = LENS_SLICE_CENTER,
-		SliceScale = 0.25,
-		ImageTransparency = 0.12,
-		Visible = false,
-		ZIndex = 20,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-	})
-
 	local LensTopMeniscus = New("Frame", {
 		Name = "TopMeniscus",
 		Size = UDim2.new(1, -16, 0, 1),
@@ -302,11 +282,11 @@ local function buildActiveLensUI()
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
 
-	local LensBackdropHost = New("CanvasGroup", {
+	local LensBackdropHost = New("Frame", {
 		Name = "LensBackdropRefractor",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		GroupTransparency = 0,
+		ClipsDescendants = true,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 14,
@@ -316,8 +296,8 @@ local function buildActiveLensUI()
 
 	local PrismaticRing = New("Frame", {
 		Name = "PrismaticRing",
-		Size = UDim2.new(1, -2, 1, -2),
-		Position = UDim2.fromOffset(1, 1),
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 19,
@@ -349,8 +329,8 @@ local function buildActiveLensUI()
 		Size = UDim2.fromOffset(78, LENS_HEIGHT),
 		Position = UDim2.new(0, 0, 0, CENTER_Y),
 		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.08,
+		BackgroundColor3 = Color3.fromHex("#F8FAFF"),
+		BackgroundTransparency = 0.28,
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
 		Visible = false,
@@ -362,19 +342,11 @@ local function buildActiveLensUI()
 		LensRimStroke,
 		PrismaticRing,
 		LensMagnifierClip,
-		GlassOpticOverlay,
 		LensTopMeniscus,
 		LensBottomCaustic,
 		LensSpriteA,
 		LensSpriteB,
 	})
-
-	FrostedGlass.GetAsset(LENS_GLASS_ASSET_NAME, function(assetId)
-		if assetId and assetId ~= "" and GlassOpticOverlay and GlassOpticOverlay.Parent then
-			GlassOpticOverlay.Image = assetId
-			GlassOpticOverlay.Visible = true
-		end
-	end)
 
 	return {
 		DropShadow = LensDropShadow,
@@ -383,7 +355,6 @@ local function buildActiveLensUI()
 		RimStroke = LensRimStroke,
 		PrismaticStroke = PrismaticStroke,
 		BaseGradient = LensBaseGradient,
-		OpticOverlay = GlassOpticOverlay,
 		TopMeniscus = LensTopMeniscus,
 		BottomCaustic = LensBottomCaustic,
 		MagnifierClip = LensMagnifierClip,
@@ -842,9 +813,9 @@ function NavBar.New(Window, WindUI, Config)
 	end
 
 	local function resolveGlassDockColors(light)
-		-- Deep smoked crystal charcoal so orbs over 3D Baseplate match capsules over dark Window seamlessly!
+		-- Deep smoked crystal charcoal (Dark) & neutral luminous quartz (Light) without cool blue cast!
 		local glassT = baseGlassTransparency ~= nil and baseGlassTransparency or (light and 0.16 or 0.18)
-		local baseCol = light and Color3.fromHex("#EFF2F9") or Color3.fromHex("#161820")
+		local baseCol = light and Color3.fromHex("#F5F6FA") or Color3.fromHex("#161820")
 		if Creator.GetThemeProperty and Creator.Theme then
 			local wb = Creator.GetThemeProperty("WindowBackground", Creator.Theme)
 			if typeof(wb) == "Color3" then
@@ -960,7 +931,7 @@ function NavBar.New(Window, WindUI, Config)
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-				ColorSequenceKeypoint.new(0.50, Color3.fromHex("#DAE2F2")),
+				ColorSequenceKeypoint.new(0.50, Color3.fromHex("#F2F4F8")),
 				ColorSequenceKeypoint.new(1.0, Color3.fromHex("#FFFFFF")),
 			}),
 			Transparency = NumberSequence.new({
@@ -983,11 +954,12 @@ function NavBar.New(Window, WindUI, Config)
 			surfaceFrostGrad,
 		})
 
-		local backdropClip = New("CanvasGroup", {
+		local backdropClip = New("Frame", {
 			Name = "BackdropRefractClip",
-			Size = UDim2.fromScale(1, 1),
+			Size = UDim2.new(1, -2, 1, -2),
+			Position = UDim2.fromOffset(1, 1),
 			BackgroundTransparency = 1,
-			GroupTransparency = 0,
+			ClipsDescendants = true,
 			BorderSizePixel = 0,
 			Visible = false,
 			ZIndex = 3,
@@ -1467,7 +1439,7 @@ function NavBar.New(Window, WindUI, Config)
 	local BlurEngine = LiquidBlurEngine.New({
 		Window = Window,
 		BarFrame = BarFrame,
-		WorkspaceBlur = Config.WorkspaceBlur ~= false and Config.WorldGlassRefraction ~= false,
+		WorkspaceBlur = (Config.WorkspaceBlur == true) or (Config.WorldGlassRefraction == true),
 		UIBlur = Config.UIBlur ~= false,
 		IgnoreList = { BarFrame, PullUpHandle, Hub.Popover, Hub.Shadow },
 		IsWindowHidden = function()
@@ -1707,26 +1679,36 @@ function NavBar.New(Window, WindUI, Config)
 		end
 
 		if light then
-			Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
-			Lens.Root.BackgroundTransparency = 0.08
+			Lens.Root.BackgroundColor3 = Color3.fromHex("#F8FAFF")
+			Lens.Root.BackgroundTransparency = 0.28
 			Lens.BaseGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.06),
-				NumberSequenceKeypoint.new(0.50, 0.18),
-				NumberSequenceKeypoint.new(1.0, 0.08),
+				NumberSequenceKeypoint.new(0.0, 0.24),
+				NumberSequenceKeypoint.new(0.50, 0.54),
+				NumberSequenceKeypoint.new(1.0, 0.30),
 			})
-			Lens.TopMeniscus.BackgroundTransparency = 0.08
-			Lens.BottomCaustic.BackgroundTransparency = 0.46
+			Lens.RimStroke.Color = Color3.fromHex("#D4DCEB")
+			if Lens.PrismaticStroke.Transparency >= 0.96 then
+				Lens.RimStroke.Enabled = true
+				Lens.RimStroke.Transparency = 0.24
+			end
+			Lens.TopMeniscus.BackgroundTransparency = 0.12
+			Lens.BottomCaustic.BackgroundTransparency = 0.50
 			if Lens.Occluder then
-				Lens.Occluder.BackgroundColor3 = Color3.fromHex("#F5F7FC")
+				Lens.Occluder.BackgroundColor3 = Color3.fromHex("#F6F7FB")
 			end
 		else
 			Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
-			Lens.Root.BackgroundTransparency = 0.10
+			Lens.Root.BackgroundTransparency = 0.18
 			Lens.BaseGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.74),
-				NumberSequenceKeypoint.new(0.50, 0.93),
-				NumberSequenceKeypoint.new(1.0, 0.80),
+				NumberSequenceKeypoint.new(0.0, 0.72),
+				NumberSequenceKeypoint.new(0.50, 0.92),
+				NumberSequenceKeypoint.new(1.0, 0.78),
 			})
+			Lens.RimStroke.Color = Color3.new(1, 1, 1)
+			if Lens.PrismaticStroke.Transparency >= 0.96 then
+				Lens.RimStroke.Enabled = true
+				Lens.RimStroke.Transparency = 0.16
+			end
 			Lens.TopMeniscus.BackgroundTransparency = 0.20
 			Lens.BottomCaustic.BackgroundTransparency = 0.54
 			if Lens.Occluder then
@@ -2024,7 +2006,6 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.Root.AnchorPoint = Vector2.new(0.5, 0)
 			Lens.Root.Position = UDim2.new(0, CENTER_Y, 0, iy)
 			Lens.Root.Size = UDim2.fromOffset(iw, ih)
-			Lens.OpticOverlay.SliceScale = math.clamp(iw / 208, 0.16, 0.32)
 
 			local shPad = math.floor(6 + b * 10 + 0.5)
 			Lens.DropShadow.AnchorPoint = Vector2.new(0.5, 0)
@@ -2040,7 +2021,6 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.Root.AnchorPoint = Vector2.new(0, 0.5)
 			Lens.Root.Position = UDim2.new(0, ix, 0, CENTER_Y)
 			Lens.Root.Size = UDim2.fromOffset(iw, ih)
-			Lens.OpticOverlay.SliceScale = math.clamp(ih / 208, 0.16, 0.32)
 
 			local shPad = math.floor(8 + b * 12 + 0.5)
 			Lens.DropShadow.AnchorPoint = Vector2.new(0, 0.5)
@@ -2115,6 +2095,8 @@ function NavBar.New(Window, WindUI, Config)
 			applyLensGeometry(lensX, lensW, LENS_HEIGHT, 0)
 			Lens.DropShadow.ImageTransparency = shadowTarget
 			Lens.PrismaticStroke.Transparency = 1
+			Lens.RimStroke.Enabled = true
+			Lens.RimStroke.Transparency = isLightTheme() and 0.24 or 0.16
 			Lens.Scale.Scale = 1
 			if syncLensGlideOcclusion then
 				syncLensGlideOcclusion(false)
@@ -2892,8 +2874,92 @@ function NavBar.New(Window, WindUI, Config)
 	end)
 
 	-- ========================================================================
-	-- Tab Pill & Magnified Lens Tab Clone Visual Sync
+	-- Tab Pill & Magnified Lens Tab Clone Visual Sync (Strict Mutual Exclusion!)
 	-- ========================================================================
+	local function setEntryBaseVisible(pillEntry, visible, light, tintIcon)
+		local restT = visible and (light and 0.18 or 0.24) or 1
+		local restCol = light and Color3.fromHex("#363840") or Color3.fromHex("#D6D9E2")
+		local restIconCol = light and Color3.fromHex("#363840") or Color3.fromHex("#D0D4DE")
+		if pillEntry.Label then
+			if visible then
+				pillEntry.Label.FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium)
+				pillEntry.Label.TextColor3 = restCol
+			end
+			pillEntry.Label.TextTransparency = restT
+		end
+		if pillEntry.Monogram then
+			if visible then
+				pillEntry.Monogram.FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium)
+				pillEntry.Monogram.TextColor3 = restCol
+			end
+			pillEntry.Monogram.TextTransparency = restT
+		end
+		if pillEntry.Icon and pillEntry.Icon:FindFirstChild("ImageLabel") then
+			if visible and tintIcon then
+				pillEntry.Icon.ImageLabel.ImageColor3 = restIconCol
+			end
+			pillEntry.Icon.ImageLabel.ImageTransparency = visible and (tintIcon and restT or 0.18) or 1
+		end
+	end
+
+	local function setEntryMagVisible(pillEntry, visible, light, tintIcon)
+		if not pillEntry.MagClone then
+			return
+		end
+		local sharpCol = light and Color3.fromHex("#0B0C0E") or Color3.fromHex("#FFFFFF")
+		pillEntry.MagClone.Frame.Visible = visible == true
+		pillEntry.MagClone.Label.TextColor3 = sharpCol
+		pillEntry.MagClone.Label.TextTransparency = visible and 0 or 1
+		pillEntry.MagClone.Monogram.TextColor3 = sharpCol
+		pillEntry.MagClone.Monogram.TextTransparency = visible and 0 or 1
+		if pillEntry.MagClone.Icon and pillEntry.MagClone.Icon:FindFirstChild("ImageLabel") then
+			if tintIcon then
+				pillEntry.MagClone.Icon.ImageLabel.ImageColor3 = sharpCol
+			end
+			pillEntry.MagClone.Icon.ImageLabel.ImageTransparency = visible and 0 or 1
+		end
+	end
+
+	local function syncLensTextExclusivity()
+		if not liquidLensEnabled then
+			return
+		end
+		local light = isLightTheme()
+		local capturedIdx = nil
+		if lensVisibleTarget and Lens.Root.Visible then
+			if not lensInFlight then
+				capturedIdx = Nav.ActiveTabIndex
+			else
+				local candIdx = (isScrubbing and scrubHoverTabIndex) or Nav.ActiveTabIndex
+				local candEntry = candIdx and Nav.TabPills[candIdx] or nil
+				if candEntry then
+					local tx, tw = measurePillGeometry(candEntry)
+					if tx and tw and tw > 0 and isFiniteNumber(lensX) and isFiniteNumber(lensW) then
+						local lensCenter = lensX + lensW * 0.5
+						if lensCenter >= (tx + tw * 0.15) and lensCenter <= (tx + tw * 0.85) then
+							capturedIdx = candIdx
+						end
+					end
+				end
+			end
+		end
+
+		for idx, entry in pairs(Nav.TabPills) do
+			if entry and entry.Button then
+				local tintIcon = isTintableIcon(entry.Tab.Icon, entry.Tab.IconThemed, entry.Tab.IconColor)
+				if idx == capturedIdx then
+					entry._capturedByLens = true
+					setEntryBaseVisible(entry, false, light, tintIcon)
+					setEntryMagVisible(entry, true, light, tintIcon)
+				else
+					entry._capturedByLens = false
+					setEntryMagVisible(entry, false, light, tintIcon)
+					setEntryBaseVisible(entry, true, light, tintIcon)
+				end
+			end
+		end
+	end
+
 	updatePillVisual = function(pillEntry, isActive)
 		if not pillEntry or not pillEntry.Button then
 			return
@@ -2902,107 +2968,42 @@ function NavBar.New(Window, WindUI, Config)
 		local tintIcon = isTintableIcon(pillEntry.Tab.Icon, pillEntry.Tab.IconThemed, pillEntry.Tab.IconColor)
 		pillEntry.Active = isActive
 
-		-- Magnified clone inside ActiveGlassLens ALWAYS renders crisp bright contrast!
-		if pillEntry.MagClone then
-			local sharpCol = light and Color3.fromHex("#0B0C0E") or Color3.fromHex("#FFFFFF")
-			pillEntry.MagClone.Label.TextColor3 = sharpCol
-			pillEntry.MagClone.Label.TextTransparency = 0
-			pillEntry.MagClone.Monogram.TextColor3 = sharpCol
-			pillEntry.MagClone.Monogram.TextTransparency = 0
-			if pillEntry.MagClone.Icon and pillEntry.MagClone.Icon:FindFirstChild("ImageLabel") then
-				if tintIcon then
-					pillEntry.MagClone.Icon.ImageLabel.ImageColor3 = sharpCol
-				end
-				pillEntry.MagClone.Icon.ImageLabel.ImageTransparency = 0
-			end
+		if liquidLensEnabled then
+			pillEntry.Button.BackgroundTransparency = 1
+			syncLensTextExclusivity()
+			return
 		end
 
 		if isActive then
-			if liquidLensEnabled then
-				Tween(pillEntry.Button, 0.12, { BackgroundTransparency = 1 }):Play()
-				if lensInFlight then
-					-- While the lens is gliding toward this tab, keep base text VISIBLE until the droplet reaches & settles on it!
-					local restT = light and 0.18 or 0.22
-					if pillEntry.Label then
-						pillEntry.Label.TextColor3 = light and Color3.fromHex("#363840") or Color3.fromHex("#D6D9E2")
-						pillEntry.Label.TextTransparency = restT
-					end
-					if pillEntry.Monogram then
-						pillEntry.Monogram.TextColor3 = light and Color3.fromHex("#363840") or Color3.fromHex("#D6D9E2")
-						pillEntry.Monogram.TextTransparency = restT
-					end
-					if pillEntry.Icon and pillEntry.Icon:FindFirstChild("ImageLabel") then
-						if tintIcon then
-							pillEntry.Icon.ImageLabel.ImageColor3 = light and Color3.fromHex("#363840") or Color3.fromHex("#D0D4DE")
-						end
-						pillEntry.Icon.ImageLabel.ImageTransparency = restT
-					end
-				else
-					-- Settled: hide base copy under the stationary lens so ONLY the crisp refracted lens copy renders!
-					if pillEntry.Label then
-						pillEntry.Label.TextTransparency = 1
-					end
-					if pillEntry.Monogram then
-						pillEntry.Monogram.TextTransparency = 1
-					end
-					if pillEntry.Icon and pillEntry.Icon:FindFirstChild("ImageLabel") then
-						pillEntry.Icon.ImageLabel.ImageTransparency = 1
-					end
-				end
-			else
-				pillEntry.Button.BackgroundColor3 = Color3.new(1, 1, 1)
-				Tween(pillEntry.Button, 0.12, { BackgroundTransparency = light and 0.24 or 0.78 }):Play()
-				if pillEntry.Label then
-					pillEntry.Label.FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold)
-					Tween(pillEntry.Label, 0.12, {
-						TextColor3 = light and Color3.fromHex("#0F0F10") or Color3.fromHex("#FFFFFF"),
-						TextTransparency = 0,
-					}):Play()
-				end
-				if pillEntry.Monogram then
-					pillEntry.Monogram.FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold)
-					Tween(pillEntry.Monogram, 0.12, {
-						TextColor3 = light and Color3.fromHex("#0F0F10") or Color3.fromHex("#FFFFFF"),
-						TextTransparency = 0,
-					}):Play()
-				end
-				if pillEntry.Icon and pillEntry.Icon:FindFirstChild("ImageLabel") then
-					if tintIcon then
-						Tween(pillEntry.Icon.ImageLabel, 0.12, {
-							ImageColor3 = light and Color3.fromHex("#0F0F10") or Color3.fromHex("#FFFFFF"),
-							ImageTransparency = 0,
-						}):Play()
-					else
-						Tween(pillEntry.Icon.ImageLabel, 0.12, { ImageTransparency = 0 }):Play()
-					end
-				end
-			end
-		else
-			Tween(pillEntry.Button, 0.12, { BackgroundTransparency = 1 }):Play()
+			pillEntry.Button.BackgroundColor3 = Color3.new(1, 1, 1)
+			Tween(pillEntry.Button, 0.12, { BackgroundTransparency = light and 0.24 or 0.78 }):Play()
 			if pillEntry.Label then
-				pillEntry.Label.FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium)
+				pillEntry.Label.FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold)
 				Tween(pillEntry.Label, 0.12, {
-					TextColor3 = light and Color3.fromHex("#363840") or Color3.fromHex("#D6D9E2"),
-					TextTransparency = light and 0.18 or 0.24,
+					TextColor3 = light and Color3.fromHex("#0F0F10") or Color3.fromHex("#FFFFFF"),
+					TextTransparency = 0,
 				}):Play()
 			end
 			if pillEntry.Monogram then
-				pillEntry.Monogram.FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium)
+				pillEntry.Monogram.FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold)
 				Tween(pillEntry.Monogram, 0.12, {
-					TextColor3 = light and Color3.fromHex("#363840") or Color3.fromHex("#D6D9E2"),
-					TextTransparency = light and 0.18 or 0.24,
+					TextColor3 = light and Color3.fromHex("#0F0F10") or Color3.fromHex("#FFFFFF"),
+					TextTransparency = 0,
 				}):Play()
 			end
 			if pillEntry.Icon and pillEntry.Icon:FindFirstChild("ImageLabel") then
 				if tintIcon then
 					Tween(pillEntry.Icon.ImageLabel, 0.12, {
-						ImageColor3 = light and Color3.fromHex("#363840") or Color3.fromHex("#D0D4DE"),
-						ImageTransparency = light and 0.18 or 0.24,
+						ImageColor3 = light and Color3.fromHex("#0F0F10") or Color3.fromHex("#FFFFFF"),
+						ImageTransparency = 0,
 					}):Play()
 				else
-					Tween(pillEntry.Icon.ImageLabel, 0.12, { ImageTransparency = 0.18 }):Play()
+					Tween(pillEntry.Icon.ImageLabel, 0.12, { ImageTransparency = 0 }):Play()
 				end
 			end
+		else
+			Tween(pillEntry.Button, 0.12, { BackgroundTransparency = 1 }):Play()
+			setEntryBaseVisible(pillEntry, true, light, tintIcon)
 		end
 	end
 
@@ -3011,13 +3012,11 @@ function NavBar.New(Window, WindUI, Config)
 		lensInFlight = nextFlight
 		local light = isLightTheme()
 		if Lens.Occluder then
-			if nextFlight then
-				Lens.Occluder.BackgroundTransparency = light and 0.06 or 0.12
-			else
-				Lens.Occluder.BackgroundTransparency = light and 0.30 or 0.78
-			end
+			Lens.Occluder.BackgroundTransparency = light and 0.72 or 0.78
 		end
-		if updatePillVisual then
+		if liquidLensEnabled then
+			syncLensTextExclusivity()
+		elseif updatePillVisual then
 			for idx, entry in pairs(Nav.TabPills) do
 				updatePillVisual(entry, idx == Nav.ActiveTabIndex)
 			end
@@ -3026,9 +3025,11 @@ function NavBar.New(Window, WindUI, Config)
 
 	applyLiquidTheme()
 	if Creator.OnThemeChange then
-		local disconnectTheme = Creator:OnThemeChange(applyLiquidTheme)
-		if disconnectTheme then
-			table.insert(Connections, { Disconnect = disconnectTheme })
+		local themeConn = Creator:OnThemeChange(applyLiquidTheme)
+		if type(themeConn) == "table" and type(themeConn.Disconnect) == "function" then
+			table.insert(Connections, themeConn)
+		elseif type(themeConn) == "function" then
+			table.insert(Connections, { Disconnect = themeConn })
 		end
 	end
 
@@ -3435,7 +3436,7 @@ function NavBar.New(Window, WindUI, Config)
 			if not isScrubbing then
 				showSideTabTooltip(entry)
 			end
-			if not entry.Active and not Tab.Locked and not isScrubbing then
+			if not entry.Active and not entry._capturedByLens and not Tab.Locked and not isScrubbing then
 				pillBtn.BackgroundColor3 = getHoverColor()
 				Tween(pillBtn, 0.12, { BackgroundTransparency = 0.92 }):Play()
 				if entry.Label then
@@ -3450,7 +3451,7 @@ function NavBar.New(Window, WindUI, Config)
 			if not isScrubbing then
 				hideSideTabTooltip()
 			end
-			if not entry.Active and not isScrubbing then
+			if not entry.Active and not entry._capturedByLens and not isScrubbing then
 				Tween(pillBtn, 0.12, { BackgroundTransparency = 1 }):Play()
 				local restT = isLightTheme() and 0.18 or 0.24
 				if entry.Label then
@@ -3650,14 +3651,28 @@ function NavBar.New(Window, WindUI, Config)
 		end
 		local bx = math.floor(BarFrame.AbsolutePosition.X)
 		local by = math.floor(BarFrame.AbsolutePosition.Y)
-		local sibCount = (Window and Window.Parent) and #Window.Parent:GetChildren() or 0
+		local sibCount = 0
+		local sibPosHash = 0
+		if Window and Window.Parent then
+			local children = Window.Parent:GetChildren()
+			sibCount = #children
+			for i = 1, math.min(sibCount, 16) do
+				local ch = children[i]
+				if ch ~= BarFrame and ch:IsA("GuiObject") and ch.Visible then
+					sibPosHash = sibPosHash
+						+ math.floor(ch.AbsolutePosition.X) * (i * 13 + 7)
+						+ math.floor(ch.AbsolutePosition.Y) * (i * 29 + 11)
+						+ math.floor(ch.AbsoluteSize.X) * 3
+				end
+			end
+		end
 		local scrollY = 0
 		local selIdx = Window and Window.TabModule and Window.TabModule.SelectedTab
 		local activeTab = selIdx and Window.TabModule.Tabs and Window.TabModule.Tabs[selIdx]
 		if activeTab and activeTab.ContainerFrame and activeTab.ContainerFrame:IsA("ScrollingFrame") then
 			scrollY = math.floor(activeTab.ContainerFrame.CanvasPosition.Y)
 		end
-		local sig = wx + wy * 4099 + ww * 131 + wh * 257 + bx * 17 + by * 31 + sibCount * 997 + scrollY * 65537
+		local sig = wx + wy * 4099 + ww * 131 + wh * 257 + bx * 17 + by * 31 + sibCount * 997 + scrollY * 65537 + sibPosHash * 53
 		local now = os.clock()
 		local sc = BlurEngine.CachedScene
 		local anyOverlapping = sc and sc.Roots and #sc.Roots > 0
@@ -3668,11 +3683,24 @@ function NavBar.New(Window, WindUI, Config)
 		end
 	end
 
+	local function applyExclusiveLensRim(prismT, bulgeAmt)
+		Lens.PrismaticStroke.Transparency = prismT
+		if prismT < 0.96 then
+			Lens.RimStroke.Enabled = false
+			Lens.RimStroke.Transparency = 1
+		else
+			Lens.RimStroke.Enabled = true
+			Lens.RimStroke.Transparency = isLightTheme() and 0.24 or math.clamp(0.16 - (bulgeAmt or 0) * 0.10, 0.04, 0.30)
+		end
+	end
+
 	track(RunService.RenderStepped, function(rawDt)
 		if Nav.Destroyed or not BarFrame.Visible or Window.WorkspaceSuspended then
 			return
 		end
-		BlurEngine:Step3D()
+		if BlurEngine.WorkspaceBlurEnabled then
+			BlurEngine:Step3D()
+		end
 		if isPointerDown and pointerInput then
 			local st = pointerInput.UserInputState
 			if st == Enum.UserInputState.End or st == Enum.UserInputState.Cancel then
@@ -3708,7 +3736,7 @@ function NavBar.New(Window, WindUI, Config)
 				lensBulgeV = 0
 				lastDrawX, lastDrawW, lastDrawH, lastDrawVert = nil, nil, nil, nil
 				applyLensGeometry(lensTargetX, lensTargetW, LENS_HEIGHT, 0)
-				Lens.PrismaticStroke.Transparency = 1
+				applyExclusiveLensRim(1, 0)
 				if syncLensGlideOcclusion then
 					syncLensGlideOcclusion(false)
 				end
@@ -3792,15 +3820,16 @@ function NavBar.New(Window, WindUI, Config)
 		if ix ~= lastDrawX or iw ~= lastDrawW or ih ~= lastDrawH or vert ~= lastDrawVert then
 			lastDrawX, lastDrawW, lastDrawH, lastDrawVert = ix, iw, ih, vert
 			applyLensGeometry(drawX, drawW, drawH, lensBulge)
+			syncLensTextExclusivity()
 			local light = isLightTheme()
 			BlurEngine:UpdateRegion(LensRefractor, light, BlurEngine:ScanScene(light, false), lensBulge)
 		end
 
-		-- Specular Fresnel rim & prismatic dispersion response during bulge
+		-- Specular Fresnel rim & prismatic dispersion response (strictly mutually exclusive: max 1 active stroke!)
 		local tiltDeg = 124 + math.clamp(lensVX / 42, -16, 16)
 		Lens.RimGradient.Rotation = tiltDeg
-		Lens.RimStroke.Transparency = math.clamp(0.18 - lensBulge * 0.12, 0.04, 0.30)
-		Lens.PrismaticStroke.Transparency = math.clamp(1.0 - (lensBulge * 0.58 + velNorm * 0.25), 0.28, 1.0)
+		local prismT = math.clamp(1.0 - (lensBulge * 0.58 + velNorm * 0.25), 0.28, 1.0)
+		applyExclusiveLensRim(prismT, lensBulge)
 	end)
 
 	-- ========================================================================
@@ -3836,6 +3865,9 @@ function NavBar.New(Window, WindUI, Config)
 			else
 				Window.UIElements.Main.Position = target
 			end
+		end
+		if Window.UpdateScreenAdapt then
+			Window:UpdateScreenAdapt(not animate)
 		end
 	end
 

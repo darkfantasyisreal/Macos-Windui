@@ -8,8 +8,8 @@ function Element:New(Config)
 	local Values = Config.Values or { "A", "B" }
 	local Segmented = {
 		__type = "Segmented",
-		Title = Config.Title or "Segmented",
-		Desc = Config.Desc or nil,
+		Title = Creator.NormalizeDisplayValue(Config.Title, "Segmented"),
+		Desc = Config.Desc ~= nil and Creator.NormalizeDisplayValue(Config.Desc, "") or nil,
 		Values = Values,
 		Value = Config.Value ~= nil and Config.Value or Values[1],
 		Locked = Config.Locked or false,
@@ -25,18 +25,22 @@ function Element:New(Config)
 
 	local function calcInlineWidth(vals)
 		if Config.Width then
-			return math.clamp(Config.Width, 96, 220)
+			return math.clamp(Config.Width, 96, 280)
 		end
 		local count = math.max(#(vals or {}), 1)
 		local maxLen = 0
 		for _, v in ipairs(vals or {}) do
-			local lbl = typeof(v) == "table" and tostring(v.Title or v[1] or "") or tostring(v)
+			local lbl = Creator.NormalizeDisplayValue(v, "")
 			if #lbl > maxLen then
 				maxLen = #lbl
 			end
 		end
-		local perSeg = math.clamp(math.ceil(maxLen * 6.4) + 14, 52, 68)
-		return math.clamp(count * perSeg, 108, 134)
+		local scale = math.clamp((Creator.GetLiveScale and Creator.GetLiveScale()) or Creator.UIScale or 1, 0.5, 1.5)
+		local minVisualW = (maxLen >= 6 or count >= 3) and 184 or 116
+		local perSegVisual = math.clamp(math.ceil(maxLen * 7.4) + 18, 56, 118)
+		local perSeg = math.ceil(perSegVisual / scale)
+		local minLogicalW = math.ceil(minVisualW / scale)
+		return math.clamp(math.max(count * perSeg, minLogicalW), 116, 296)
 	end
 
 	local inlineW = calcInlineWidth(Values)
@@ -174,6 +178,34 @@ function Element:New(Config)
 		end
 	end
 
+	local function syncInlineLayout()
+		if useStacked or not Holder or not Holder.Parent then
+			return
+		end
+		local newInlineW = calcInlineWidth(Segmented.Values)
+		Holder.Size = UDim2.new(0, newInlineW, 0, 26)
+		if Segmented.SegmentedFrame and Segmented.SegmentedFrame.SetTextOffset then
+			Segmented.SegmentedFrame:SetTextOffset(newInlineW + 6)
+		end
+	end
+
+	if not useStacked and Config.Window then
+		local unsubAdapt = Config.Window.OnScreenAdaptChanged and Config.Window:OnScreenAdaptChanged(syncInlineLayout) or nil
+		local unsubLayout = Config.Window.OnLayoutModeChanged and Config.Window:OnLayoutModeChanged(syncInlineLayout) or nil
+		Holder.Destroying:Once(function()
+			if type(unsubAdapt) == "function" then
+				pcall(unsubAdapt)
+			elseif type(unsubAdapt) == "table" and unsubAdapt.Disconnect then
+				pcall(function() unsubAdapt:Disconnect() end)
+			end
+			if type(unsubLayout) == "function" then
+				pcall(unsubLayout)
+			elseif type(unsubLayout) == "table" and unsubLayout.Disconnect then
+				pcall(function() unsubLayout:Disconnect() end)
+			end
+		end)
+	end
+
 	function Segmented:Refresh(newValues)
 		Segmented.Values = newValues or {}
 		for _, child in next, ButtonsContainer:GetChildren() do
@@ -189,16 +221,10 @@ function Element:New(Config)
 			return
 		end
 
-		if not useStacked then
-			local newInlineW = calcInlineWidth(Segmented.Values)
-			Holder.Size = UDim2.new(0, newInlineW, 0, 26)
-			if Segmented.SegmentedFrame and Segmented.SegmentedFrame.SetTextOffset then
-				Segmented.SegmentedFrame:SetTextOffset(newInlineW + 6)
-			end
-		end
+		syncInlineLayout()
 
 		for idx, val in ipairs(Segmented.Values) do
-			local labelText = typeof(val) == "table" and tostring(val.Title or val[1]) or tostring(val)
+			local labelText = Creator.NormalizeDisplayValue(val, "")
 			local btnValue = typeof(val) == "table" and (val.Value ~= nil and val.Value or labelText) or val
 			IndexByValue[btnValue] = idx
 
@@ -214,7 +240,7 @@ function Element:New(Config)
 			}, {
 				New("TextLabel", {
 					Name = "Title",
-					Size = UDim2.new(1, -8, 1, 0),
+					Size = UDim2.new(1, -6, 1, 0),
 					Position = UDim2.new(0.5, 0, 0.5, 0),
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					BackgroundTransparency = 1,
@@ -262,6 +288,12 @@ function Element:New(Config)
 	end
 
 	function Segmented:Set(val, fireCallback)
+		if IndexByValue[val] == nil and typeof(val) == "table" then
+			local norm = Creator.NormalizeDisplayValue(val, "")
+			if norm ~= "" and IndexByValue[norm] ~= nil then
+				val = norm
+			end
+		end
 		if Segmented.Value ~= val then
 			Segmented.Value = val
 			renderSelection(false)

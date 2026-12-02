@@ -88,6 +88,16 @@ function Element:New(Config)
 		Tags = Config.Tags,
 	})
 
+	local FillGradient = New("UIGradient", {
+		Name = "FillGradient",
+		Rotation = 0,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(228, 236, 248)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(228, 236, 248)),
+		}),
+	})
+
 	local Fill = New("Frame", {
 		Name = "Fill",
 		Size = UDim2.new(0, 0, 1, 0),
@@ -99,7 +109,15 @@ function Element:New(Config)
 		},
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		FillGradient,
 	})
+
+	local function syncFillGradient()
+		if Fill and FillGradient then
+			FillGradient.Enabled = (Fill:FindFirstChild("LibraryGradient") == nil)
+		end
+	end
+	syncFillGradient()
 
 	-- Authentic macOS Sequoia circular range knobs (15x15 rest -> 22x17 Liquid Glass lens on drag)
 	local restThumbW, restThumbH = 15, 15
@@ -314,7 +332,20 @@ function Element:New(Config)
 		end
 	end
 
-	Creator.AddSignal(RangeSlider.RangeSliderFrame.UIElements.Main.Destroying, stopDrag)
+	local themeGradConn = nil
+	if Creator.OnThemeChange then
+		themeGradConn = Creator:OnThemeChange(syncFillGradient)
+	end
+
+	Creator.AddSignal(RangeSlider.RangeSliderFrame.UIElements.Main.Destroying, function()
+		stopDrag()
+		if themeGradConn and themeGradConn.Disconnect then
+			pcall(function()
+				themeGradConn:Disconnect()
+			end)
+			themeGradConn = nil
+		end
+	end)
 
 	local function pointerToValue(input)
 		local width = Track.AbsoluteSize.X
