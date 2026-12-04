@@ -70,7 +70,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 	local MAC_HOVER_W, MAC_HOVER_H = 76, 21
 	local WIN_REST_W, WIN_REST_H = 104, 22
 	local WIN_HOVER_W, WIN_HOVER_H = 108, 24
-	local TRAY_W, TRAY_H = 152, 32
+	local TRAY_W, TRAY_H = 148, 28
 
 	local function getPillRestSize()
 		if currentStyle == "Windows11" then
@@ -216,19 +216,21 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			expandNewFormTray(true)
 		end
 	end)
-	local miniExpandDots = New("TextLabel", {
-		Name = "GripGlyph",
-		Size = UDim2.fromScale(1, 1),
-		Position = UDim2.fromOffset(0, -1),
+	local expandIconData = Creator.Icon("sfsymbols:chevronDown") or Creator.Icon("chevron-down")
+	local miniExpandIcon = New("ImageLabel", {
+		Name = "GripChevron",
+		Size = UDim2.fromOffset(10, 10),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundTransparency = 1,
-		Text = "▾",
-		TextSize = 10,
-		TextColor3 = getWin11MiniInk(),
-		TextTransparency = 0.22,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		Image = expandIconData and expandIconData[1] or "",
+		ImageRectOffset = expandIconData and expandIconData[2] and expandIconData[2].ImageRectPosition or Vector2.zero,
+		ImageRectSize = expandIconData and expandIconData[2] and expandIconData[2].ImageRectSize or Vector2.zero,
+		ImageColor3 = getWin11MiniInk(),
+		ImageTransparency = 0.22,
 		Parent = Win11MiniExpandBtn,
 	})
-	table.insert(win11MiniGlyphs, { Inst = miniExpandDots, Prop = "TextColor3" })
+	table.insert(win11MiniGlyphs, { Inst = miniExpandIcon, Prop = "ImageColor3" })
 
 	local Win11MiniSep = New("Frame", {
 		Name = "Win11MiniSep",
@@ -725,12 +727,55 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 
 		if win11 then
 			DotsPill.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
+			ControlTray.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
 		else
 			DotsPill.BackgroundColor3 = light and Color3.fromRGB(248, 250, 254) or Color3.fromRGB(24, 27, 34)
 		end
 		DotsTopGlint.BackgroundTransparency = light and 0.24 or 0.68
 		DotsDoubleStroke:ApplyTheme(false)
 		TrayGlass:ApplyTheme(false)
+		if win11 then
+			if DotsDoubleStroke.InnerRing then
+				DotsDoubleStroke.InnerRing.Visible = false
+			end
+			if DotsDoubleStroke.OuterStroke then
+				DotsDoubleStroke.OuterStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+				DotsDoubleStroke.OuterStroke.Transparency = light and 0.86 or 0.86
+			end
+			if TrayGlass.DoubleStroke and TrayGlass.DoubleStroke.InnerRing then
+				TrayGlass.DoubleStroke.InnerRing.Visible = false
+			end
+			if TrayGlass.DoubleStroke and TrayGlass.DoubleStroke.OuterStroke and nfTrayExpanded then
+				TrayGlass.DoubleStroke.OuterStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+				TrayGlass.DoubleStroke.OuterStroke.Transparency = light and 0.86 or 0.86
+			end
+			if TrayGlass.TopMeniscus then
+				TrayGlass.TopMeniscus.Visible = false
+			end
+			if TrayGlass.FallbackGlaze then
+				TrayGlass.FallbackGlaze.Visible = false
+			end
+			if TrayGlass.GlassClip then
+				TrayGlass.GlassClip.Visible = false
+			end
+			ControlTray.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
+		else
+			if DotsDoubleStroke.InnerRing then
+				DotsDoubleStroke.InnerRing.Visible = true
+			end
+			if TrayGlass.DoubleStroke and TrayGlass.DoubleStroke.InnerRing then
+				TrayGlass.DoubleStroke.InnerRing.Visible = true
+			end
+			if TrayGlass.TopMeniscus then
+				TrayGlass.TopMeniscus.Visible = true
+			end
+			if TrayGlass.FallbackGlaze then
+				TrayGlass.FallbackGlaze.Visible = true
+			end
+			if TrayGlass.GlassClip then
+				TrayGlass.GlassClip.Visible = true
+			end
+		end
 		TrayDivider.BackgroundColor3 = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
 		Win11MiniSep.BackgroundColor3 = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
 		Win11MiniRestoreFront.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
@@ -785,8 +830,14 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 
 		DotsCorner.CornerRadius = UDim.new(0, pillR)
 		syncFrameCorners(DotsPill, pillR, { DotsRow = true, Win11CompactRow = true, TopGlint = true })
+		if DotsDoubleStroke and DotsDoubleStroke.SetCornerRadius then
+			DotsDoubleStroke:SetCornerRadius(pillR)
+		end
 		TrayCorner.CornerRadius = UDim.new(0, trayR)
 		syncFrameCorners(ControlTray, trayR, { ActionsRow = true })
+		if TrayGlass and TrayGlass.SetCornerRadius then
+			TrayGlass:SetCornerRadius(trayR)
+		end
 
 		for _, item in ipairs(trayBtnEntries) do
 			item.Corner.CornerRadius = UDim.new(0, btnR)
@@ -827,10 +878,22 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 
 		if animate == false then
 			ControlTray.Size = UDim2.fromOffset(TRAY_W, TRAY_H)
-			ControlTray.Position = UDim2.new(0.5, 0, 0, 6)
+			ControlTray.Position = UDim2.new(0.5, 0, 0, 4)
 			TrayScale.Scale = 1
-			TrayGlass:SetVisibleState(true, 0)
-			TrayShadow.Position = UDim2.new(0.5, 0, 0, -1)
+			if currentStyle == "Windows11" then
+				ControlTray.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
+				ControlTray.BackgroundTransparency = light and 0.04 or 0.08
+				if TrayGlass.DoubleStroke and TrayGlass.DoubleStroke.OuterStroke then
+					TrayGlass.DoubleStroke.OuterStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+					TrayGlass.DoubleStroke.OuterStroke.Transparency = 0.86
+				end
+				if TrayGlass.DoubleStroke and TrayGlass.DoubleStroke.InnerRing then
+					TrayGlass.DoubleStroke.InnerRing.Visible = false
+				end
+			else
+				TrayGlass:SetVisibleState(true, 0)
+			end
+			TrayShadow.Position = UDim2.new(0.5, 0, 0, -2)
 			TrayShadow.ImageTransparency = shadowTargetT
 			TrayDivider.BackgroundTransparency = divTargetT
 			for _, entry in ipairs(trayIconImgs) do
@@ -847,14 +910,27 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			TrayShadow.ImageTransparency = 1
 			TrayDivider.BackgroundTransparency = 1
 
-			TrayGlass:SetVisibleState(true, 0.20)
+			if currentStyle == "Windows11" then
+				ControlTray.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
+				ControlTray.BackgroundTransparency = 1
+				Tween(ControlTray, 0.18, { BackgroundTransparency = light and 0.04 or 0.08 }):Play()
+				if TrayGlass.DoubleStroke and TrayGlass.DoubleStroke.OuterStroke then
+					TrayGlass.DoubleStroke.OuterStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+					Tween(TrayGlass.DoubleStroke.OuterStroke, 0.18, { Transparency = 0.86 }):Play()
+				end
+				if TrayGlass.DoubleStroke and TrayGlass.DoubleStroke.InnerRing then
+					TrayGlass.DoubleStroke.InnerRing.Visible = false
+				end
+			else
+				TrayGlass:SetVisibleState(true, 0.20)
+			end
 			Tween(ControlTray, 0.24, {
 				Size = UDim2.fromOffset(TRAY_W, TRAY_H),
-				Position = UDim2.new(0.5, 0, 0, 6),
+				Position = UDim2.new(0.5, 0, 0, 4),
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			Tween(TrayScale, 0.24, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
 			Tween(TrayShadow, 0.22, {
-				Position = UDim2.new(0.5, 0, 0, -1),
+				Position = UDim2.new(0.5, 0, 0, -2),
 				ImageTransparency = shadowTargetT,
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			Tween(TrayDivider, 0.20, { BackgroundTransparency = divTargetT }):Play()

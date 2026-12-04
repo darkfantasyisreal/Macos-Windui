@@ -194,6 +194,8 @@ function Element:New(Config)
 			Transparency = 0.25,
 		})
 
+		local initWin11 = Config.Window and Config.Window.IsWindows11 == true
+		local pillCorner = New("UICorner", { CornerRadius = UDim.new(0, initWin11 and 5 or 99) })
 		local innerPill = New("Frame", {
 			Name = "Frame",
 			Size = UDim2.fromScale(1, 1),
@@ -203,7 +205,7 @@ function Element:New(Config)
 			ClipsDescendants = true,
 			ZIndex = 1,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+			pillCorner,
 			pillStroke,
 			innerPadding,
 			New("UIListLayout", {
@@ -216,6 +218,20 @@ function Element:New(Config)
 			pillColorDot,
 			valueTextLabel,
 		})
+
+		if Config.Window and Config.Window.OnStyleChanged then
+			local unsubStyle = Config.Window:OnStyleChanged(function(st)
+				if pillCorner and pillCorner.Parent then
+					pillCorner.CornerRadius = UDim.new(0, st == "Windows11" and 5 or 99)
+				end
+			end)
+			innerPill.Destroying:Once(function()
+				if unsubStyle then
+					pcall(unsubStyle)
+					unsubStyle = nil
+				end
+			end)
+		end
 
 		local pillHolder = New("Frame", {
 			Name = "Frame",

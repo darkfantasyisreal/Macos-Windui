@@ -223,13 +223,14 @@ function TahoeHeader.New(Window, WindUI)
 		})
 
 		local dots = {}
-		local glyphs = {}
+		local glyphBars = {}
+		local fullVertBar = nil
 		local hoverDepth = 0
 
 		local function setClusterGlyphsVisible(show)
-			local targetT = show and 0.16 or 1
-			for _, g in ipairs(glyphs) do
-				Tween(g, 0.11, { TextTransparency = targetT }):Play()
+			local targetT = show and 0.18 or 1
+			for _, bar in ipairs(glyphBars) do
+				Tween(bar, 0.11, { BackgroundTransparency = targetT }):Play()
 			end
 		end
 
@@ -238,7 +239,7 @@ function TahoeHeader.New(Window, WindUI)
 				Name = "CloseDot",
 				Color = "#FF5F57",
 				Ink = "#4D0000",
-				Glyph = "×",
+				Kind = "Close",
 				Order = 1,
 				OnClick = function()
 					if Window._RequestDestroy then
@@ -252,7 +253,7 @@ function TahoeHeader.New(Window, WindUI)
 				Name = "MinDot",
 				Color = "#FEBC2E",
 				Ink = "#6B4200",
-				Glyph = "–",
+				Kind = "Min",
 				Order = 2,
 				OnClick = function()
 					if Window.Close then
@@ -264,7 +265,7 @@ function TahoeHeader.New(Window, WindUI)
 				Name = "FullDot",
 				Color = "#28C840",
 				Ink = "#004D0A",
-				Glyph = "+",
+				Kind = "Full",
 				Order = 3,
 				OnClick = function()
 					if Window.ToggleFullscreen then
@@ -276,20 +277,38 @@ function TahoeHeader.New(Window, WindUI)
 
 		for _, spec in ipairs(specs) do
 			local dotScale = New("UIScale", { Scale = 1 })
-			local glyph = New("TextLabel", {
+			local inkCol = Color3.fromHex(spec.Ink)
+			local glyphHolder = New("Frame", {
 				Name = "Glyph",
 				Size = UDim2.fromScale(1, 1),
-				Position = UDim2.fromOffset(0, spec.Name == "MinDot" and -1 or 0),
 				BackgroundTransparency = 1,
-				Text = spec.Glyph,
-				TextColor3 = Color3.fromHex(spec.Ink),
-				TextTransparency = 1,
-				TextSize = 9,
-				FontFace = Font.new(Creator.Font, Enum.FontWeight.Bold),
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextYAlignment = Enum.TextYAlignment.Center,
 				ZIndex = 3,
 			})
+			local function addGlyphBar(bName, w, h, rot)
+				local bar = New("Frame", {
+					Name = bName,
+					Size = UDim2.fromOffset(w, h),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Rotation = rot or 0,
+					BackgroundColor3 = inkCol,
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					ZIndex = 3,
+					Parent = glyphHolder,
+				})
+				table.insert(glyphBars, bar)
+				return bar
+			end
+			if spec.Kind == "Close" then
+				addGlyphBar("BarA", 6, 1.3, 45)
+				addGlyphBar("BarB", 6, 1.3, -45)
+			elseif spec.Kind == "Min" then
+				addGlyphBar("BarMin", 6, 1.3, 0)
+			else
+				addGlyphBar("BarHoriz", 6, 1.3, 0)
+				fullVertBar = addGlyphBar("BarVert", 1.3, 6, 0)
+			end
 			local dotStroke = New("UIStroke", {
 				Thickness = 0.75,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -317,7 +336,7 @@ function TahoeHeader.New(Window, WindUI)
 						ColorSequenceKeypoint.new(1, Color3.fromRGB(232, 232, 232)),
 					}),
 				}),
-				glyph,
+				glyphHolder,
 			})
 
 			Creator.AddSignal(dot.MouseEnter, function()
@@ -344,7 +363,6 @@ function TahoeHeader.New(Window, WindUI)
 			end)
 
 			table.insert(dots, dot)
-			table.insert(glyphs, glyph)
 		end
 
 		Creator.AddSignal(group.MouseEnter, function()
@@ -355,8 +373,8 @@ function TahoeHeader.New(Window, WindUI)
 			setClusterGlyphsVisible(false)
 		end)
 
-		table.insert(trafficDotClusters, { Group = group, Dots = dots, Glyphs = glyphs })
-		return group, list, dots, glyphs
+		table.insert(trafficDotClusters, { Group = group, Dots = dots, FullVertBar = fullVertBar })
+		return group, list, dots, glyphBars
 	end
 
 	local SidebarDots, SidebarDotsList, sidebarDotBtns = createTrafficDots(SidebarDragBar, "TrafficLights", 1)
@@ -1019,9 +1037,8 @@ function TahoeHeader.New(Window, WindUI)
 		MaxSingleGlyph.Visible = not isFs
 		MaxRestoreGlyph.Visible = isFs
 		for _, cluster in ipairs(trafficDotClusters) do
-			local fullGlyph = cluster.Glyphs and cluster.Glyphs[3]
-			if fullGlyph then
-				fullGlyph.Text = isFs and "–" or "+"
+			if cluster.FullVertBar then
+				cluster.FullVertBar.Visible = not isFs
 			end
 		end
 	end

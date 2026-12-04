@@ -217,7 +217,7 @@ local function buildActiveLensUI(initialWin11)
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		Visible = not initialWin11,
-		ZIndex = 20,
+		ZIndex = 11,
 	}, {
 		LensDomeCorner,
 		LensDomeSheenGrad,
@@ -232,7 +232,7 @@ local function buildActiveLensUI(initialWin11)
 		BackgroundColor3 = Color3.fromHex("#60CDFF"),
 		BorderSizePixel = 0,
 		Visible = initialWin11 == true,
-		ZIndex = 22,
+		ZIndex = 13,
 	}, {
 		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
@@ -294,9 +294,10 @@ local function buildActiveLensUI(initialWin11)
 		Name = "LensBackdropOccluder",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromHex("#161821"),
-		BackgroundTransparency = 0.72,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 13,
+		Visible = false,
+		ZIndex = 10,
 	}, {
 		OccluderCorner,
 	})
@@ -309,7 +310,7 @@ local function buildActiveLensUI(initialWin11)
 		ClipsDescendants = true,
 		BorderSizePixel = 0,
 		Visible = false,
-		ZIndex = 14,
+		ZIndex = 10,
 	}, {
 		BackdropCorner,
 	})
@@ -321,7 +322,7 @@ local function buildActiveLensUI(initialWin11)
 		Position = UDim2.fromOffset(0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 19,
+		ZIndex = 11,
 	}, {
 		PrismaticCorner,
 		PrismaticStroke,
@@ -334,13 +335,14 @@ local function buildActiveLensUI(initialWin11)
 		Position = UDim2.fromOffset(2, 2),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
-		ZIndex = 13,
+		ZIndex = 10,
 	}, {
 		ClipCorner,
 		LensBackdropOccluder,
 		LensBackdropHost,
 		MagnifiedTabRow,
 	})
+	MagnifiedTabRow.Visible = false
 
 	-- Retained inactive for backward API field compatibility
 	local LensSpriteA = New("ImageLabel", { Name = "LiquidGlassSpriteA", BackgroundTransparency = 1, ImageTransparency = 1, Visible = false })
@@ -357,7 +359,7 @@ local function buildActiveLensUI(initialWin11)
 		BorderSizePixel = 0,
 		ClipsDescendants = false,
 		Visible = false,
-		ZIndex = 12,
+		ZIndex = 9,
 	}, {
 		LensScale,
 		RootCorner,
@@ -1228,7 +1230,7 @@ function NavBar.New(Window, WindUI, Config)
 		Size = UDim2.new(1, 0, 0, ISLAND_HEIGHT),
 		Position = UDim2.new(0, 0, 0, 0),
 		BackgroundTransparency = 1,
-		ZIndex = 8,
+		ZIndex = 12,
 	})
 
 	local TabCanvas = New("Frame", {
@@ -1236,6 +1238,7 @@ function NavBar.New(Window, WindUI, Config)
 		Size = UDim2.new(0, 180, 0, ISLAND_HEIGHT),
 		Position = UDim2.new(0, 0, 0, 0),
 		BackgroundTransparency = 1,
+		ZIndex = 12,
 	}, {
 		TabButtonsRow,
 	})
@@ -1251,6 +1254,7 @@ function NavBar.New(Window, WindUI, Config)
 		AutomaticCanvasSize = "None",
 		ScrollingDirection = "X",
 		ClipsDescendants = true,
+		ZIndex = 12,
 	}, {
 		TabCanvas,
 	})
@@ -1265,15 +1269,15 @@ function NavBar.New(Window, WindUI, Config)
 		Name = "TabInset",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		ZIndex = 8,
+		ZIndex = 12,
 		Parent = TabRail,
 	}, {
 		TabInsetPadding,
 		TabScroll,
 	})
 
-	-- CRITICAL FIX: LensOverlay is mounted OUTSIDE TabScroll with ClipsDescendants = false!
-	-- Allows ActiveGlassLens to bulge +4px above & +4px below the 44px dock with ZERO clipping!
+	-- LensOverlay sits cleanly at ZIndex = 9 (ABOVE Shell/Blur ZIndex 2..7, strictly BELOW crisp live TabInset ZIndex 12!)
+	-- Allows unclipped Liquid Glass droplet bulge (+4px above/below) with ZERO text clipping, vanishing, or ghosting!
 	local Lens = buildActiveLensUI(initialWin11)
 	local LensRefractor = nil
 
@@ -1283,7 +1287,7 @@ function NavBar.New(Window, WindUI, Config)
 		Position = UDim2.fromOffset(5, 0),
 		BackgroundTransparency = 1,
 		ClipsDescendants = false,
-		ZIndex = 12,
+		ZIndex = 9,
 		Parent = TabRail,
 	}, {
 		Lens.DropShadow,
@@ -1537,7 +1541,7 @@ function NavBar.New(Window, WindUI, Config)
 	})
 	LensRefractor = BlurEngine:RegisterRegion(Lens.BackdropHost, {
 		IsLens = true,
-		BaseZIndex = 14,
+		BaseZIndex = 10,
 		Mag = 1.18,
 		RimShift = 6,
 	})
@@ -2025,9 +2029,9 @@ function NavBar.New(Window, WindUI, Config)
 					entry.PillPadding.PaddingLeft = UDim.new(0, 0)
 					entry.PillPadding.PaddingRight = UDim.new(0, 0)
 				end
-				entry.Button.AnchorPoint = Vector2.new(0.5, 0)
+				entry.Button.AnchorPoint = Vector2.new(0.5, 0.5)
 				entry.Button.Size = UDim2.fromOffset(LENS_HEIGHT, tileLen)
-				entry.Button.Position = UDim2.new(0, CENTER_Y, 0, cursor)
+				entry.Button.Position = UDim2.new(0, CENTER_Y, 0, cursor + math.floor(tileLen * 0.5))
 
 				if entry.MagClone then
 					entry.MagClone.Label.Visible = false
@@ -2053,7 +2057,8 @@ function NavBar.New(Window, WindUI, Config)
 					entry.PillPadding.PaddingRight = UDim.new(0, 14)
 				end
 				if entry.Label and entry.Label.TextBounds and entry.Label.TextBounds.X > 0 then
-					textW = math.ceil(entry.Label.TextBounds.X * 1.05)
+					local sc = math.max((entry.Scale and entry.Scale.Scale) or 1, 0.5)
+					textW = math.ceil((entry.Label.TextBounds.X / sc) * 1.05)
 				else
 					textW = math.ceil(#titleStr * 7.5)
 				end
@@ -2062,9 +2067,9 @@ function NavBar.New(Window, WindUI, Config)
 
 				entry._x = cursor
 				entry._w = pillW
-				entry.Button.AnchorPoint = Vector2.new(0, 0.5)
+				entry.Button.AnchorPoint = Vector2.new(0.5, 0.5)
 				entry.Button.Size = UDim2.fromOffset(pillW, LENS_HEIGHT)
-				entry.Button.Position = UDim2.new(0, cursor, 0, CENTER_Y)
+				entry.Button.Position = UDim2.new(0, cursor + math.floor(pillW * 0.5), 0, CENTER_Y)
 
 				if entry.MagClone then
 					entry.MagClone.Label.Visible = true
@@ -3108,19 +3113,47 @@ function NavBar.New(Window, WindUI, Config)
 		end
 	end
 
+	local function setEntryHighlightState(pillEntry, emphasized, light, tintIcon, scaleFactor)
+		local sharpCol = light and Color3.fromHex("#0B0C0E") or Color3.fromHex("#FFFFFF")
+		local restCol = light and Color3.fromHex("#363840") or Color3.fromHex("#D6D9E2")
+		local restIconCol = light and Color3.fromHex("#363840") or Color3.fromHex("#D0D4DE")
+		local restT = light and 0.18 or 0.24
+
+		if pillEntry.Label then
+			pillEntry.Label.FontFace = Font.new(Creator.Font, emphasized and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium)
+			pillEntry.Label.TextColor3 = emphasized and sharpCol or restCol
+			pillEntry.Label.TextTransparency = emphasized and 0 or restT
+		end
+		if pillEntry.Monogram then
+			pillEntry.Monogram.FontFace = Font.new(Creator.Font, emphasized and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium)
+			pillEntry.Monogram.TextColor3 = emphasized and sharpCol or restCol
+			pillEntry.Monogram.TextTransparency = emphasized and 0 or restT
+		end
+		if pillEntry.Icon and pillEntry.Icon:FindFirstChild("ImageLabel") then
+			if tintIcon then
+				pillEntry.Icon.ImageLabel.ImageColor3 = emphasized and sharpCol or restIconCol
+			end
+			pillEntry.Icon.ImageLabel.ImageTransparency = emphasized and 0 or (tintIcon and restT or 0.18)
+		end
+		if pillEntry.Scale then
+			pillEntry.Scale.Scale = scaleFactor or 1
+		end
+	end
+
 	local function syncLensTextExclusivity()
 		if not liquidLensEnabled then
 			return
 		end
 		local light = isLightTheme()
-		local capturedIdx = nil
+		local win11 = isWin11Style()
+		local activeIdx = nil
 		if lensVisibleTarget and Lens.Root.Visible then
-			if not lensInFlight then
-				capturedIdx = Nav.ActiveTabIndex
+			if isScrubbing and scrubHoverTabIndex then
+				activeIdx = scrubHoverTabIndex
+			elseif not lensInFlight then
+				activeIdx = Nav.ActiveTabIndex
 			elseif isFiniteNumber(lensX) and isFiniteNumber(lensW) and lensW > 0 then
-				-- Pick the single tab with the largest overlap under the gliding droplet
-				-- so magnified text stays luminous & sharp with ZERO simultaneous base+magnified ghosting!
-				local bestIdx = nil
+				local bestIdx = Nav.ActiveTabIndex
 				local bestOverlap = 6
 				local l0 = lensX
 				local l1 = lensX + lensW
@@ -3136,22 +3169,26 @@ function NavBar.New(Window, WindUI, Config)
 						end
 					end
 				end
-				capturedIdx = bestIdx
+				activeIdx = bestIdx
+			else
+				activeIdx = Nav.ActiveTabIndex
 			end
+		else
+			activeIdx = Nav.ActiveTabIndex
 		end
 
+		-- Every base tab stays 100% visible & unclipped at all times (ZERO vanishing or half-clipped labels!)
+		-- Active/lens-captured tab gets crisp high-contrast SemiBold + subtle Liquid Glass optical scale in MacOS.
+		local activeScale = win11 and 1 or (1.03 + math.clamp(lensBulge or 0, 0, 1) * 0.05)
 		for idx, entry in pairs(Nav.TabPills) do
 			if entry and entry.Button then
 				local tintIcon = isTintableIcon(entry.Tab.Icon, entry.Tab.IconThemed, entry.Tab.IconColor)
-				if idx == capturedIdx then
-					entry._capturedByLens = true
-					setEntryBaseVisible(entry, false, light, tintIcon)
-					setEntryMagVisible(entry, true, light, tintIcon)
-				else
-					entry._capturedByLens = false
-					setEntryMagVisible(entry, false, light, tintIcon)
-					setEntryBaseVisible(entry, true, light, tintIcon)
+				if entry.MagClone and entry.MagClone.Frame then
+					entry.MagClone.Frame.Visible = false
 				end
+				local isEmph = (idx == activeIdx)
+				entry._capturedByLens = isEmph
+				setEntryHighlightState(entry, isEmph, light, tintIcon, isEmph and activeScale or 1)
 			end
 		end
 	end
@@ -3529,6 +3566,7 @@ function NavBar.New(Window, WindUI, Config)
 		})
 
 		local pillCorner = New("UICorner", { CornerRadius = isWin11Style() and UDim.new(0, 6) or UDim.new(1, 0) })
+		local pillScale = New("UIScale", { Scale = 1 })
 		local pillBtn = New("TextButton", {
 			Name = "NavTab_" .. tostring(Tab.Index),
 			Size = UDim2.fromOffset(76, LENS_HEIGHT),
@@ -3541,8 +3579,10 @@ function NavBar.New(Window, WindUI, Config)
 			AutoButtonColor = false,
 			Active = true,
 			LayoutOrder = Tab.Index,
+			ZIndex = 12,
 			Parent = TabButtonsRow,
 		}, {
+			pillScale,
 			pillCorner,
 			pillPadding,
 			New("UIListLayout", {
@@ -3614,6 +3654,7 @@ function NavBar.New(Window, WindUI, Config)
 			Tab = Tab,
 			Button = pillBtn,
 			ButtonCorner = pillCorner,
+			Scale = pillScale,
 			Label = labelObj,
 			Monogram = monogramObj,
 			PillPadding = pillPadding,
@@ -4148,7 +4189,9 @@ function NavBar.New(Window, WindUI, Config)
 
 				task.defer(function()
 					if not Nav.Destroyed and Nav.ActiveTabIndex then
-						targetLensToTab(Nav.ActiveTabIndex, not lensInitialized)
+						syncTabCanvasWidth()
+						targetLensToTab(Nav.ActiveTabIndex, true)
+						syncLensTextExclusivity()
 						updateRefractionNow()
 						syncWorldGlassPart(true)
 					end
@@ -4392,9 +4435,11 @@ function NavBar.New(Window, WindUI, Config)
 
 		applyLiquidTheme()
 		Nav:RefreshHubInfo()
+		syncTabCanvasWidth()
 		if Nav.ActiveTabIndex and Nav.TabPills[Nav.ActiveTabIndex] then
 			targetLensToTab(Nav.ActiveTabIndex, true)
 		end
+		syncLensTextExclusivity()
 	end
 
 	track(CloseBtn.MouseButton1Click, function()

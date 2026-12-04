@@ -62,6 +62,8 @@ function Element:New(Config)
 	local radius = 7
 	local thumbRadius = 5
 
+	local initWin11 = Config.Window and Config.Window.IsWindows11 == true
+	local ThumbCorner = New("UICorner", { CornerRadius = UDim.new(0, initWin11 and 3 or thumbRadius) })
 	local Thumb = New("Frame", {
 		Name = "Thumb",
 		Size = UDim2.new(0.5, 0, 1, 0),
@@ -73,7 +75,7 @@ function Element:New(Config)
 			BackgroundTransparency = "SegmentedThumbTransparency",
 		},
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, thumbRadius) }),
+		ThumbCorner,
 		New("UIStroke", {
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -91,6 +93,7 @@ function Element:New(Config)
 		ZIndex = 2,
 	})
 
+	local HolderCorner = New("UICorner", { CornerRadius = UDim.new(0, initWin11 and 5 or radius) })
 	local Holder = New("Frame", {
 		Name = "MacSegmented",
 		Size = useStacked and UDim2.new(1, 0, 0, 26) or UDim2.new(0, inlineW, 0, 26),
@@ -105,7 +108,7 @@ function Element:New(Config)
 		Parent = useStacked and Segmented.SegmentedFrame.UIElements.Container
 			or (Segmented.SegmentedFrame.UIElements.Content or Segmented.SegmentedFrame.UIElements.Main),
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, radius) }),
+		HolderCorner,
 		New("UIStroke", {
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -123,6 +126,24 @@ function Element:New(Config)
 		Thumb,
 		ButtonsContainer,
 	})
+
+	if Config.Window and Config.Window.OnStyleChanged then
+		local unsubStyle = Config.Window:OnStyleChanged(function(st)
+			local isW11 = (st == "Windows11")
+			if HolderCorner and HolderCorner.Parent then
+				HolderCorner.CornerRadius = UDim.new(0, isW11 and 5 or radius)
+			end
+			if ThumbCorner and ThumbCorner.Parent then
+				ThumbCorner.CornerRadius = UDim.new(0, isW11 and 3 or thumbRadius)
+			end
+		end)
+		Holder.Destroying:Once(function()
+			if unsubStyle then
+				pcall(unsubStyle)
+				unsubStyle = nil
+			end
+		end)
+	end
 
 	Segmented.UIElements.Holder = Holder
 	Segmented.UIElements.Thumb = Thumb
