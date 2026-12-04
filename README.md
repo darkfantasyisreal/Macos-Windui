@@ -273,15 +273,20 @@ Log:Warn("Low stamina")
 ### 5. Notifications
 
 ```lua
-WindUI:SetNotificationStyle("MacOS") -- "MacOS" or "DynamicIsland"
+WindUI:SetNotificationStyle("MacOS") -- "MacOS" | "Windows11" | "DynamicIsland"
 WindUI:SetNotificationPosition("TopRight") -- TopRight, TopCenter, TopLeft, BottomRight, BottomCenter, BottomLeft
 
 WindUI:Notify({
     Title = "Auto Farm Enabled",
     Subtitle = "Combat",
     Content = "Scanning within 75 studs.",
+    Style = "Windows11", -- optional per-notification override ("MacOS" | "Windows11" | "DynamicIsland")
     Icon = "zap",
     Duration = 5,
+    Buttons = {
+        { Title = "Open", Variant = "Primary" },
+        { Title = "Dismiss", Variant = "Secondary" },
+    },
 })
 ```
 
@@ -294,8 +299,8 @@ In `LayoutMode = "NewForm"`, WindUI renders a minimalist **iOS 26 / macOS 26 Liq
   - **2D Golden-Angle Vogel Disk UI Mirror (`UIBlur = true`, default)**: Automatically scans visible UI behind `NavBar`, blocks raw sharp text bleed-through, ignores mobile system overlays (`TouchGui`), preserves neutral Light/pastel tones (zero blue vibrancy cast or dark text-stroke bleed), and stamps flat UI `Frame`s, `ImageLabel`s, and `TextLabel`s across a 5–7 tap Vogel disk (`1.05x` dock / `1.18x` convex lens magnification).
   - **Opt-In 3D Workspace Glass + Near-DoF (`WorkspaceBlur = false` by default)**: Disabled by default so zero 3D `Material.Glass` parts or `Lighting.DepthOfFieldEffect` appear on screen; pass `NavBar = { WorkspaceBlur = true }` to opt in.
 - **Dual OS Window Styles (`MacOS` & `Windows11`)**:
-  - **`MacOS`**: `16px` window squircle, floating Liquid Glass sidebar card (`135°` Fresnel rim + dome sheen), glossy Traffic Lights with cluster-hover glyph reveal (`×` / `–` / `+`), circular Liquid Glass topbar buttons, Liquid Glass active tab capsules, and curved Liquid Glass Navigate Bar (zero flat horizontal meniscus overhangs).
-  - **`Windows11`**: `8px` Fluent corners, flush integrated WinUI 3 Mica NavigationView sidebar (`1px` separator), full-width `44px` Mica titlebar with left hamburger + right Fluent utility buttons + authentic `38×32` caption controls (`─`, `□`/`❐`, `✕` with `#C42B1C` red hover fill), WinUI 3 `3×16px` left vertical accent tab indicator, and Floating Fluent Acrylic Taskbar with `16×3px` bottom accent pill. Double-click the titlebar/header in either style to Maximize/Restore (`ToggleFullscreen`).
+  - **`MacOS`**: `16px` window squircle, neutral obsidian/alabaster floating Liquid Glass sidebar card (`135°` whisper Fresnel rim + dome sheen), clean optical quartz active tab pills (`#FFFFFF @ 11%` Dark / `#FFFFFF @ 88%` Light), glossy Traffic Lights with native vector cluster-hover glyph reveal (`×` / `–` / `+`), circular Liquid Glass topbar buttons, and curved Liquid Glass Navigate Bar (zero flat horizontal meniscus overhangs).
+  - **`Windows11`**: `8px` Fluent corners, flush integrated WinUI 3 Mica NavigationView sidebar (`1px` separator), full-width `44px` Mica titlebar with left hamburger + right Fluent utility buttons + authentic `38×32` caption controls (`─`, `□`/`❐`, `✕` with `#C42B1C` red hover fill), WinUI 3 `3×16px` left vertical accent tab indicator, **Animated Iridescent Glass Oil** Floating Taskbar (soft warm gold → lilac → sky pearlescent wave + `16×3px` bottom accent pill, toggleable via `NavBar:SetLiquidOil(bool)`), and **Windows 11 Fluent 2 Toast Notifications** (`WindUI:SetNotificationStyle("Windows11")`). Double-click the titlebar/header in either style to Maximize/Restore (`ToggleFullscreen`).
 - **Unified Linked Elements**: Contiguous elements inside non-Box `Section`s and `Tab`s link cleanly into grouped cards (`12px` MacOS / `6px` Windows 11) with inset dividers and individual outer-corner hover (`TL-TR` / `0` / `BL-BR`); pass `Linked = false` to isolate any element or section, while standalone `ControlBar`-only sections automatically omit outer card borders (zero double corners).
 
 ```lua
@@ -457,7 +462,7 @@ AutoFarm:PinButton({ Title = "Auto Farm", Icon = "zap" })
 -- Segmented, Slider, RangeSlider
 FarmSection:Segmented({
     Title = "Thông báo",
-    Values = { "MacOS", "DynamicIsland" },
+    Values = { "MacOS", "Windows11", "DynamicIsland" },
     Value = "MacOS",
     Callback = function(style)
         WindUI:SetNotificationStyle(style)

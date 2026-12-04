@@ -183,10 +183,11 @@ local WindowSection = AppearanceTab:Section({
 })
 
 local themeDropdown
+local notifSeg
 
 WindowSection:Segmented({
 	Title = "Window Style",
-	Desc = "Switch live between MacOS Liquid Glass and Windows 11 Mica",
+	Desc = "Switch live between MacOS Liquid Glass and Windows 11 Glass Oil",
 	Values = { "MacOS", "Windows11" },
 	Value = Window:GetStyle() or "MacOS",
 	Callback = function(style)
@@ -197,11 +198,24 @@ WindowSection:Segmented({
 			and (isLight and "Windows11Light" or "Windows11")
 			or (isLight and "MacOSLight" or "MacOS")
 		WindUI:SetTheme(pairedTheme)
+		WindUI:SetNotificationStyle(style)
 		if themeDropdown and themeDropdown.Select then
 			pcall(function()
 				themeDropdown:Select(pairedTheme, true)
 			end)
 		end
+		if notifSeg and notifSeg.Select then
+			pcall(function()
+				notifSeg:Select(style, true)
+			end)
+		end
+		WindUI:Notify({
+			Title = style == "Windows11" and "Windows 11 Style Active" or "macOS Liquid Glass Active",
+			Content = style == "Windows11"
+				and "Fluent Acrylic toast and animated Glass Oil taskbar enabled."
+				or "Clean neutral quartz Liquid Glass tabs and banner active.",
+			Duration = 3.5,
+		})
 	end,
 })
 
@@ -211,6 +225,44 @@ themeDropdown = WindowSection:Dropdown({
 	Value = WindUI:GetCurrentTheme() or "MacOS",
 	Callback = function(themeName)
 		WindUI:SetTheme(themeName)
+	end,
+})
+
+notifSeg = WindowSection:Segmented({
+	Title = "Notification Style",
+	Desc = "Switch between macOS Banner, Windows 11 Toast, and Dynamic Island",
+	Values = { "MacOS", "Windows11", "DynamicIsland" },
+	Value = WindUI:GetNotificationStyle() or "MacOS",
+	Callback = function(style)
+		WindUI:SetNotificationStyle(style)
+		WindUI:Notify({
+			Title = style .. " Notification",
+			Content = "Previewing " .. style .. " notification style.",
+			Duration = 3,
+			Buttons = style == "Windows11" and {
+				{ Title = "Confirm", Variant = "Primary" },
+				{ Title = "Dismiss", Variant = "Secondary" },
+			} or nil,
+		})
+	end,
+})
+
+WindowSection:Button({
+	Title = "Test Notification",
+	Desc = "Trigger a live notification in the current style",
+	Icon = "sfsymbols:bellFill",
+	Callback = function()
+		local curStyle = WindUI:GetNotificationStyle() or "MacOS"
+		WindUI:Notify({
+			Title = curStyle == "Windows11" and "Windows 11 Fluent Toast" or "WindUI Notification",
+			Subtitle = curStyle .. " Style",
+			Content = "Clean glass surface with smooth dismissal and live timer.",
+			Duration = 4,
+			Buttons = {
+				{ Title = "Open", Variant = "Primary" },
+				{ Title = "Later", Variant = "Secondary" },
+			},
+		})
 	end,
 })
 

@@ -1065,22 +1065,24 @@ function TahoeHeader.New(Window, WindUI)
 			Win11AppBadge.BackgroundColor3 = l and Color3.fromHex("#0067C0") or Color3.fromHex("#60CDFF")
 			RestoreFrontBox.BackgroundColor3 = l and Color3.fromHex("#F3F3F3") or Color3.fromHex("#202020")
 		else
-			SidebarCard.BackgroundColor3 = l and Color3.fromHex("#F4F6FB") or Color3.fromHex("#1F2128")
+			-- Clean neutral obsidian / alabaster glass sidebar (zero muddy blue-slate cast)
+			SidebarCard.BackgroundColor3 = l and Color3.fromHex("#F3F5F9") or Color3.fromHex("#1B1C21")
 			SidebarCard.BackgroundTransparency = l and 0.06 or 0.08
-			SidebarStroke.Color = l and Color3.fromHex("#C8D0DF") or Color3.fromHex("#FFFFFF")
-			SidebarStroke.Transparency = l and 0.24 or 0.74
+			SidebarStroke.Thickness = 1
+			SidebarStroke.Color = l and Color3.fromHex("#D2D8E4") or Color3.fromHex("#FFFFFF")
+			SidebarStroke.Transparency = l and 0.30 or 0.80
 			SidebarDomeSheen.Visible = true
 			Win11RightDivider.Visible = false
 			SidebarCardGradient.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
-				ColorSequenceKeypoint.new(0.55, l and Color3.fromHex("#F7F9FD") or Color3.fromHex("#F3F5FA")),
-				ColorSequenceKeypoint.new(1, l and Color3.fromHex("#EBF0F8") or Color3.fromHex("#E3E7F2")),
+				ColorSequenceKeypoint.new(0.55, l and Color3.fromHex("#FAFBFD") or Color3.fromHex("#F8F9FA")),
+				ColorSequenceKeypoint.new(1, l and Color3.fromHex("#F1F4F8") or Color3.fromHex("#EFEFF2")),
 			})
 			SidebarStrokeGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, l and 0.06 or 0.08),
-				NumberSequenceKeypoint.new(0.32, l and 0.42 or 0.56),
-				NumberSequenceKeypoint.new(0.62, l and 0.56 or 0.72),
-				NumberSequenceKeypoint.new(1, l and 0.14 or 0.18),
+				NumberSequenceKeypoint.new(0, l and 0.10 or 0.12),
+				NumberSequenceKeypoint.new(0.35, l and 0.52 or 0.68),
+				NumberSequenceKeypoint.new(0.68, l and 0.62 or 0.78),
+				NumberSequenceKeypoint.new(1, l and 0.22 or 0.28),
 			})
 		end
 

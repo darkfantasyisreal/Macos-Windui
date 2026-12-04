@@ -1035,8 +1035,8 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 
 	if Window.NavBar and Window.NavBar.SetLiquidOil then
 		chromeSection:Toggle({
-			Title = "NavBar Frosted Sheen",
-			Desc = "Frosted glass sheen on the navigate bar",
+			Title = "NavBar Glass Oil",
+			Desc = "Animated iridescent Glass Oil sheen on Windows 11 Navigate Bar",
 			Value = Window.NavBar.LiquidOil ~= false,
 			Flag = Options.NavBarSheenFlag or "_WindUI_NavBarSheen",
 			Callback = function(v)
@@ -1049,7 +1049,7 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 end
 
 -- =========================================================================
--- 3. NOTIFICATIONS — LIVE BANNER VS DYNAMIC ISLAND + 6-ANCHOR SCREEN MAP
+-- 3. NOTIFICATIONS — macOS BANNER, WINDOWS 11 TOAST, DYNAMIC ISLAND + 6-ANCHOR MAP
 -- =========================================================================
 local function buildNotificationSection(tab, Window, WindUI, Options, registerRefresh)
 	if Options.ShowNotificationPosition == false then
@@ -1066,12 +1066,12 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 	local notifPreviewRefs = nil
 
 	local POS_COORDS = {
-		TopLeft = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(5, 5), label = "TL" },
-		TopCenter = { anchor = Vector2.new(0.5, 0), pos = UDim2.new(0.5, 0, 0, 5), label = "TC" },
-		TopRight = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -5, 0, 5), label = "TR" },
-		BottomLeft = { anchor = Vector2.new(0, 1), pos = UDim2.new(0, 5, 1, -5), label = "BL" },
-		BottomCenter = { anchor = Vector2.new(0.5, 1), pos = UDim2.new(0.5, 0, 1, -5), label = "BC" },
-		BottomRight = { anchor = Vector2.new(1, 1), pos = UDim2.new(1, -5, 1, -5), label = "BR" },
+		TopLeft = { anchor = Vector2.new(0, 0), pos = UDim2.fromOffset(4, 4), label = "TL" },
+		TopCenter = { anchor = Vector2.new(0.5, 0), pos = UDim2.new(0.5, 0, 0, 4), label = "TC" },
+		TopRight = { anchor = Vector2.new(1, 0), pos = UDim2.new(1, -4, 0, 4), label = "TR" },
+		BottomLeft = { anchor = Vector2.new(0, 1), pos = UDim2.new(0, 4, 1, -4), label = "BL" },
+		BottomCenter = { anchor = Vector2.new(0.5, 1), pos = UDim2.new(0.5, 0, 1, -4), label = "BC" },
+		BottomRight = { anchor = Vector2.new(1, 1), pos = UDim2.new(1, -4, 1, -4), label = "BR" },
 	}
 	local POS_ORDER = { "TopLeft", "TopCenter", "TopRight", "BottomLeft", "BottomCenter", "BottomRight" }
 
@@ -1090,7 +1090,7 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 8),
+				Padding = UDim.new(0, 6),
 			}),
 		})
 
@@ -1103,7 +1103,7 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 			})
 			local btn = New("TextButton", {
 				Name = "NotifStyleCard_" .. styleId,
-				Size = UDim2.fromOffset(102, 82),
+				Size = UDim2.fromOffset(82, 82),
 				BackgroundTransparency = 1,
 				Text = "",
 				AutoButtonColor = false,
@@ -1112,7 +1112,7 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 			})
 			local screen = New("Frame", {
 				Name = "Screen",
-				Size = UDim2.fromOffset(100, 58),
+				Size = UDim2.fromOffset(80, 58),
 				Position = UDim2.fromOffset(1, 2),
 				BackgroundColor3 = Color3.fromHex("#181A22"),
 				BorderSizePixel = 0,
@@ -1127,7 +1127,8 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 				Position = UDim2.fromOffset(0, 64),
 				BackgroundTransparency = 1,
 				Text = labelText,
-				TextSize = 10,
+				TextSize = 9,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 				ThemeTag = { TextColor3 = "Text" },
 				TextTransparency = 0.26,
@@ -1139,8 +1140,8 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 		local macBtn, macScreen, macStroke, macLbl = makeStyleCard(1, "MacOS", "macOS Banner")
 		local miniBanner = New("Frame", {
 			Name = "MiniBanner",
-			Size = UDim2.fromOffset(44, 15),
-			Position = UDim2.new(1, -5, 0, 5),
+			Size = UDim2.fromOffset(40, 15),
+			Position = UDim2.new(1, -4, 0, 4),
 			AnchorPoint = Vector2.new(1, 0),
 			BackgroundColor3 = Color3.fromHex("#282A33"),
 			BorderSizePixel = 0,
@@ -1149,32 +1150,74 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 			New("UICorner", { CornerRadius = UDim.new(0, 4) }),
 			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.78 }),
 			New("Frame", {
-				Size = UDim2.fromOffset(7, 7),
+				Size = UDim2.fromOffset(6, 6),
 				Position = UDim2.new(0, 4, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5),
 				BackgroundColor3 = Color3.fromHex("#0A84FF"),
 				BorderSizePixel = 0,
 			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 			New("Frame", {
-				Size = UDim2.fromOffset(22, 3),
-				Position = UDim2.fromOffset(14, 4),
+				Size = UDim2.fromOffset(20, 3),
+				Position = UDim2.fromOffset(13, 4),
 				BackgroundColor3 = Color3.new(1, 1, 1),
 				BackgroundTransparency = 0.25,
 				BorderSizePixel = 0,
 			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 			New("Frame", {
-				Size = UDim2.fromOffset(16, 2),
-				Position = UDim2.fromOffset(14, 9),
+				Size = UDim2.fromOffset(14, 2),
+				Position = UDim2.fromOffset(13, 9),
 				BackgroundColor3 = Color3.new(1, 1, 1),
 				BackgroundTransparency = 0.60,
 				BorderSizePixel = 0,
 			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 		})
 
-		local diBtn, diScreen, diStroke, diLbl = makeStyleCard(2, "DynamicIsland", "Dynamic Island")
+		-- Windows 11 Fluent 2 Toast Mini Preview Card
+		local winBtn, winScreen, winStroke, winLbl = makeStyleCard(2, "Windows11", "Windows 11")
+		local miniWinToast = New("Frame", {
+			Name = "MiniWin11Toast",
+			Size = UDim2.fromOffset(46, 20),
+			Position = UDim2.new(1, -4, 1, -4),
+			AnchorPoint = Vector2.new(1, 1),
+			BackgroundColor3 = Color3.fromHex("#242426"),
+			BorderSizePixel = 0,
+			Parent = winScreen,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 3) }),
+			New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.82 }),
+			New("Frame", {
+				Size = UDim2.fromOffset(4, 4),
+				Position = UDim2.fromOffset(4, 3),
+				BackgroundColor3 = Color3.fromHex("#60CDFF"),
+				BorderSizePixel = 0,
+			}, { New("UICorner", { CornerRadius = UDim.new(0, 1) }) }),
+			New("Frame", {
+				Size = UDim2.fromOffset(18, 2),
+				Position = UDim2.fromOffset(10, 4),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.45,
+				BorderSizePixel = 0,
+			}),
+			New("Frame", {
+				Size = UDim2.fromOffset(30, 3),
+				Position = UDim2.fromOffset(4, 9),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.22,
+				BorderSizePixel = 0,
+			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+			New("Frame", {
+				Size = UDim2.fromOffset(26, 2),
+				Position = UDim2.new(0, 4, 1, -3),
+				AnchorPoint = Vector2.new(0, 1),
+				BackgroundColor3 = Color3.fromHex("#60CDFF"),
+				BorderSizePixel = 0,
+			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+		})
+
+		local diBtn, diScreen, diStroke, diLbl = makeStyleCard(3, "DynamicIsland", "Dynamic Island")
 		New("Frame", {
 			Name = "MiniIslandPill",
-			Size = UDim2.fromOffset(52, 13),
+			Size = UDim2.fromOffset(48, 13),
 			Position = UDim2.new(0.5, 0, 0, 5),
 			AnchorPoint = Vector2.new(0.5, 0),
 			BackgroundColor3 = Color3.fromHex("#09090C"),
@@ -1191,8 +1234,8 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 				BorderSizePixel = 0,
 			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 			New("Frame", {
-				Size = UDim2.fromOffset(26, 3),
-				Position = UDim2.new(0, 14, 0.5, 0),
+				Size = UDim2.fromOffset(24, 3),
+				Position = UDim2.new(0, 13, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5),
 				BackgroundColor3 = Color3.new(1, 1, 1),
 				BackgroundTransparency = 0.30,
@@ -1203,14 +1246,14 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 		-- 6-Anchor Position Mini Screen (clickable corner/edge dots!)
 		local posWrap = New("Frame", {
 			Name = "AnchorMapWrap",
-			Size = UDim2.fromOffset(102, 82),
+			Size = UDim2.fromOffset(82, 82),
 			BackgroundTransparency = 1,
-			LayoutOrder = 3,
+			LayoutOrder = 4,
 			Parent = row,
 		})
 		local posScreen = New("Frame", {
 			Name = "AnchorScreen",
-			Size = UDim2.fromOffset(100, 58),
+			Size = UDim2.fromOffset(80, 58),
 			Position = UDim2.fromOffset(1, 2),
 			BackgroundColor3 = Color3.fromHex("#181A22"),
 			BorderSizePixel = 0,
@@ -1224,7 +1267,7 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 			Position = UDim2.fromOffset(0, 64),
 			BackgroundTransparency = 1,
 			Text = "Anchor Corner",
-			TextSize = 10,
+			TextSize = 9,
 			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
 			ThemeTag = { TextColor3 = "Text" },
 			TextTransparency = 0.26,
@@ -1236,7 +1279,7 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 			local cfg = POS_COORDS[posName]
 			local dotBtn = New("TextButton", {
 				Name = "Pos_" .. posName,
-				Size = UDim2.fromOffset(24, 16),
+				Size = UDim2.fromOffset(20, 15),
 				AnchorPoint = cfg.anchor,
 				Position = cfg.pos,
 				BackgroundColor3 = Color3.new(1, 1, 1),
@@ -1259,6 +1302,10 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 			MacStroke = macStroke,
 			MacLabel = macLbl,
 			MiniBanner = miniBanner,
+			WinScreen = winScreen,
+			WinStroke = winStroke,
+			WinLabel = winLbl,
+			MiniWinToast = miniWinToast,
 			DiScreen = diScreen,
 			DiStroke = diStroke,
 			DiLabel = diLbl,
@@ -1285,6 +1332,12 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 
 		Creator.AddSignal(macBtn.MouseButton1Click, function()
 			selectStyle("MacOS")
+			if notifPreviewRefs._refresh then
+				notifPreviewRefs._refresh()
+			end
+		end)
+		Creator.AddSignal(winBtn.MouseButton1Click, function()
+			selectStyle("Windows11")
 			if notifPreviewRefs._refresh then
 				notifPreviewRefs._refresh()
 			end
@@ -1328,25 +1381,34 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 		local screenBg = light and Color3.fromHex("#E3E7F0") or Color3.fromHex("#161820")
 
 		notifPreviewRefs.MacScreen.BackgroundColor3 = screenBg
+		if notifPreviewRefs.WinScreen then
+			notifPreviewRefs.WinScreen.BackgroundColor3 = screenBg
+		end
 		notifPreviewRefs.DiScreen.BackgroundColor3 = screenBg
 		notifPreviewRefs.PosScreen.BackgroundColor3 = screenBg
 
-		local isMac = (style == "MacOS")
-		notifPreviewRefs.MacStroke.Thickness = isMac and 2 or 1
-		notifPreviewRefs.MacStroke.Color = isMac and accent or (light and Color3.fromHex("#BCC2CE") or Color3.new(1, 1, 1))
-		notifPreviewRefs.MacStroke.Transparency = isMac and 0.04 or 0.80
-		notifPreviewRefs.MacLabel.FontFace = Font.new(Creator.Font, isMac and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium)
-		notifPreviewRefs.MacLabel.TextTransparency = isMac and 0 or 0.34
+		local function styleHighlight(strokeObj, lblObj, active)
+			if not strokeObj or not lblObj then
+				return
+			end
+			strokeObj.Thickness = active and 2 or 1
+			strokeObj.Color = active and accent or (light and Color3.fromHex("#BCC2CE") or Color3.new(1, 1, 1))
+			strokeObj.Transparency = active and 0.04 or 0.80
+			lblObj.FontFace = Font.new(Creator.Font, active and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium)
+			lblObj.TextTransparency = active and 0 or 0.34
+		end
 
-		notifPreviewRefs.DiStroke.Thickness = (not isMac) and 2 or 1
-		notifPreviewRefs.DiStroke.Color = (not isMac) and accent or (light and Color3.fromHex("#BCC2CE") or Color3.new(1, 1, 1))
-		notifPreviewRefs.DiStroke.Transparency = (not isMac) and 0.04 or 0.80
-		notifPreviewRefs.DiLabel.FontFace = Font.new(Creator.Font, (not isMac) and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium)
-		notifPreviewRefs.DiLabel.TextTransparency = (not isMac) and 0 or 0.34
+		styleHighlight(notifPreviewRefs.MacStroke, notifPreviewRefs.MacLabel, style == "MacOS")
+		styleHighlight(notifPreviewRefs.WinStroke, notifPreviewRefs.WinLabel, style == "Windows11")
+		styleHighlight(notifPreviewRefs.DiStroke, notifPreviewRefs.DiLabel, style == "DynamicIsland")
 
 		local pc = POS_COORDS[pos] or POS_COORDS.TopRight
 		notifPreviewRefs.MiniBanner.AnchorPoint = pc.anchor
 		Tween(notifPreviewRefs.MiniBanner, 0.20, { Position = pc.pos }):Play()
+		if notifPreviewRefs.MiniWinToast then
+			notifPreviewRefs.MiniWinToast.AnchorPoint = pc.anchor
+			Tween(notifPreviewRefs.MiniWinToast, 0.20, { Position = pc.pos }):Play()
+		end
 
 		for pName, btn in pairs(notifPreviewRefs.PosBtns) do
 			local active = (pName == pos)
@@ -1364,8 +1426,8 @@ local function buildNotificationSection(tab, Window, WindUI, Options, registerRe
 
 	styleDropdown = notifSection:Dropdown({
 		Title = "Notification Style",
-		Desc = "Choose macOS Notification Center Banner or Dynamic Island pill",
-		Values = { "MacOS", "DynamicIsland" },
+		Desc = "Choose macOS Banner, Windows 11 Fluent Toast, or Dynamic Island",
+		Values = { "MacOS", "Windows11", "DynamicIsland" },
 		Value = WindUI.GetNotificationStyle and WindUI:GetNotificationStyle() or "MacOS",
 		Callback = function(style)
 			if WindUI.SetNotificationStyle then

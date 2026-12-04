@@ -33,6 +33,25 @@ local HUB_CARD_PAD = 12
 local HUB_TAIL_H = 7
 local HUB_HOLD_SECONDS = 0.36
 
+-- Anti-AI-Slop Pearlescent Windows 11 Glass Oil Palettes (soft warm gold -> delicate lilac -> airy sky)
+local WIN11_OIL_COLOR_DARK = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, Color3.fromHex("#F6DDA8")),
+	ColorSequenceKeypoint.new(0.36, Color3.fromHex("#D0C1FA")),
+	ColorSequenceKeypoint.new(0.70, Color3.fromHex("#9ADDF8")),
+	ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F6DDA8")),
+})
+local WIN11_OIL_COLOR_LIGHT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, Color3.fromHex("#F3CF86")),
+	ColorSequenceKeypoint.new(0.36, Color3.fromHex("#BEAAFA")),
+	ColorSequenceKeypoint.new(0.70, Color3.fromHex("#7BCEF5")),
+	ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F3CF86")),
+})
+local MACOS_QUARTZ_RIM_COLOR = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
+	ColorSequenceKeypoint.new(0.50, Color3.fromHex("#DCDFE6")),
+	ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F5F6F9")),
+})
+
 local function normalizeNavPosition(pos)
 	if type(pos) ~= "string" then
 		return "Bottom"
@@ -156,41 +175,37 @@ local function buildActiveLensUI(initialWin11)
 
 	local LensRimGradient = New("UIGradient", {
 		Rotation = 135,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-			ColorSequenceKeypoint.new(0.46, Color3.fromHex("#B2C2DC")),
-			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F0F6FF")),
-		}),
+		Color = MACOS_QUARTZ_RIM_COLOR,
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0.0, 0.04),
-			NumberSequenceKeypoint.new(0.32, 0.62),
-			NumberSequenceKeypoint.new(0.68, 0.72),
-			NumberSequenceKeypoint.new(1.0, 0.16),
+			NumberSequenceKeypoint.new(0.0, 0.08),
+			NumberSequenceKeypoint.new(0.35, 0.68),
+			NumberSequenceKeypoint.new(0.70, 0.78),
+			NumberSequenceKeypoint.new(1.0, 0.24),
 		}),
 	})
 
 	local LensRimStroke = New("UIStroke", {
 		Name = "LiquidLensStroke",
-		Thickness = 1.25,
+		Thickness = 1.15,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.new(1, 1, 1),
-		Transparency = 0.24,
+		Transparency = 0.34,
 	}, {
 		LensRimGradient,
 	})
 
-	-- Crystal-clear center with curved optical dome luminance (never milky, zero flat meniscus bars!)
+	-- Clean neutral optical quartz dome luminance (zero icy-blue cast or milky haze)
 	local LensBaseGradient = New("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-			ColorSequenceKeypoint.new(0.50, Color3.fromHex("#E8F0FF")),
-			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F8FBFF")),
+			ColorSequenceKeypoint.new(0.50, Color3.fromHex("#F4F5F8")),
+			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#FAFBFD")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0.0, 0.58),
-			NumberSequenceKeypoint.new(0.48, 0.88),
-			NumberSequenceKeypoint.new(1.0, 0.68),
+			NumberSequenceKeypoint.new(0.0, 0.72),
+			NumberSequenceKeypoint.new(0.48, 0.92),
+			NumberSequenceKeypoint.new(1.0, 0.78),
 		}),
 	})
 
@@ -200,14 +215,14 @@ local function buildActiveLensUI(initialWin11)
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#EAF2FF")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#F5F6FA")),
 			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#FFFFFF")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0.0, 0.68),
-			NumberSequenceKeypoint.new(0.28, 0.94),
+			NumberSequenceKeypoint.new(0.0, 0.80),
+			NumberSequenceKeypoint.new(0.30, 0.96),
 			NumberSequenceKeypoint.new(0.76, 1.0),
-			NumberSequenceKeypoint.new(1.0, 0.84),
+			NumberSequenceKeypoint.new(1.0, 0.90),
 		}),
 	})
 	local LensDomeSheen = New("Frame", {
@@ -221,6 +236,32 @@ local function buildActiveLensUI(initialWin11)
 	}, {
 		LensDomeCorner,
 		LensDomeSheenGrad,
+	})
+
+	-- Windows 11 Animated Iridescent Glass Oil sheen on the active taskbar pill (soft gold/lilac/sky)
+	local LensOilCorner = New("UICorner", { CornerRadius = initCorner })
+	local LensOilSheenGrad = New("UIGradient", {
+		Name = "Win11LensOilGrad",
+		Rotation = 45,
+		Color = WIN11_OIL_COLOR_DARK,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0.0, 0.78),
+			NumberSequenceKeypoint.new(0.36, 0.86),
+			NumberSequenceKeypoint.new(0.70, 0.79),
+			NumberSequenceKeypoint.new(1.0, 0.87),
+		}),
+	})
+	local LensOilSheen = New("Frame", {
+		Name = "Win11OilSheen",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Visible = initialWin11 == true,
+		ZIndex = 11,
+	}, {
+		LensOilCorner,
+		LensOilSheenGrad,
 	})
 
 	-- Signature Windows 11 Taskbar Active Accent Pill (16×3px centered bottom / 3×16px outer edge when vertical)
@@ -368,6 +409,7 @@ local function buildActiveLensUI(initialWin11)
 		PrismaticRing,
 		LensMagnifierClip,
 		LensDomeSheen,
+		LensOilSheen,
 		Win11TaskbarAccentBar,
 		LensTopMeniscus,
 		LensBottomCaustic,
@@ -384,8 +426,10 @@ local function buildActiveLensUI(initialWin11)
 		BaseGradient = LensBaseGradient,
 		DomeSheen = LensDomeSheen,
 		DomeSheenGrad = LensDomeSheenGrad,
+		OilSheen = LensOilSheen,
+		OilSheenGrad = LensOilSheenGrad,
 		Win11AccentBar = Win11TaskbarAccentBar,
-		Corners = { RootCorner, ClipCorner, OccluderCorner, BackdropCorner, PrismaticCorner, LensDomeCorner },
+		Corners = { RootCorner, ClipCorner, OccluderCorner, BackdropCorner, PrismaticCorner, LensDomeCorner, LensOilCorner },
 		TopMeniscus = LensTopMeniscus,
 		BottomCaustic = LensBottomCaustic,
 		MagnifierClip = LensMagnifierClip,
@@ -953,25 +997,21 @@ function NavBar.New(Window, WindUI, Config)
 
 		local rimGrad = New("UIGradient", {
 			Rotation = 135,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-				ColorSequenceKeypoint.new(0.45, Color3.fromHex("#9FB2CE")),
-				ColorSequenceKeypoint.new(1.0, Color3.fromHex("#E6F0FF")),
-			}),
+			Color = MACOS_QUARTZ_RIM_COLOR,
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.08),
-				NumberSequenceKeypoint.new(0.32, 0.66),
-				NumberSequenceKeypoint.new(0.68, 0.78),
-				NumberSequenceKeypoint.new(1.0, 0.24),
+				NumberSequenceKeypoint.new(0.0, 0.10),
+				NumberSequenceKeypoint.new(0.36, 0.70),
+				NumberSequenceKeypoint.new(0.72, 0.82),
+				NumberSequenceKeypoint.new(1.0, 0.28),
 			}),
 		})
 
 		local rimStroke = New("UIStroke", {
 			Name = "OpticalRimStroke",
-			Thickness = 1.25,
+			Thickness = 1.15,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Color = Color3.new(1, 1, 1),
-			Transparency = 0.24,
+			Transparency = 0.36,
 		}, {
 			rimGrad,
 		})
@@ -983,14 +1023,14 @@ function NavBar.New(Window, WindUI, Config)
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Color = Color3.new(1, 1, 1),
-			Transparency = 0.84,
+			Transparency = 0.88,
 		}, {
 			New("UIGradient", {
 				Rotation = -45,
 				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0.0, 0.18),
-					NumberSequenceKeypoint.new(0.50, 0.88),
-					NumberSequenceKeypoint.new(1.0, 0.34),
+					NumberSequenceKeypoint.new(0.0, 0.24),
+					NumberSequenceKeypoint.new(0.50, 0.90),
+					NumberSequenceKeypoint.new(1.0, 0.42),
 				}),
 			}),
 		})
@@ -1007,20 +1047,20 @@ function NavBar.New(Window, WindUI, Config)
 			innerRimStroke,
 		})
 
-		-- Curved Spherical Liquid Dome Sheen (replaces flat horizontal TopMeniscus/BottomLip completely!)
+		-- Curved Spherical Liquid Dome Sheen (clean neutral quartz refraction for MacOS)
 		local surfaceFrostCorner = New("UICorner", { CornerRadius = initIslandCorner })
 		local surfaceFrostGrad = New("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-				ColorSequenceKeypoint.new(0.45, Color3.fromHex("#EEF4FF")),
+				ColorSequenceKeypoint.new(0.45, Color3.fromHex("#F5F6FA")),
 				ColorSequenceKeypoint.new(1.0, Color3.fromHex("#FFFFFF")),
 			}),
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.80),
-				NumberSequenceKeypoint.new(0.28, 0.96),
-				NumberSequenceKeypoint.new(0.74, 0.995),
-				NumberSequenceKeypoint.new(1.0, 0.89),
+				NumberSequenceKeypoint.new(0.0, 0.86),
+				NumberSequenceKeypoint.new(0.28, 0.97),
+				NumberSequenceKeypoint.new(0.74, 1.0),
+				NumberSequenceKeypoint.new(1.0, 0.93),
 			}),
 		})
 
@@ -1035,6 +1075,32 @@ function NavBar.New(Window, WindUI, Config)
 		}, {
 			surfaceFrostCorner,
 			surfaceFrostGrad,
+		})
+
+		-- Windows 11 Animated Iridescent Glass Oil layer (soft warm gold -> lilac -> airy sky)
+		local oilSheenCorner = New("UICorner", { CornerRadius = initIslandCorner })
+		local oilSheenGrad = New("UIGradient", {
+			Name = "Win11OilGrad",
+			Rotation = 25,
+			Color = WIN11_OIL_COLOR_DARK,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0.0, 0.81),
+				NumberSequenceKeypoint.new(0.36, 0.87),
+				NumberSequenceKeypoint.new(0.70, 0.82),
+				NumberSequenceKeypoint.new(1.0, 0.88),
+			}),
+		})
+		local oilSheen = New("Frame", {
+			Name = "Win11OilSheen",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			Visible = isWin11Style() and liquidOilEnabled,
+			ZIndex = 5,
+		}, {
+			oilSheenCorner,
+			oilSheenGrad,
 		})
 
 		local backdropCorner = New("UICorner", { CornerRadius = initIslandCorner })
@@ -1084,6 +1150,7 @@ function NavBar.New(Window, WindUI, Config)
 		}, {
 			shellCorner,
 			backdropClip,
+			oilSheen,
 			surfaceFrost,
 			innerRim,
 			rimStroke,
@@ -1116,7 +1183,9 @@ function NavBar.New(Window, WindUI, Config)
 			InnerRimStroke = innerRimStroke,
 			SurfaceFrost = surfaceFrost,
 			SurfaceFrostGrad = surfaceFrostGrad,
-			Corners = { shellCorner, backdropCorner, surfaceFrostCorner, innerRimCorner },
+			OilSheen = oilSheen,
+			OilSheenGrad = oilSheenGrad,
+			Corners = { shellCorner, backdropCorner, surfaceFrostCorner, innerRimCorner, oilSheenCorner },
 			TopMeniscus = topMeniscus,
 			BottomLip = bottomLip,
 			OilA = oilA,
@@ -1477,6 +1546,10 @@ function NavBar.New(Window, WindUI, Config)
 		LensOverlay = LensOverlay,
 		ActiveGlassLens = Lens.Root,
 		LensDropShadow = Lens.DropShadow,
+		OilSheen = CenterIsland.OilSheen,
+		OilSheenGrad = CenterIsland.OilSheenGrad,
+		LensOilSheen = Lens.OilSheen,
+		LensOilSheenGrad = Lens.OilSheenGrad,
 		OilSpriteA = OilSpriteA,
 		OilSpriteB = OilSpriteB,
 		LensSpriteA = Lens.SpriteA,
@@ -1745,6 +1818,9 @@ function NavBar.New(Window, WindUI, Config)
 		local win11 = isWin11Style()
 		local dockBg, dockT = resolveGlassDockColors(light)
 
+		local win11OilActive = win11 and liquidOilEnabled
+		local oilColorSeq = light and WIN11_OIL_COLOR_LIGHT or WIN11_OIL_COLOR_DARK
+
 		for _, isl in ipairs(Islands) do
 			isl.Shell.BackgroundColor3 = dockBg
 			isl.Shell.BackgroundTransparency = dockT
@@ -1756,38 +1832,82 @@ function NavBar.New(Window, WindUI, Config)
 					isl.InnerRim.Visible = false
 				end
 				isl.Shadow.ImageTransparency = light and 0.84 or 0.62
-				isl.RimStroke.Thickness = 1
-				isl.RimStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
-				isl.RimStroke.Transparency = light and 0.88 or 0.88
-				isl.RimGrad.Enabled = false
+				if isl.OilSheen then
+					isl.OilSheen.Visible = win11OilActive
+					if win11OilActive and isl.OilSheenGrad then
+						isl.OilSheenGrad.Color = oilColorSeq
+						isl.OilSheenGrad.Transparency = light
+							and NumberSequence.new({
+								NumberSequenceKeypoint.new(0.0, 0.82),
+								NumberSequenceKeypoint.new(0.36, 0.88),
+								NumberSequenceKeypoint.new(0.70, 0.83),
+								NumberSequenceKeypoint.new(1.0, 0.89),
+							})
+							or NumberSequence.new({
+								NumberSequenceKeypoint.new(0.0, 0.81),
+								NumberSequenceKeypoint.new(0.36, 0.87),
+								NumberSequenceKeypoint.new(0.70, 0.82),
+								NumberSequenceKeypoint.new(1.0, 0.88),
+							})
+					end
+				end
+				if win11OilActive then
+					isl.RimStroke.Thickness = 1.15
+					isl.RimStroke.Color = Color3.new(1, 1, 1)
+					isl.RimStroke.Transparency = light and 0.34 or 0.42
+					isl.RimGrad.Enabled = true
+					isl.RimGrad.Color = oilColorSeq
+					isl.RimGrad.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0.0, 0.08),
+						NumberSequenceKeypoint.new(0.35, 0.56),
+						NumberSequenceKeypoint.new(0.68, 0.22),
+						NumberSequenceKeypoint.new(1.0, 0.48),
+					})
+				else
+					isl.RimStroke.Thickness = 1
+					isl.RimStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+					isl.RimStroke.Transparency = light and 0.88 or 0.88
+					isl.RimGrad.Enabled = false
+				end
 			else
+				if isl.OilSheen then
+					isl.OilSheen.Visible = false
+				end
 				isl.SurfaceFrost.Visible = true
 				if isl.InnerRim then
 					isl.InnerRim.Visible = true
-					isl.InnerRimStroke.Color = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#E6F0FF")
-					isl.InnerRimStroke.Transparency = light and 0.54 or 0.82
+					isl.InnerRimStroke.Color = Color3.fromHex("#FFFFFF")
+					isl.InnerRimStroke.Transparency = light and 0.62 or 0.88
 				end
 				isl.RimGrad.Enabled = true
-				isl.RimStroke.Thickness = 1.25
+				isl.RimGrad.Color = MACOS_QUARTZ_RIM_COLOR
+				isl.RimGrad.Rotation = 135
+				isl.RimGrad.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0.0, 0.10),
+					NumberSequenceKeypoint.new(0.36, 0.70),
+					NumberSequenceKeypoint.new(0.72, 0.82),
+					NumberSequenceKeypoint.new(1.0, 0.28),
+				})
+				isl.RimStroke.Thickness = 1.15
 				if light then
 					isl.Shadow.ImageTransparency = 0.78
-					isl.RimStroke.Color = Color3.fromHex("#FFFFFF")
-					isl.RimStroke.Transparency = 0.16
+					isl.RimStroke.Color = Color3.fromHex("#D2D8E4")
+					isl.RimStroke.Transparency = 0.24
 					isl.SurfaceFrostGrad.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0.0, 0.56),
-						NumberSequenceKeypoint.new(0.30, 0.88),
-						NumberSequenceKeypoint.new(0.75, 0.98),
-						NumberSequenceKeypoint.new(1.0, 0.82),
+						NumberSequenceKeypoint.new(0.0, 0.68),
+						NumberSequenceKeypoint.new(0.30, 0.92),
+						NumberSequenceKeypoint.new(0.75, 0.99),
+						NumberSequenceKeypoint.new(1.0, 0.88),
 					})
 				else
-					isl.Shadow.ImageTransparency = 0.52
+					isl.Shadow.ImageTransparency = 0.54
 					isl.RimStroke.Color = Color3.new(1, 1, 1)
-					isl.RimStroke.Transparency = 0.30
+					isl.RimStroke.Transparency = 0.36
 					isl.SurfaceFrostGrad.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0.0, 0.80),
-						NumberSequenceKeypoint.new(0.28, 0.96),
-						NumberSequenceKeypoint.new(0.74, 0.995),
-						NumberSequenceKeypoint.new(1.0, 0.89),
+						NumberSequenceKeypoint.new(0.0, 0.86),
+						NumberSequenceKeypoint.new(0.28, 0.97),
+						NumberSequenceKeypoint.new(0.74, 1.0),
+						NumberSequenceKeypoint.new(1.0, 0.93),
 					})
 				end
 			end
@@ -1795,6 +1915,25 @@ function NavBar.New(Window, WindUI, Config)
 
 		if Lens.DomeSheen then
 			Lens.DomeSheen.Visible = not win11
+		end
+		if Lens.OilSheen then
+			Lens.OilSheen.Visible = win11OilActive
+			if win11OilActive and Lens.OilSheenGrad then
+				Lens.OilSheenGrad.Color = oilColorSeq
+				Lens.OilSheenGrad.Transparency = light
+					and NumberSequence.new({
+						NumberSequenceKeypoint.new(0.0, 0.82),
+						NumberSequenceKeypoint.new(0.36, 0.89),
+						NumberSequenceKeypoint.new(0.70, 0.84),
+						NumberSequenceKeypoint.new(1.0, 0.90),
+					})
+					or NumberSequence.new({
+						NumberSequenceKeypoint.new(0.0, 0.78),
+						NumberSequenceKeypoint.new(0.36, 0.86),
+						NumberSequenceKeypoint.new(0.70, 0.79),
+						NumberSequenceKeypoint.new(1.0, 0.87),
+					})
+			end
 		end
 		if Lens.Win11AccentBar then
 			Lens.Win11AccentBar.Visible = win11
@@ -1805,23 +1944,35 @@ function NavBar.New(Window, WindUI, Config)
 
 		if win11 then
 			Lens.BaseGradient.Enabled = false
-			Lens.RimGradient.Enabled = false
 			Lens.PrismaticStroke.Transparency = 1
 			Lens.RimStroke.Enabled = true
-			Lens.RimStroke.Thickness = 1
+			if win11OilActive then
+				Lens.RimGradient.Enabled = true
+				Lens.RimGradient.Color = oilColorSeq
+				Lens.RimGradient.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0.0, 0.06),
+					NumberSequenceKeypoint.new(0.36, 0.54),
+					NumberSequenceKeypoint.new(0.70, 0.18),
+					NumberSequenceKeypoint.new(1.0, 0.44),
+				})
+				Lens.RimStroke.Thickness = 1.1
+				Lens.RimStroke.Color = Color3.new(1, 1, 1)
+				Lens.RimStroke.Transparency = light and 0.32 or 0.44
+			else
+				Lens.RimGradient.Enabled = false
+				Lens.RimStroke.Thickness = 1
+				Lens.RimStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+				Lens.RimStroke.Transparency = 0.90
+			end
 			if light then
 				Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
 				Lens.Root.BackgroundTransparency = 0.14
-				Lens.RimStroke.Color = Color3.fromHex("#000000")
-				Lens.RimStroke.Transparency = 0.90
 				if Lens.Occluder then
 					Lens.Occluder.BackgroundColor3 = Color3.fromHex("#FFFFFF")
 				end
 			else
 				Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
 				Lens.Root.BackgroundTransparency = 0.90
-				Lens.RimStroke.Color = Color3.fromHex("#FFFFFF")
-				Lens.RimStroke.Transparency = 0.90
 				if Lens.Occluder then
 					Lens.Occluder.BackgroundColor3 = Color3.fromHex("#2C2C2C")
 				end
@@ -1829,25 +1980,27 @@ function NavBar.New(Window, WindUI, Config)
 		elseif light then
 			Lens.BaseGradient.Enabled = true
 			Lens.RimGradient.Enabled = true
-			Lens.RimStroke.Thickness = 1.25
-			Lens.Root.BackgroundColor3 = Color3.fromHex("#F8FAFF")
-			Lens.Root.BackgroundTransparency = 0.22
+			Lens.RimGradient.Color = MACOS_QUARTZ_RIM_COLOR
+			Lens.RimGradient.Rotation = 135
+			Lens.RimStroke.Thickness = 1.15
+			Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+			Lens.Root.BackgroundTransparency = 0.16
 			Lens.BaseGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.22),
-				NumberSequenceKeypoint.new(0.50, 0.56),
-				NumberSequenceKeypoint.new(1.0, 0.28),
+				NumberSequenceKeypoint.new(0.0, 0.28),
+				NumberSequenceKeypoint.new(0.50, 0.58),
+				NumberSequenceKeypoint.new(1.0, 0.34),
 			})
-			Lens.RimStroke.Color = Color3.fromHex("#C8D4EA")
+			Lens.RimStroke.Color = Color3.fromHex("#D2D8E4")
 			if Lens.PrismaticStroke.Transparency >= 0.96 then
 				Lens.RimStroke.Enabled = true
-				Lens.RimStroke.Transparency = 0.18
+				Lens.RimStroke.Transparency = 0.24
 			end
 			if Lens.DomeSheenGrad then
 				Lens.DomeSheenGrad.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0.0, 0.44),
-					NumberSequenceKeypoint.new(0.30, 0.88),
+					NumberSequenceKeypoint.new(0.0, 0.56),
+					NumberSequenceKeypoint.new(0.30, 0.90),
 					NumberSequenceKeypoint.new(0.76, 1.0),
-					NumberSequenceKeypoint.new(1.0, 0.78),
+					NumberSequenceKeypoint.new(1.0, 0.84),
 				})
 			end
 			if Lens.Occluder then
@@ -1856,29 +2009,31 @@ function NavBar.New(Window, WindUI, Config)
 		else
 			Lens.BaseGradient.Enabled = true
 			Lens.RimGradient.Enabled = true
-			Lens.RimStroke.Thickness = 1.25
+			Lens.RimGradient.Color = MACOS_QUARTZ_RIM_COLOR
+			Lens.RimGradient.Rotation = 135
+			Lens.RimStroke.Thickness = 1.15
 			Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
-			Lens.Root.BackgroundTransparency = 0.28
+			Lens.Root.BackgroundTransparency = 0.34
 			Lens.BaseGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.74),
+				NumberSequenceKeypoint.new(0.0, 0.78),
 				NumberSequenceKeypoint.new(0.50, 0.94),
-				NumberSequenceKeypoint.new(1.0, 0.80),
+				NumberSequenceKeypoint.new(1.0, 0.84),
 			})
 			Lens.RimStroke.Color = Color3.new(1, 1, 1)
 			if Lens.PrismaticStroke.Transparency >= 0.96 then
 				Lens.RimStroke.Enabled = true
-				Lens.RimStroke.Transparency = 0.22
+				Lens.RimStroke.Transparency = 0.34
 			end
 			if Lens.DomeSheenGrad then
 				Lens.DomeSheenGrad.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0.0, 0.66),
-					NumberSequenceKeypoint.new(0.28, 0.94),
+					NumberSequenceKeypoint.new(0.0, 0.78),
+					NumberSequenceKeypoint.new(0.28, 0.95),
 					NumberSequenceKeypoint.new(0.76, 1.0),
-					NumberSequenceKeypoint.new(1.0, 0.84),
+					NumberSequenceKeypoint.new(1.0, 0.90),
 				})
 			end
 			if Lens.Occluder then
-				Lens.Occluder.BackgroundColor3 = dockBg:Lerp(Color3.fromHex("#1F2536"), 0.35)
+				Lens.Occluder.BackgroundColor3 = dockBg:Lerp(Color3.fromHex("#1B1C21"), 0.35)
 			end
 		end
 
@@ -2288,7 +2443,9 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.DropShadow.ImageTransparency = shadowTarget
 			Lens.PrismaticStroke.Transparency = 1
 			Lens.RimStroke.Enabled = true
-			Lens.RimStroke.Transparency = isWin11Style() and 0.90 or (isLightTheme() and 0.18 or 0.22)
+			Lens.RimStroke.Transparency = isWin11Style()
+				and (liquidOilEnabled and (isLightTheme() and 0.32 or 0.44) or 0.90)
+				or (isLightTheme() and 0.24 or 0.34)
 			Lens.Scale.Scale = 1
 			if syncLensGlideOcclusion then
 				syncLensGlideOcclusion(false)
@@ -3926,7 +4083,7 @@ function NavBar.New(Window, WindUI, Config)
 		if isWin11Style() then
 			Lens.PrismaticStroke.Transparency = 1
 			Lens.RimStroke.Enabled = true
-			Lens.RimStroke.Transparency = 0.90
+			Lens.RimStroke.Transparency = liquidOilEnabled and (isLightTheme() and 0.32 or 0.44) or 0.90
 			return
 		end
 		Lens.PrismaticStroke.Transparency = prismT
@@ -3935,9 +4092,11 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.RimStroke.Transparency = 1
 		else
 			Lens.RimStroke.Enabled = true
-			Lens.RimStroke.Transparency = isLightTheme() and 0.18 or math.clamp(0.24 - (bulgeAmt or 0) * 0.10, 0.12, 0.34)
+			Lens.RimStroke.Transparency = isLightTheme() and 0.24 or math.clamp(0.34 - (bulgeAmt or 0) * 0.10, 0.20, 0.40)
 		end
 	end
+
+	local oilPhaseDeg = 25
 
 	track(RunService.RenderStepped, function(rawDt)
 		if Nav.Destroyed or not BarFrame.Visible or Window.WorkspaceSuspended then
@@ -3950,6 +4109,32 @@ function NavBar.New(Window, WindUI, Config)
 			local st = pointerInput.UserInputState
 			if st == Enum.UserInputState.End or st == Enum.UserInputState.Cancel then
 				finishPointerRelease(pointerInput, st == Enum.UserInputState.Cancel)
+			end
+		end
+
+		-- Continuous smooth pearlescent Glass Oil wave for Windows 11 NewForm NavBar (runs even when lens is settled!)
+		local oilDt = math.clamp(rawDt or (1 / 60), 0.001, 0.08)
+		if isWin11Style() and liquidOilEnabled then
+			oilPhaseDeg = (oilPhaseDeg + oilDt * 26) % 360
+			local rad = math.rad(oilPhaseDeg)
+			local driftX = math.sin(rad) * 0.16
+			local driftY = math.cos(rad * 0.7) * 0.08
+			for idx, isl in ipairs(Islands) do
+				local ang = (oilPhaseDeg + (idx - 1) * 42) % 360
+				if isl.OilSheenGrad then
+					isl.OilSheenGrad.Rotation = ang
+					isl.OilSheenGrad.Offset = Vector2.new(driftX, driftY)
+				end
+				if isl.RimGrad and isl.RimGrad.Enabled then
+					isl.RimGrad.Rotation = (ang + 35) % 360
+				end
+			end
+			if Lens.OilSheenGrad then
+				Lens.OilSheenGrad.Rotation = (oilPhaseDeg + 20) % 360
+				Lens.OilSheenGrad.Offset = Vector2.new(-driftX * 0.8, driftY)
+			end
+			if Lens.RimGradient and Lens.RimGradient.Enabled then
+				Lens.RimGradient.Rotation = (oilPhaseDeg + 55) % 360
 			end
 		end
 
@@ -4072,8 +4257,10 @@ function NavBar.New(Window, WindUI, Config)
 		end
 
 		-- Specular Fresnel rim & prismatic dispersion response (strictly mutually exclusive: max 1 active stroke!)
-		local tiltDeg = 124 + math.clamp(lensVX / 42, -16, 16)
-		Lens.RimGradient.Rotation = tiltDeg
+		if not win11 then
+			local tiltDeg = 124 + math.clamp(lensVX / 42, -16, 16)
+			Lens.RimGradient.Rotation = tiltDeg
+		end
 		local prismT = math.clamp(1.0 - (lensBulge * 0.58 + velNorm * 0.25), 0.28, 1.0)
 		applyExclusiveLensRim(prismT, lensBulge)
 	end)
@@ -4383,6 +4570,7 @@ function NavBar.New(Window, WindUI, Config)
 	function Nav:SetLiquidOil(enabled)
 		liquidOilEnabled = enabled and true or false
 		Nav.LiquidOil = liquidOilEnabled
+		applyLiquidTheme()
 	end
 
 	function Nav:SetOrbsExpanded(leftExp, rightExp, animate)

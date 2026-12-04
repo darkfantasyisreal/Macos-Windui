@@ -123,40 +123,48 @@ local function syncTabVisual(tabObj, animate)
 					end
 				end
 			else
-				-- macOS 26 Tahoe Liquid Glass Active Capsule (135° Fresnel specular rim + translucent dome sheen)
+				-- Clean macOS Liquid Glass Active Pill (pure neutral quartz refraction — zero muddy slate / zero neon glow)
 				if glassSheen then
 					glassSheen.Visible = true
+					local sheenGrad = glassSheen:FindFirstChildOfClass("UIGradient")
+					if sheenGrad then
+						sheenGrad.Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, light and 0.84 or 0.89),
+							NumberSequenceKeypoint.new(0.34, light and 0.96 or 0.97),
+							NumberSequenceKeypoint.new(1, 1),
+						})
+					end
 				end
 				if glassGrad then
 					glassGrad.Enabled = true
 					glassGrad.Color = light
 						and ColorSequence.new({
 							ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
-							ColorSequenceKeypoint.new(0.6, Color3.fromHex("#F5F8FF")),
-							ColorSequenceKeypoint.new(1, Color3.fromHex("#E6EEFC")),
+							ColorSequenceKeypoint.new(0.55, Color3.fromHex("#FAFBFD")),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#F4F6FA")),
 						})
 						or ColorSequence.new({
 							ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
-							ColorSequenceKeypoint.new(0.55, Color3.fromHex("#DDE7FF")),
-							ColorSequenceKeypoint.new(1, Color3.fromHex("#B6C8F0")),
+							ColorSequenceKeypoint.new(0.55, Color3.fromHex("#F4F5F8")),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#ECEEF2")),
 						})
 				end
 				if glassStrokeGrad then
 					glassStrokeGrad.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, light and 0.04 or 0.06),
-						NumberSequenceKeypoint.new(0.32, light and 0.42 or 0.56),
-						NumberSequenceKeypoint.new(0.66, light and 0.50 or 0.68),
-						NumberSequenceKeypoint.new(1, light and 0.14 or 0.16),
+						NumberSequenceKeypoint.new(0, light and 0.12 or 0.08),
+						NumberSequenceKeypoint.new(0.38, light and 0.48 or 0.76),
+						NumberSequenceKeypoint.new(0.72, light and 0.56 or 0.84),
+						NumberSequenceKeypoint.new(1, light and 0.24 or 0.32),
 					})
 				end
-				local bgCol = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#3B445B")
-				local bgT = light and 0.14 or 0.28
-				local stCol = light and Color3.fromHex("#B8C6DE") or Color3.fromHex("#FFFFFF")
-				local stT = light and 0.18 or 0.48
+				local bgCol = Color3.fromHex("#FFFFFF")
+				local bgT = light and 0.12 or 0.89
+				local stCol = light and Color3.fromHex("#D2D8E4") or Color3.fromHex("#FFFFFF")
+				local stT = light and 0.28 or 0.74
 				glassFill.BackgroundColor3 = bgCol
 				if glassStroke then
 					glassStroke.Color = stCol
-					glassStroke.Thickness = 1.1
+					glassStroke.Thickness = 1
 				end
 				if dur > 0 then
 					Creator.Tween(glassFill, dur, { BackgroundTransparency = bgT }):Play()
@@ -179,8 +187,8 @@ local function syncTabVisual(tabObj, animate)
 				glassGrad.Enabled = false
 			end
 			local bgCol = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
-			local bgT = isWin11 and (light and 0.965 or 0.95) or (light and 0.94 or 0.90)
-			local stT = isWin11 and 1 or (light and 0.88 or 0.86)
+			local bgT = isWin11 and (light and 0.965 or 0.95) or (light and 0.955 or 0.94)
+			local stT = 1
 			glassFill.BackgroundColor3 = bgCol
 			if glassStroke then
 				glassStroke.Color = bgCol
@@ -212,7 +220,7 @@ local function syncTabVisual(tabObj, animate)
 	-- Sync active icon accent color across MacOS & Windows 11
 	if isActive and tabObj.UIElements.Icon and not tabObj.IconColor then
 		local icoCol = isWin11 and (light and Color3.fromHex("#0067C0") or Color3.fromHex("#60CDFF"))
-			or (Creator.GetThemeProperty and Creator.GetThemeProperty("TabIconActive", Creator.Theme))
+			or (light and Color3.fromHex("#007AFF") or Color3.fromHex("#3B9EFF"))
 		if icoCol and typeof(icoCol) == "Color3" then
 			tabObj.UIElements.Icon.ImageLabel.ImageColor3 = icoCol
 		end
@@ -289,7 +297,7 @@ function TabModule.New(Config, UIScale)
 	})
 	local TabGlassStroke = New("UIStroke", {
 		Name = "LiquidGlassStroke",
-		Thickness = 1.1,
+		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.fromHex("#FFFFFF"),
 		Transparency = 1,
@@ -317,8 +325,8 @@ function TabModule.New(Config, UIScale)
 		New("UIGradient", {
 			Rotation = 90,
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.80),
-				NumberSequenceKeypoint.new(0.38, 0.96),
+				NumberSequenceKeypoint.new(0, 0.89),
+				NumberSequenceKeypoint.new(0.34, 0.97),
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 		}),
@@ -326,7 +334,7 @@ function TabModule.New(Config, UIScale)
 	local LiquidGlassTabFill = New("Frame", {
 		Name = "LiquidGlassTabFill",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromHex("#3B445B"),
+		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
