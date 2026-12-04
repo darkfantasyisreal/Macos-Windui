@@ -127,15 +127,7 @@ return {
 							Window.CurrentConfig.Elements[el.Flag] = nil
 						end
 					end
-					local mode = Window and Window.LayoutMode
-					if
-						(mode ~= "Tahoe" and (Window.NewElements or mode == "NewForm"))
-						or tbl.Linked == true
-						or el.Linked == true
-						or (mode == "Tahoe" and hasLinkedElements(tbl.Elements, tbl))
-					then
-						tbl:UpdateAllElementShapes(tbl)
-					end
+					tbl:UpdateAllElementShapes(tbl)
 				end
 
 				local frame
@@ -198,10 +190,7 @@ return {
 					table.insert(Tab.Elements, content)
 				end
 
-				local mode = Window and Window.LayoutMode
-				if (mode ~= "Tahoe" and (Window.NewElements or mode == "NewForm")) or tbl.Linked == true or config.Linked == true then
-					tbl:UpdateAllElementShapes(tbl)
-				end
+				tbl:UpdateAllElementShapes(tbl)
 
 				if OnElementCreateFunction then
 					OnElementCreateFunction(content, tbl.Elements)

@@ -73,6 +73,7 @@ function Element:New(Config)
 	end
 
 	local disconnectLayout = nil
+	local disconnectStyle = nil
 	local destroyed = false
 
 	function Code:Destroy()
@@ -83,6 +84,10 @@ function Element:New(Config)
 		if disconnectLayout then
 			disconnectLayout()
 			disconnectLayout = nil
+		end
+		if disconnectStyle then
+			disconnectStyle()
+			disconnectStyle = nil
 		end
 		if CodeElement and CodeElement.CodeFrame then
 			CodeElement.CodeFrame:Destroy()
@@ -106,63 +111,54 @@ function Element:New(Config)
 				end
 			end
 		end
-		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
-		if mode == "Tahoe" and not isLinked() then
-			if CodeElement.CodeFrameModule then
-				CodeElement.CodeFrameModule:SetType("Squircle")
-			end
-			if CodeElement.OutlineFrameModule then
-				CodeElement.OutlineFrameModule:SetType("SquircleOutline")
-			end
-			if CodeElement.TopbarFrameModule then
-				CodeElement.TopbarFrameModule:SetType("Squircle-TL-TR")
-			end
-			return
+
+		local cardR = (Config.Window and Config.Window.ElementsRadius)
+			or ((Config.Window and Config.Window.IsWindows11) and 6 or 12)
+		if CodeElement.CodeFrameModule and CodeElement.CodeFrameModule.SetRadius then
+			CodeElement.CodeFrameModule:SetRadius(cardR)
+		end
+		if CodeElement.OutlineFrameModule and CodeElement.OutlineFrameModule.SetRadius then
+			CodeElement.OutlineFrameModule:SetRadius(cardR)
+		end
+		if CodeElement.TopbarFrameModule and CodeElement.TopbarFrameModule.SetRadius then
+			CodeElement.TopbarFrameModule:SetRadius(cardR)
 		end
 
-		if Config.Window.NewElements or mode == "NewForm" or (mode == "Tahoe" and isLinked()) then
-			local newShape = Creator:GetElementPosition(
-				Tab.Elements,
-				Code.Index,
-				Config.ParentType == "HStack" or Config.ParentType == "Group",
-				mode == "Tahoe"
-			)
+		local newShape = Creator:GetElementPosition(
+			Tab.Elements,
+			Code.Index,
+			Config.ParentType == "HStack" or Config.ParentType == "Group"
+		)
 
-			if newShape and CodeElement.CodeFrameModule then
-				CodeElement.CodeFrameModule:SetType(newShape)
-				if CodeElement.TopbarFrameModule then
-					local topbarShape = "Square"
-					if newShape == "Squircle" or newShape == "Squircle-TL-TR" then
-						topbarShape = "Squircle-TL-TR"
-					elseif newShape == "SquircleH" or newShape == "SquircleH-TL-TR" then
-						topbarShape = "SquircleH-TL-TR"
-					end
-					CodeElement.TopbarFrameModule:SetType(topbarShape)
-				end
-			end
-		else
-			if CodeElement.CodeFrameModule then
-				CodeElement.CodeFrameModule:SetType("Squircle")
-			end
-			if CodeElement.OutlineFrameModule then
-				CodeElement.OutlineFrameModule:SetType("SquircleOutline")
-			end
+		if newShape and CodeElement.CodeFrameModule then
+			CodeElement.CodeFrameModule:SetType(newShape)
 			if CodeElement.TopbarFrameModule then
-				CodeElement.TopbarFrameModule:SetType("Squircle-TL-TR")
+				local topbarShape = "Square"
+				if newShape == "Squircle" or newShape == "Squircle-TL-TR" then
+					topbarShape = "Squircle-TL-TR"
+				elseif newShape == "SquircleH" or newShape == "SquircleH-TL-TR" then
+					topbarShape = "SquircleH-TL-TR"
+				end
+				CodeElement.TopbarFrameModule:SetType(topbarShape)
 			end
 		end
 	end
 
+	local function refreshCodeShape()
+		if destroyed then
+			return
+		end
+		local targetTab = Config.ParentTable or Config.Tab
+		if targetTab and targetTab.Elements and Code then
+			Code.UpdateShape(targetTab)
+		end
+	end
+
 	if Config.Window and Config.Window.OnLayoutModeChanged then
-		disconnectLayout = Config.Window:OnLayoutModeChanged(function()
-			if destroyed then
-				return
-			end
-			local targetTab = Config.ParentTable or Config.Tab
-			if targetTab and targetTab.Elements and Code then
-				Code.UpdateShape(targetTab)
-			end
-		end)
+		disconnectLayout = Config.Window:OnLayoutModeChanged(refreshCodeShape)
+	end
+	if Config.Window and Config.Window.OnStyleChanged then
+		disconnectStyle = Config.Window:OnStyleChanged(refreshCodeShape)
 	end
 
 	if CodeElement and CodeElement.CodeFrame and CodeElement.CodeFrame.Destroying then
@@ -170,6 +166,10 @@ function Element:New(Config)
 			if disconnectLayout then
 				disconnectLayout()
 				disconnectLayout = nil
+			end
+			if disconnectStyle then
+				disconnectStyle()
+				disconnectStyle = nil
 			end
 		end)
 	end

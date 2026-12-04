@@ -134,7 +134,9 @@ end
 -- ============================================================================
 -- Unclipped Convex Magnifying Liquid Glass Active Lens
 -- ============================================================================
-local function buildActiveLensUI()
+local function buildActiveLensUI(initialWin11)
+	local initCorner = initialWin11 and UDim.new(0, 6) or UDim.new(1, 0)
+
 	local LensDropShadow = New("ImageLabel", {
 		Name = "LiquidLensShadow",
 		Size = UDim2.fromOffset(88, LENS_HEIGHT + 12),
@@ -153,48 +155,92 @@ local function buildActiveLensUI()
 	local LensScale = New("UIScale", { Scale = 1 })
 
 	local LensRimGradient = New("UIGradient", {
-		Rotation = 124,
+		Rotation = 135,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-			ColorSequenceKeypoint.new(0.46, Color3.fromHex("#A8B4C8")),
-			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#EEF4FF")),
+			ColorSequenceKeypoint.new(0.46, Color3.fromHex("#B2C2DC")),
+			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F0F6FF")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0.0, 0.08),
-			NumberSequenceKeypoint.new(0.48, 0.72),
-			NumberSequenceKeypoint.new(1.0, 0.28),
+			NumberSequenceKeypoint.new(0.0, 0.04),
+			NumberSequenceKeypoint.new(0.32, 0.62),
+			NumberSequenceKeypoint.new(0.68, 0.72),
+			NumberSequenceKeypoint.new(1.0, 0.16),
 		}),
 	})
 
 	local LensRimStroke = New("UIStroke", {
 		Name = "LiquidLensStroke",
-		Thickness = 1,
+		Thickness = 1.25,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.new(1, 1, 1),
-		Transparency = 0.34,
+		Transparency = 0.24,
 	}, {
 		LensRimGradient,
 	})
 
-	-- Crystal-clear center with subtle top/bottom Fresnel sheen (never milky!)
+	-- Crystal-clear center with curved optical dome luminance (never milky, zero flat meniscus bars!)
 	local LensBaseGradient = New("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-			ColorSequenceKeypoint.new(0.50, Color3.fromHex("#E6ECF8")),
-			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F8FAFF")),
+			ColorSequenceKeypoint.new(0.50, Color3.fromHex("#E8F0FF")),
+			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#F8FBFF")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0.0, 0.68),
-			NumberSequenceKeypoint.new(0.48, 0.86),
-			NumberSequenceKeypoint.new(1.0, 0.74),
+			NumberSequenceKeypoint.new(0.0, 0.58),
+			NumberSequenceKeypoint.new(0.48, 0.88),
+			NumberSequenceKeypoint.new(1.0, 0.68),
 		}),
 	})
 
-	-- Prismatic Snell rim dispersion halo visible during high-velocity bulge/glide
+	-- Curved spherical Liquid Glass dome specular overlay (clips cleanly to pill/rounded corner radius)
+	local LensDomeCorner = New("UICorner", { CornerRadius = initCorner })
+	local LensDomeSheenGrad = New("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
+			ColorSequenceKeypoint.new(0.5, Color3.fromHex("#EAF2FF")),
+			ColorSequenceKeypoint.new(1.0, Color3.fromHex("#FFFFFF")),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0.0, 0.68),
+			NumberSequenceKeypoint.new(0.28, 0.94),
+			NumberSequenceKeypoint.new(0.76, 1.0),
+			NumberSequenceKeypoint.new(1.0, 0.84),
+		}),
+	})
+	local LensDomeSheen = New("Frame", {
+		Name = "LensDomeSheen",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Visible = not initialWin11,
+		ZIndex = 20,
+	}, {
+		LensDomeCorner,
+		LensDomeSheenGrad,
+	})
+
+	-- Signature Windows 11 Taskbar Active Accent Pill (16×3px centered bottom / 3×16px outer edge when vertical)
+	local Win11TaskbarAccentBar = New("Frame", {
+		Name = "Win11TaskbarAccentBar",
+		Size = UDim2.fromOffset(16, 3),
+		Position = UDim2.new(0.5, 0, 1, -2),
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = Color3.fromHex("#60CDFF"),
+		BorderSizePixel = 0,
+		Visible = initialWin11 == true,
+		ZIndex = 22,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+	})
+
+	-- Prismatic Snell rim dispersion halo visible during high-velocity Liquid Glass bulge/glide
 	local PrismaticStroke = New("UIStroke", {
 		Name = "PrismaticDispersionRim",
-		Thickness = 1.4,
+		Thickness = 1.45,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.new(1, 1, 1),
 		Transparency = 1,
@@ -207,55 +253,27 @@ local function buildActiveLensUI()
 				ColorSequenceKeypoint.new(1.0, Color3.fromHex("#C8B6FF")),
 			}),
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.30),
-				NumberSequenceKeypoint.new(0.50, 0.85),
-				NumberSequenceKeypoint.new(1.0, 0.35),
+				NumberSequenceKeypoint.new(0.0, 0.24),
+				NumberSequenceKeypoint.new(0.50, 0.82),
+				NumberSequenceKeypoint.new(1.0, 0.30),
 			}),
 		}),
 	})
 
+	-- Retired flat horizontal lines kept hidden for backward compatibility
 	local LensTopMeniscus = New("Frame", {
 		Name = "TopMeniscus",
-		Size = UDim2.new(1, -16, 0, 1),
-		Position = UDim2.new(0.5, 0, 0, 1),
-		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.22,
-		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(0, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
 		ZIndex = 21,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		New("UIGradient", {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 1),
-				NumberSequenceKeypoint.new(0.18, 0.15),
-				NumberSequenceKeypoint.new(0.50, 0.0),
-				NumberSequenceKeypoint.new(0.82, 0.15),
-				NumberSequenceKeypoint.new(1.0, 1),
-			}),
-		}),
 	})
-
 	local LensBottomCaustic = New("Frame", {
 		Name = "BottomCaustic",
-		Size = UDim2.new(1, -18, 0, 1),
-		Position = UDim2.new(0.5, 0, 1, -1),
-		AnchorPoint = Vector2.new(0.5, 1),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.56,
-		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(0, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
 		ZIndex = 21,
-	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		New("UIGradient", {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 1),
-				NumberSequenceKeypoint.new(0.24, 0.42),
-				NumberSequenceKeypoint.new(0.50, 0.12),
-				NumberSequenceKeypoint.new(0.76, 0.42),
-				NumberSequenceKeypoint.new(1.0, 1),
-			}),
-		}),
 	})
 
 	-- Inner pill-clipped refraction viewport: magnifies both blurred underlying GUI & Tab labels!
@@ -271,6 +289,7 @@ local function buildActiveLensUI()
 		MagnifiedTabScale,
 	})
 
+	local OccluderCorner = New("UICorner", { CornerRadius = initCorner })
 	local LensBackdropOccluder = New("Frame", {
 		Name = "LensBackdropOccluder",
 		Size = UDim2.fromScale(1, 1),
@@ -279,9 +298,10 @@ local function buildActiveLensUI()
 		BorderSizePixel = 0,
 		ZIndex = 13,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		OccluderCorner,
 	})
 
+	local BackdropCorner = New("UICorner", { CornerRadius = initCorner })
 	local LensBackdropHost = New("Frame", {
 		Name = "LensBackdropRefractor",
 		Size = UDim2.fromScale(1, 1),
@@ -291,9 +311,10 @@ local function buildActiveLensUI()
 		Visible = false,
 		ZIndex = 14,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		BackdropCorner,
 	})
 
+	local PrismaticCorner = New("UICorner", { CornerRadius = initCorner })
 	local PrismaticRing = New("Frame", {
 		Name = "PrismaticRing",
 		Size = UDim2.fromScale(1, 1),
@@ -302,10 +323,11 @@ local function buildActiveLensUI()
 		BorderSizePixel = 0,
 		ZIndex = 19,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		PrismaticCorner,
 		PrismaticStroke,
 	})
 
+	local ClipCorner = New("UICorner", { CornerRadius = initCorner })
 	local LensMagnifierClip = New("Frame", {
 		Name = "LensMagnifierClip",
 		Size = UDim2.new(1, -4, 1, -4),
@@ -314,7 +336,7 @@ local function buildActiveLensUI()
 		ClipsDescendants = true,
 		ZIndex = 13,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		ClipCorner,
 		LensBackdropOccluder,
 		LensBackdropHost,
 		MagnifiedTabRow,
@@ -324,6 +346,7 @@ local function buildActiveLensUI()
 	local LensSpriteA = New("ImageLabel", { Name = "LiquidGlassSpriteA", BackgroundTransparency = 1, ImageTransparency = 1, Visible = false })
 	local LensSpriteB = New("ImageLabel", { Name = "LiquidGlassSpriteB", BackgroundTransparency = 1, ImageTransparency = 1, Visible = false })
 
+	local RootCorner = New("UICorner", { CornerRadius = initCorner })
 	local ActiveGlassLens = New("Frame", {
 		Name = "ActiveLiquidGlassLens",
 		Size = UDim2.fromOffset(78, LENS_HEIGHT),
@@ -337,11 +360,13 @@ local function buildActiveLensUI()
 		ZIndex = 12,
 	}, {
 		LensScale,
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		RootCorner,
 		LensBaseGradient,
 		LensRimStroke,
 		PrismaticRing,
 		LensMagnifierClip,
+		LensDomeSheen,
+		Win11TaskbarAccentBar,
 		LensTopMeniscus,
 		LensBottomCaustic,
 		LensSpriteA,
@@ -355,6 +380,10 @@ local function buildActiveLensUI()
 		RimStroke = LensRimStroke,
 		PrismaticStroke = PrismaticStroke,
 		BaseGradient = LensBaseGradient,
+		DomeSheen = LensDomeSheen,
+		DomeSheenGrad = LensDomeSheenGrad,
+		Win11AccentBar = Win11TaskbarAccentBar,
+		Corners = { RootCorner, ClipCorner, OccluderCorner, BackdropCorner, PrismaticCorner, LensDomeCorner },
 		TopMeniscus = LensTopMeniscus,
 		BottomCaustic = LensBottomCaustic,
 		MagnifierClip = LensMagnifierClip,
@@ -769,8 +798,11 @@ function NavBar.New(Window, WindUI, Config)
 		Config.Position or Config.Edge or (Window and Window.NavBarPosition) or "Bottom"
 	)
 
+	local initialWin11 = Window and Window.IsWindows11 == true
+
 	local Nav = {
 		Enabled = false,
+		Style = initialWin11 and "Windows11" or "MacOS",
 		WindowVisible = true,
 		LibraryHidden = false,
 		UserHidden = false,
@@ -785,6 +817,10 @@ function NavBar.New(Window, WindUI, Config)
 		RightExpanded = false,
 		UIElements = {},
 	}
+
+	local function isWin11Style()
+		return Nav.Style == "Windows11"
+	end
 
 	local function isVertical()
 		return Nav.Position == "Left" or Nav.Position == "Right"
@@ -813,13 +849,18 @@ function NavBar.New(Window, WindUI, Config)
 	end
 
 	local function resolveGlassDockColors(light)
-		-- Deep smoked crystal charcoal (Dark) & neutral luminous quartz (Light) without cool blue cast!
-		local glassT = baseGlassTransparency ~= nil and baseGlassTransparency or (light and 0.16 or 0.18)
-		local baseCol = light and Color3.fromHex("#F5F6FA") or Color3.fromHex("#161820")
+		if isWin11Style() then
+			local winT = baseGlassTransparency ~= nil and baseGlassTransparency or (light and 0.10 or 0.14)
+			local winCol = light and Color3.fromHex("#F3F3F3") or Color3.fromHex("#1F1F1F")
+			return winCol, winT
+		end
+		-- True Apple Liquid Glass crystal translucency (lets Vogel Disk blur & scene refract right through!)
+		local glassT = baseGlassTransparency ~= nil and baseGlassTransparency or (light and 0.22 or 0.26)
+		local baseCol = light and Color3.fromHex("#F6F8FD") or Color3.fromHex("#161923")
 		if Creator.GetThemeProperty and Creator.Theme then
 			local wb = Creator.GetThemeProperty("WindowBackground", Creator.Theme)
 			if typeof(wb) == "Color3" then
-				baseCol = baseCol:Lerp(wb, light and 0.18 or 0.32)
+				baseCol = baseCol:Lerp(wb, light and 0.14 or 0.24)
 			end
 		end
 		return baseCol, glassT
@@ -846,9 +887,11 @@ function NavBar.New(Window, WindUI, Config)
 		return obj
 	end
 
+	local actionBtnCorners = {}
 	local function makeRoundActionBtn(name, iconName, iconSize, widthPx, heightPx, order)
 		local iconObj = createIconFrame(iconName, "NavBar_" .. name, iconSize, "Icon")
 		local scaleObj = New("UIScale", { Scale = 1 })
+		local btnCorner = New("UICorner", { CornerRadius = isWin11Style() and UDim.new(0, 6) or UDim.new(1, 0) })
 		local btnStroke = New("UIStroke", {
 			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -868,10 +911,11 @@ function NavBar.New(Window, WindUI, Config)
 			LayoutOrder = order,
 		}, {
 			scaleObj,
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			btnCorner,
 			btnStroke,
 			iconObj,
 		})
+		table.insert(actionBtnCorners, btnCorner)
 
 		track(btn.MouseButton1Down, function()
 			Tween(scaleObj, 0.08, { Scale = 0.88 }):Play()
@@ -884,11 +928,13 @@ function NavBar.New(Window, WindUI, Config)
 	end
 
 	-- ========================================================================
-	-- Translucent Refractive Glass Island Builder (Powered by LiquidBlurEngine)
+	-- True Curved Liquid Glass / Fluent Acrylic Island Builder (ZERO flat meniscus overhangs!)
 	-- ========================================================================
 	local Islands = {}
 
 	local function makeGlassIsland(name, widthPx, layoutOrder)
+		local initIslandCorner = isWin11Style() and UDim.new(0, 10) or UDim.new(1, 0)
+
 		local shadow = New("ImageLabel", {
 			Name = name .. "Shadow",
 			Size = UDim2.new(1, 24, 1, 24),
@@ -904,56 +950,92 @@ function NavBar.New(Window, WindUI, Config)
 		})
 
 		local rimGrad = New("UIGradient", {
-			Rotation = 130,
+			Rotation = 135,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-				ColorSequenceKeypoint.new(0.48, Color3.fromHex("#8E96A8")),
-				ColorSequenceKeypoint.new(1.0, Color3.fromHex("#DCE4F4")),
+				ColorSequenceKeypoint.new(0.45, Color3.fromHex("#9FB2CE")),
+				ColorSequenceKeypoint.new(1.0, Color3.fromHex("#E6F0FF")),
 			}),
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.24),
-				NumberSequenceKeypoint.new(0.50, 0.80),
-				NumberSequenceKeypoint.new(1.0, 0.52),
+				NumberSequenceKeypoint.new(0.0, 0.08),
+				NumberSequenceKeypoint.new(0.32, 0.66),
+				NumberSequenceKeypoint.new(0.68, 0.78),
+				NumberSequenceKeypoint.new(1.0, 0.24),
 			}),
 		})
 
 		local rimStroke = New("UIStroke", {
 			Name = "OpticalRimStroke",
-			Thickness = 1,
+			Thickness = 1.25,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Color = Color3.new(1, 1, 1),
-			Transparency = 0.18,
+			Transparency = 0.24,
 		}, {
 			rimGrad,
 		})
 
+		-- Curved Inner Double-Refraction Glass Bevel (MacOS Liquid Glass depth; hidden in Windows 11)
+		local innerRimCorner = New("UICorner", { CornerRadius = initIslandCorner })
+		local innerRimStroke = New("UIStroke", {
+			Name = "InnerRefractStroke",
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Color3.new(1, 1, 1),
+			Transparency = 0.84,
+		}, {
+			New("UIGradient", {
+				Rotation = -45,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0.0, 0.18),
+					NumberSequenceKeypoint.new(0.50, 0.88),
+					NumberSequenceKeypoint.new(1.0, 0.34),
+				}),
+			}),
+		})
+		local innerRim = New("Frame", {
+			Name = "InnerRefractRim",
+			Size = UDim2.new(1, -2, 1, -2),
+			Position = UDim2.fromOffset(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Visible = not isWin11Style(),
+			ZIndex = 7,
+		}, {
+			innerRimCorner,
+			innerRimStroke,
+		})
+
+		-- Curved Spherical Liquid Dome Sheen (replaces flat horizontal TopMeniscus/BottomLip completely!)
+		local surfaceFrostCorner = New("UICorner", { CornerRadius = initIslandCorner })
 		local surfaceFrostGrad = New("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.0, Color3.fromHex("#FFFFFF")),
-				ColorSequenceKeypoint.new(0.50, Color3.fromHex("#F2F4F8")),
+				ColorSequenceKeypoint.new(0.45, Color3.fromHex("#EEF4FF")),
 				ColorSequenceKeypoint.new(1.0, Color3.fromHex("#FFFFFF")),
 			}),
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.93),
-				NumberSequenceKeypoint.new(0.35, 0.98),
-				NumberSequenceKeypoint.new(0.75, 0.995),
-				NumberSequenceKeypoint.new(1.0, 0.96),
+				NumberSequenceKeypoint.new(0.0, 0.80),
+				NumberSequenceKeypoint.new(0.28, 0.96),
+				NumberSequenceKeypoint.new(0.74, 0.995),
+				NumberSequenceKeypoint.new(1.0, 0.89),
 			}),
 		})
 
 		local surfaceFrost = New("Frame", {
-			Name = "MacSurfaceFrost",
+			Name = "LiquidDomeSheen",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
+			Visible = not isWin11Style(),
 			ZIndex = 6,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			surfaceFrostCorner,
 			surfaceFrostGrad,
 		})
 
+		local backdropCorner = New("UICorner", { CornerRadius = initIslandCorner })
 		local backdropClip = New("Frame", {
 			Name = "BackdropRefractClip",
 			Size = UDim2.new(1, -2, 1, -2),
@@ -964,56 +1046,29 @@ function NavBar.New(Window, WindUI, Config)
 			Visible = false,
 			ZIndex = 3,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			backdropCorner,
 		})
 
 		local oilA = New("ImageLabel", { Name = "LiquidOilSpriteA", BackgroundTransparency = 1, ImageTransparency = 1, Visible = false })
 		local oilB = New("ImageLabel", { Name = "LiquidOilSpriteB", BackgroundTransparency = 1, ImageTransparency = 1, Visible = false })
 
+		-- Retired flat horizontal meniscus bars kept hidden (0% overhang artifacts!)
 		local topMeniscus = New("Frame", {
 			Name = "TopMeniscus",
-			Size = UDim2.new(1, -20, 0, 1),
-			Position = UDim2.new(0.5, 0, 0, 1),
-			AnchorPoint = Vector2.new(0.5, 0),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.42,
-			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(0, 1),
+			BackgroundTransparency = 1,
+			Visible = false,
 			ZIndex = 7,
-		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIGradient", {
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0.0, 1),
-					NumberSequenceKeypoint.new(0.20, 0.18),
-					NumberSequenceKeypoint.new(0.50, 0.0),
-					NumberSequenceKeypoint.new(0.80, 0.18),
-					NumberSequenceKeypoint.new(1.0, 1),
-				}),
-			}),
 		})
-
 		local bottomLip = New("Frame", {
 			Name = "BottomBevelLip",
-			Size = UDim2.new(1, -20, 0, 1),
-			Position = UDim2.new(0.5, 0, 1, -1),
-			AnchorPoint = Vector2.new(0.5, 1),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.78,
-			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(0, 1),
+			BackgroundTransparency = 1,
+			Visible = false,
 			ZIndex = 7,
-		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			New("UIGradient", {
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0.0, 1),
-					NumberSequenceKeypoint.new(0.24, 0.40),
-					NumberSequenceKeypoint.new(0.50, 0.15),
-					NumberSequenceKeypoint.new(0.76, 0.40),
-					NumberSequenceKeypoint.new(1.0, 1),
-				}),
-			}),
 		})
 
+		local shellCorner = New("UICorner", { CornerRadius = initIslandCorner })
 		local initCol, initT = resolveGlassDockColors(isLightTheme())
 		local shell = New("Frame", {
 			Name = name,
@@ -1025,9 +1080,10 @@ function NavBar.New(Window, WindUI, Config)
 			Active = true,
 			ZIndex = 2,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			shellCorner,
 			backdropClip,
 			surfaceFrost,
+			innerRim,
 			rimStroke,
 			oilA,
 			oilB,
@@ -1054,8 +1110,11 @@ function NavBar.New(Window, WindUI, Config)
 			BackdropClip = backdropClip,
 			RimStroke = rimStroke,
 			RimGrad = rimGrad,
+			InnerRim = innerRim,
+			InnerRimStroke = innerRimStroke,
 			SurfaceFrost = surfaceFrost,
 			SurfaceFrostGrad = surfaceFrostGrad,
+			Corners = { shellCorner, backdropCorner, surfaceFrostCorner, innerRimCorner },
 			TopMeniscus = topMeniscus,
 			BottomLip = bottomLip,
 			OilA = oilA,
@@ -1131,6 +1190,8 @@ function NavBar.New(Window, WindUI, Config)
 		SortOrder = "LayoutOrder",
 		Padding = UDim.new(0, 3),
 	})
+	local LeftClipCorner = New("UICorner", { CornerRadius = isWin11Style() and UDim.new(0, 10) or UDim.new(1, 0) })
+	table.insert(LeftIsland.Corners, LeftClipCorner)
 	local LeftClip = New("Frame", {
 		Name = "LeftContent",
 		Size = UDim2.fromScale(1, 1),
@@ -1139,7 +1200,7 @@ function NavBar.New(Window, WindUI, Config)
 		ZIndex = 8,
 		Parent = LeftIsland.Shell,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		LeftClipCorner,
 		LeftPadding,
 		LeftLayout,
 		AppBtn,
@@ -1213,7 +1274,7 @@ function NavBar.New(Window, WindUI, Config)
 
 	-- CRITICAL FIX: LensOverlay is mounted OUTSIDE TabScroll with ClipsDescendants = false!
 	-- Allows ActiveGlassLens to bulge +4px above & +4px below the 44px dock with ZERO clipping!
-	local Lens = buildActiveLensUI()
+	local Lens = buildActiveLensUI(initialWin11)
 	local LensRefractor = nil
 
 	local LensOverlay = New("Frame", {
@@ -1254,6 +1315,8 @@ function NavBar.New(Window, WindUI, Config)
 		SortOrder = "LayoutOrder",
 		Padding = UDim.new(0, 3),
 	})
+	local RightClipCorner = New("UICorner", { CornerRadius = isWin11Style() and UDim.new(0, 10) or UDim.new(1, 0) })
+	table.insert(RightIsland.Corners, RightClipCorner)
 	local RightClip = New("Frame", {
 		Name = "RightContent",
 		Size = UDim2.fromScale(1, 1),
@@ -1262,7 +1325,7 @@ function NavBar.New(Window, WindUI, Config)
 		ZIndex = 8,
 		Parent = RightActions,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		RightClipCorner,
 		RightPadding,
 		RightLayout,
 		SearchBtn,
@@ -1496,20 +1559,15 @@ function NavBar.New(Window, WindUI, Config)
 	end
 	syncSecondaryBtnsVisibility(false, false)
 
-	local function syncIslandMeniscus(isl, extentPx, vert)
-		if not isl or not isl.TopMeniscus or not isl.BottomLip then
+	local function syncIslandMeniscus(isl)
+		if not isl then
 			return
 		end
-		-- Only show flat horizontal specular meniscus on elongated horizontal capsules;
-		-- circular 44x44 orbs & vertical rails have zero flat top/bottom span!
-		local flatSpan = (not vert) and math.max(0, math.floor((extentPx or 0) - ISLAND_HEIGHT - 8)) or 0
-		if flatSpan >= 16 then
-			isl.TopMeniscus.Size = UDim2.fromOffset(flatSpan, 1)
-			isl.BottomLip.Size = UDim2.fromOffset(flatSpan, 1)
-			isl.TopMeniscus.Visible = true
-			isl.BottomLip.Visible = true
-		else
+		-- Flat horizontal meniscus bars are permanently retired in favor of curved LiquidDomeSheen + 135° Fresnel rims
+		if isl.TopMeniscus then
 			isl.TopMeniscus.Visible = false
+		end
+		if isl.BottomLip then
 			isl.BottomLip.Visible = false
 		end
 	end
@@ -1680,68 +1738,148 @@ function NavBar.New(Window, WindUI, Config)
 			return
 		end
 		local light = isLightTheme()
+		local win11 = isWin11Style()
 		local dockBg, dockT = resolveGlassDockColors(light)
 
 		for _, isl in ipairs(Islands) do
 			isl.Shell.BackgroundColor3 = dockBg
 			isl.Shell.BackgroundTransparency = dockT
-			if light then
-				isl.Shadow.ImageTransparency = 0.78
-				isl.TopMeniscus.BackgroundTransparency = 0.56
-				isl.BottomLip.BackgroundColor3 = Color3.new(0, 0, 0)
-				isl.BottomLip.BackgroundTransparency = 0.92
-				isl.RimStroke.Color = Color3.fromHex("#FFFFFF")
-				isl.RimStroke.Transparency = 0.34
+			isl.TopMeniscus.Visible = false
+			isl.BottomLip.Visible = false
+			if win11 then
+				isl.SurfaceFrost.Visible = false
+				if isl.InnerRim then
+					isl.InnerRim.Visible = false
+				end
+				isl.Shadow.ImageTransparency = light and 0.84 or 0.62
+				isl.RimStroke.Thickness = 1
+				isl.RimStroke.Color = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+				isl.RimStroke.Transparency = light and 0.88 or 0.88
+				isl.RimGrad.Enabled = false
 			else
-				isl.Shadow.ImageTransparency = 0.54
-				isl.TopMeniscus.BackgroundTransparency = 0.78
-				isl.BottomLip.BackgroundColor3 = Color3.new(1, 1, 1)
-				isl.BottomLip.BackgroundTransparency = 0.90
-				isl.RimStroke.Color = Color3.new(1, 1, 1)
-				isl.RimStroke.Transparency = 0.44
+				isl.SurfaceFrost.Visible = true
+				if isl.InnerRim then
+					isl.InnerRim.Visible = true
+					isl.InnerRimStroke.Color = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#E6F0FF")
+					isl.InnerRimStroke.Transparency = light and 0.54 or 0.82
+				end
+				isl.RimGrad.Enabled = true
+				isl.RimStroke.Thickness = 1.25
+				if light then
+					isl.Shadow.ImageTransparency = 0.78
+					isl.RimStroke.Color = Color3.fromHex("#FFFFFF")
+					isl.RimStroke.Transparency = 0.16
+					isl.SurfaceFrostGrad.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0.0, 0.56),
+						NumberSequenceKeypoint.new(0.30, 0.88),
+						NumberSequenceKeypoint.new(0.75, 0.98),
+						NumberSequenceKeypoint.new(1.0, 0.82),
+					})
+				else
+					isl.Shadow.ImageTransparency = 0.52
+					isl.RimStroke.Color = Color3.new(1, 1, 1)
+					isl.RimStroke.Transparency = 0.30
+					isl.SurfaceFrostGrad.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0.0, 0.80),
+						NumberSequenceKeypoint.new(0.28, 0.96),
+						NumberSequenceKeypoint.new(0.74, 0.995),
+						NumberSequenceKeypoint.new(1.0, 0.89),
+					})
+				end
 			end
 		end
 
-		if light then
+		if Lens.DomeSheen then
+			Lens.DomeSheen.Visible = not win11
+		end
+		if Lens.Win11AccentBar then
+			Lens.Win11AccentBar.Visible = win11
+			Lens.Win11AccentBar.BackgroundColor3 = light and Color3.fromHex("#0067C0") or Color3.fromHex("#60CDFF")
+		end
+		Lens.TopMeniscus.Visible = false
+		Lens.BottomCaustic.Visible = false
+
+		if win11 then
+			Lens.BaseGradient.Enabled = false
+			Lens.RimGradient.Enabled = false
+			Lens.PrismaticStroke.Transparency = 1
+			Lens.RimStroke.Enabled = true
+			Lens.RimStroke.Thickness = 1
+			if light then
+				Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+				Lens.Root.BackgroundTransparency = 0.14
+				Lens.RimStroke.Color = Color3.fromHex("#000000")
+				Lens.RimStroke.Transparency = 0.90
+				if Lens.Occluder then
+					Lens.Occluder.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+				end
+			else
+				Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+				Lens.Root.BackgroundTransparency = 0.90
+				Lens.RimStroke.Color = Color3.fromHex("#FFFFFF")
+				Lens.RimStroke.Transparency = 0.90
+				if Lens.Occluder then
+					Lens.Occluder.BackgroundColor3 = Color3.fromHex("#2C2C2C")
+				end
+			end
+		elseif light then
+			Lens.BaseGradient.Enabled = true
+			Lens.RimGradient.Enabled = true
+			Lens.RimStroke.Thickness = 1.25
 			Lens.Root.BackgroundColor3 = Color3.fromHex("#F8FAFF")
-			Lens.Root.BackgroundTransparency = 0.28
+			Lens.Root.BackgroundTransparency = 0.22
 			Lens.BaseGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.24),
-				NumberSequenceKeypoint.new(0.50, 0.54),
-				NumberSequenceKeypoint.new(1.0, 0.30),
+				NumberSequenceKeypoint.new(0.0, 0.22),
+				NumberSequenceKeypoint.new(0.50, 0.56),
+				NumberSequenceKeypoint.new(1.0, 0.28),
 			})
-			Lens.RimStroke.Color = Color3.fromHex("#D4DCEB")
+			Lens.RimStroke.Color = Color3.fromHex("#C8D4EA")
 			if Lens.PrismaticStroke.Transparency >= 0.96 then
 				Lens.RimStroke.Enabled = true
-				Lens.RimStroke.Transparency = 0.32
+				Lens.RimStroke.Transparency = 0.18
 			end
-			Lens.TopMeniscus.BackgroundTransparency = 0.52
-			Lens.BottomCaustic.BackgroundTransparency = 0.78
+			if Lens.DomeSheenGrad then
+				Lens.DomeSheenGrad.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0.0, 0.44),
+					NumberSequenceKeypoint.new(0.30, 0.88),
+					NumberSequenceKeypoint.new(0.76, 1.0),
+					NumberSequenceKeypoint.new(1.0, 0.78),
+				})
+			end
 			if Lens.Occluder then
 				Lens.Occluder.BackgroundColor3 = Color3.fromHex("#F6F7FB")
 			end
 		else
+			Lens.BaseGradient.Enabled = true
+			Lens.RimGradient.Enabled = true
+			Lens.RimStroke.Thickness = 1.25
 			Lens.Root.BackgroundColor3 = Color3.fromHex("#FFFFFF")
-			Lens.Root.BackgroundTransparency = 0.18
+			Lens.Root.BackgroundTransparency = 0.28
 			Lens.BaseGradient.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.0, 0.80),
+				NumberSequenceKeypoint.new(0.0, 0.74),
 				NumberSequenceKeypoint.new(0.50, 0.94),
-				NumberSequenceKeypoint.new(1.0, 0.84),
+				NumberSequenceKeypoint.new(1.0, 0.80),
 			})
 			Lens.RimStroke.Color = Color3.new(1, 1, 1)
 			if Lens.PrismaticStroke.Transparency >= 0.96 then
 				Lens.RimStroke.Enabled = true
-				Lens.RimStroke.Transparency = 0.34
+				Lens.RimStroke.Transparency = 0.22
 			end
-			Lens.TopMeniscus.BackgroundTransparency = 0.74
-			Lens.BottomCaustic.BackgroundTransparency = 0.88
+			if Lens.DomeSheenGrad then
+				Lens.DomeSheenGrad.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0.0, 0.66),
+					NumberSequenceKeypoint.new(0.28, 0.94),
+					NumberSequenceKeypoint.new(0.76, 1.0),
+					NumberSequenceKeypoint.new(1.0, 0.84),
+				})
+			end
 			if Lens.Occluder then
-				Lens.Occluder.BackgroundColor3 = dockBg:Lerp(Color3.fromHex("#1E2230"), 0.35)
+				Lens.Occluder.BackgroundColor3 = dockBg:Lerp(Color3.fromHex("#1F2536"), 0.35)
 			end
 		end
 
 		if Lens.Root.Visible then
-			Lens.DropShadow.ImageTransparency = light and 0.80 or 0.64
+			Lens.DropShadow.ImageTransparency = win11 and 1 or (light and 0.80 or 0.64)
 		end
 
 		setBtnBaseIconColor(AppIconObj, light, true, appIconTintable)
@@ -2018,7 +2156,11 @@ function NavBar.New(Window, WindUI, Config)
 
 	local function applyLensGeometry(canvasAxisPos, drawAxisLen, drawCrossLen, bulgeAmt)
 		local vert = isVertical()
+		local win11 = isWin11Style()
 		local b = math.clamp(bulgeAmt or 0, 0, 1.3)
+
+		Lens.TopMeniscus.Visible = false
+		Lens.BottomCaustic.Visible = false
 
 		if vert then
 			local scrollY = TabScroll.CanvasPosition.Y
@@ -2034,9 +2176,18 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.DropShadow.AnchorPoint = Vector2.new(0.5, 0)
 			Lens.DropShadow.Position = UDim2.new(0, CENTER_Y, 0, math.floor(localY - shPad * 0.5 + 0.5))
 			Lens.DropShadow.Size = UDim2.fromOffset(iw + shPad, ih + shPad + 2)
-			Lens.TopMeniscus.Visible = false
-			Lens.BottomCaustic.Visible = false
-			syncMagnifiedTabRow(localY, ih, iw, b)
+			if Lens.Win11AccentBar then
+				local barLen = math.floor(14 + math.min(b, 0.8) * 6 + 0.5)
+				Lens.Win11AccentBar.Size = UDim2.fromOffset(3, barLen)
+				if Nav.Position == "Left" then
+					Lens.Win11AccentBar.AnchorPoint = Vector2.new(0, 0.5)
+					Lens.Win11AccentBar.Position = UDim2.new(0, 2, 0.5, 0)
+				else
+					Lens.Win11AccentBar.AnchorPoint = Vector2.new(1, 0.5)
+					Lens.Win11AccentBar.Position = UDim2.new(1, -2, 0.5, 0)
+				end
+			end
+			syncMagnifiedTabRow(localY, ih, iw, win11 and 0 or b)
 		else
 			local scrollX = TabScroll.CanvasPosition.X
 			local localX = canvasAxisPos - scrollX
@@ -2047,23 +2198,22 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.Root.Position = UDim2.new(0, ix, 0, CENTER_Y)
 			Lens.Root.Size = UDim2.fromOffset(iw, ih)
 
-			-- Keep specular meniscus strictly inside the flat pill span & hide during bulging droplet glide!
-			local flatSpan = math.max(0, math.floor(iw - ih - 6))
-			if flatSpan >= 14 and b < 0.20 then
-				Lens.TopMeniscus.Size = UDim2.fromOffset(flatSpan, 1)
-				Lens.BottomCaustic.Size = UDim2.fromOffset(flatSpan, 1)
-				Lens.TopMeniscus.Visible = true
-				Lens.BottomCaustic.Visible = true
-			else
-				Lens.TopMeniscus.Visible = false
-				Lens.BottomCaustic.Visible = false
-			end
-
 			local shPad = math.floor(8 + b * 12 + 0.5)
 			Lens.DropShadow.AnchorPoint = Vector2.new(0, 0.5)
 			Lens.DropShadow.Position = UDim2.new(0, math.floor(localX - shPad * 0.5 + 0.5), 0, CENTER_Y + math.floor(1 + b * 2))
 			Lens.DropShadow.Size = UDim2.fromOffset(iw + shPad, ih + shPad)
-			syncMagnifiedTabRow(localX, iw, ih, b)
+			if Lens.Win11AccentBar then
+				local barLen = math.floor(16 + math.min(b, 0.8) * 8 + 0.5)
+				Lens.Win11AccentBar.Size = UDim2.fromOffset(barLen, 3)
+				if Nav.Position == "Top" then
+					Lens.Win11AccentBar.AnchorPoint = Vector2.new(0.5, 0)
+					Lens.Win11AccentBar.Position = UDim2.new(0.5, 0, 0, 2)
+				else
+					Lens.Win11AccentBar.AnchorPoint = Vector2.new(0.5, 1)
+					Lens.Win11AccentBar.Position = UDim2.new(0.5, 0, 1, -2)
+				end
+			end
+			syncMagnifiedTabRow(localX, iw, ih, win11 and 0 or b)
 		end
 	end
 
@@ -2111,7 +2261,7 @@ function NavBar.New(Window, WindUI, Config)
 		lensVisibleTarget = true
 		Lens.Root.Visible = true
 		Lens.DropShadow.Visible = true
-		local shadowTarget = isLightTheme() and 0.80 or 0.62
+		local shadowTarget = isWin11Style() and 1 or (isLightTheme() and 0.80 or 0.62)
 
 		local shouldSnap = instant
 			or not lensInitialized
@@ -2133,7 +2283,7 @@ function NavBar.New(Window, WindUI, Config)
 			Lens.DropShadow.ImageTransparency = shadowTarget
 			Lens.PrismaticStroke.Transparency = 1
 			Lens.RimStroke.Enabled = true
-			Lens.RimStroke.Transparency = isLightTheme() and 0.24 or 0.16
+			Lens.RimStroke.Transparency = isWin11Style() and 0.90 or (isLightTheme() and 0.18 or 0.22)
 			Lens.Scale.Scale = 1
 			if syncLensGlideOcclusion then
 				syncLensGlideOcclusion(false)
@@ -2447,7 +2597,8 @@ function NavBar.New(Window, WindUI, Config)
 			or (type(Creator.Theme) == "string" and Creator.Theme)
 			or (light and "MacOSLight" or "MacOS")
 		local modeLabel = Window.LayoutMode or "NewForm"
-		Hub.StatusText.Text = string.format("%s • %s • %d tabs", modeLabel, tostring(themeName), tabCount)
+		local styleLabel = isWin11Style() and "Windows11" or "MacOS"
+		Hub.StatusText.Text = string.format("%s • %s • %s • %d tabs", modeLabel, styleLabel, tostring(themeName), tabCount)
 
 		local cardH = syncHubInfoHeight()
 		if Nav.HubInfoOpen then
@@ -3377,6 +3528,7 @@ function NavBar.New(Window, WindUI, Config)
 			PaddingRight = UDim.new(0, 13),
 		})
 
+		local pillCorner = New("UICorner", { CornerRadius = isWin11Style() and UDim.new(0, 6) or UDim.new(1, 0) })
 		local pillBtn = New("TextButton", {
 			Name = "NavTab_" .. tostring(Tab.Index),
 			Size = UDim2.fromOffset(76, LENS_HEIGHT),
@@ -3391,7 +3543,7 @@ function NavBar.New(Window, WindUI, Config)
 			LayoutOrder = Tab.Index,
 			Parent = TabButtonsRow,
 		}, {
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			pillCorner,
 			pillPadding,
 			New("UIListLayout", {
 				FillDirection = "Horizontal",
@@ -3461,6 +3613,7 @@ function NavBar.New(Window, WindUI, Config)
 		local entry = {
 			Tab = Tab,
 			Button = pillBtn,
+			ButtonCorner = pillCorner,
 			Label = labelObj,
 			Monogram = monogramObj,
 			PillPadding = pillPadding,
@@ -3729,13 +3882,19 @@ function NavBar.New(Window, WindUI, Config)
 	end
 
 	local function applyExclusiveLensRim(prismT, bulgeAmt)
+		if isWin11Style() then
+			Lens.PrismaticStroke.Transparency = 1
+			Lens.RimStroke.Enabled = true
+			Lens.RimStroke.Transparency = 0.90
+			return
+		end
 		Lens.PrismaticStroke.Transparency = prismT
 		if prismT < 0.96 then
 			Lens.RimStroke.Enabled = false
 			Lens.RimStroke.Transparency = 1
 		else
 			Lens.RimStroke.Enabled = true
-			Lens.RimStroke.Transparency = isLightTheme() and 0.32 or math.clamp(0.34 - (bulgeAmt or 0) * 0.12, 0.16, 0.42)
+			Lens.RimStroke.Transparency = isLightTheme() and 0.18 or math.clamp(0.24 - (bulgeAmt or 0) * 0.10, 0.12, 0.34)
 		end
 	end
 
@@ -3853,8 +4012,9 @@ function NavBar.New(Window, WindUI, Config)
 			lensBulgeV = 0
 		end
 
-		local extraW = lensBulge * LENS_BULGE_EXTRA_W + velNorm * (vert and 4 or 6)
-		local extraH = lensBulge * LENS_BULGE_EXTRA_H
+		local win11 = isWin11Style()
+		local extraW = win11 and 0 or (lensBulge * LENS_BULGE_EXTRA_W + velNorm * (vert and 4 or 6))
+		local extraH = win11 and 0 or (lensBulge * LENS_BULGE_EXTRA_H)
 		local drawW = math.max(minLensLen, lensW + extraW)
 		local drawX = lensX - (extraW * 0.5)
 		local drawH = LENS_HEIGHT + extraH
@@ -4188,6 +4348,52 @@ function NavBar.New(Window, WindUI, Config)
 		end
 		if rightExp ~= nil then
 			setRightExpanded(rightExp, animate)
+		end
+	end
+
+	function Nav:SetStyle(style, _animate)
+		if Nav.Destroyed then
+			return
+		end
+		local win11 = (style == "Windows11")
+		Nav.Style = win11 and "Windows11" or "MacOS"
+
+		local islandCorner = win11 and UDim.new(0, 10) or UDim.new(1, 0)
+		local itemCorner = win11 and UDim.new(0, 6) or UDim.new(1, 0)
+
+		for _, isl in ipairs(Islands) do
+			if isl.Corners then
+				for _, c in ipairs(isl.Corners) do
+					c.CornerRadius = islandCorner
+				end
+			end
+		end
+		for _, c in ipairs(actionBtnCorners) do
+			c.CornerRadius = itemCorner
+		end
+		if Lens.Corners then
+			for _, c in ipairs(Lens.Corners) do
+				c.CornerRadius = itemCorner
+			end
+		end
+		for _, entry in pairs(Nav.TabPills) do
+			if entry and entry.ButtonCorner then
+				entry.ButtonCorner.CornerRadius = itemCorner
+			end
+		end
+		local hubCorner = Hub.Card and Hub.Card:FindFirstChildOfClass("UICorner")
+		if hubCorner then
+			hubCorner.CornerRadius = UDim.new(0, win11 and 8 or 14)
+		end
+		local sideTipCorner = SideTip.Frame and SideTip.Frame:FindFirstChildOfClass("UICorner")
+		if sideTipCorner then
+			sideTipCorner.CornerRadius = itemCorner
+		end
+
+		applyLiquidTheme()
+		Nav:RefreshHubInfo()
+		if Nav.ActiveTabIndex and Nav.TabPills[Nav.ActiveTabIndex] then
+			targetLensToTab(Nav.ActiveTabIndex, true)
 		end
 	end
 

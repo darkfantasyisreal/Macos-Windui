@@ -190,7 +190,7 @@ function ScreenAdapt.Attach(Window, Config, deps)
 					rightM = math.max(rightM, 68)
 				end
 			end
-		elseif Window.LayoutMode == "Tahoe" then
+		elseif Window.LayoutMode == "Classic" then
 			topM = math.max(topM, isPhone and 28 or 38)
 			botM = math.max(botM, isPhone and 16 or 24)
 		end

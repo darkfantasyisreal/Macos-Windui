@@ -34,10 +34,28 @@ local function getIconLabel(iconObj)
 	return iconObj:FindFirstChildOfClass("ImageLabel")
 end
 
+local function syncFrameCorners(container, radiusPx, excludeNames)
+	for _, child in ipairs(container:GetChildren()) do
+		if child:IsA("UICorner") then
+			child.CornerRadius = UDim.new(0, radiusPx)
+		elseif child:IsA("Frame") and (not excludeNames or not excludeNames[child.Name]) then
+			local innerCorner = child:FindFirstChildOfClass("UICorner")
+			if innerCorner then
+				innerCorner.CornerRadius = UDim.new(0, math.max(0, radiusPx - 1))
+			end
+		end
+	end
+end
+
 function NewFormHandleModule.New(Window, NewFormDragBar)
 	FrostedGlass.PreloadGlassAssets()
 
-	-- Special Top-Center Dynamic Glass Bar (• • •) -> Frosted 2-Line Action Pill (ZERO CanvasGroups!)
+	local currentStyle = Window.IsWindows11 and "Windows11" or "MacOS"
+	local isWin11 = (currentStyle == "Windows11")
+
+	-- Top-Center Dynamic Handle:
+	--   MacOS: Liquid Glass (• • •) pill -> Frosted Action Pill (Destroy | Hide | Fullscreen | Keybinds)
+	--   Windows11: Fluent Micro-Caption Pill (▾ | ─ □ ✕) -> Fluent Mica Command Tray
 	local NewFormHandleRoot = New("Frame", {
 		Name = "NewFormWindowHandle",
 		Size = UDim2.new(1, 0, 0, 58),
@@ -48,9 +66,25 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		Parent = Window.UIElements.Main.Main,
 	})
 
-	local REST_PILL_W, REST_PILL_H = 62, 19
-	local HOVER_PILL_W, HOVER_PILL_H = 76, 21
+	local MAC_REST_W, MAC_REST_H = 62, 19
+	local MAC_HOVER_W, MAC_HOVER_H = 76, 21
+	local WIN_REST_W, WIN_REST_H = 104, 22
+	local WIN_HOVER_W, WIN_HOVER_H = 108, 24
 	local TRAY_W, TRAY_H = 152, 32
+
+	local function getPillRestSize()
+		if currentStyle == "Windows11" then
+			return WIN_REST_W, WIN_REST_H
+		end
+		return MAC_REST_W, MAC_REST_H
+	end
+
+	local function getPillHoverSize()
+		if currentStyle == "Windows11" then
+			return WIN_HOVER_W, WIN_HOVER_H
+		end
+		return MAC_HOVER_W, MAC_HOVER_H
+	end
 
 	local nfDots = {}
 	local function makeDot(order)
@@ -77,6 +111,19 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		Padding = UDim.new(0, 6),
 	})
 
+	local DotsRow = New("Frame", {
+		Name = "DotsRow",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = not isWin11,
+		ZIndex = 4,
+	}, {
+		DotsLayout,
+		makeDot(1),
+		makeDot(2),
+		makeDot(3),
+	})
+
 	local DotsTopGlint = New("Frame", {
 		Name = "TopGlint",
 		Size = UDim2.new(1, -18, 0, 1),
@@ -85,6 +132,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0.68,
 		BorderSizePixel = 0,
+		Visible = not isWin11,
 		ZIndex = 3,
 	}, {
 		New("UIGradient", {
@@ -98,10 +146,236 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		}),
 	})
 
-	-- Subtle floating shadow directly under the resting • • • glass bar
+	local nfTrayExpanded = false
+	local nfTrayToken = 0
+	local collapseNewFormTray
+	local expandNewFormTray
+
+	-- Windows 11 Compact Fluent Caption Row (inside resting handle pill when Style == "Windows11")
+	local win11MiniGlyphs = {}
+	local win11MiniCloseGlyphs = {}
+	local win11MiniCloseHovered = false
+
+	local function getWin11MiniInk()
+		return FrostedGlass.IsLightTheme() and Color3.fromHex("#1A1A1A") or Color3.fromHex("#F3F3F3")
+	end
+
+	local function makeWin11MiniBtn(name, widthPx, order, isClose, onClick)
+		local btn = New("TextButton", {
+			Name = name,
+			Size = UDim2.fromOffset(widthPx, 18),
+			BackgroundColor3 = isClose and Color3.fromHex("#C42B1C") or Color3.fromHex("#FFFFFF"),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Text = "",
+			AutoButtonColor = false,
+			Active = true,
+			LayoutOrder = order,
+			ZIndex = 6,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 4) }),
+		})
+		Creator.AddSignal(btn.MouseEnter, function()
+			local light = FrostedGlass.IsLightTheme()
+			if isClose then
+				win11MiniCloseHovered = true
+				btn.BackgroundColor3 = Color3.fromHex("#C42B1C")
+				Tween(btn, 0.10, { BackgroundTransparency = 0 }):Play()
+				for _, g in ipairs(win11MiniCloseGlyphs) do
+					g.BackgroundColor3 = Color3.fromHex("#FFFFFF")
+				end
+			else
+				btn.BackgroundColor3 = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+				Tween(btn, 0.10, { BackgroundTransparency = light and 0.92 or 0.88 }):Play()
+			end
+		end)
+		Creator.AddSignal(btn.MouseLeave, function()
+			if isClose then
+				win11MiniCloseHovered = false
+				Tween(btn, 0.10, { BackgroundTransparency = 1 }):Play()
+				local ink = getWin11MiniInk()
+				for _, g in ipairs(win11MiniCloseGlyphs) do
+					g.BackgroundColor3 = ink
+				end
+			else
+				Tween(btn, 0.10, { BackgroundTransparency = 1 }):Play()
+			end
+		end)
+		Creator.AddSignal(btn.MouseButton1Click, function()
+			if onClick then
+				onClick()
+			end
+		end)
+		return btn
+	end
+
+	local Win11MiniExpandBtn = makeWin11MiniBtn("Win11MiniExpand", 20, 1, false, function()
+		if nfTrayExpanded then
+			collapseNewFormTray(true)
+		else
+			expandNewFormTray(true)
+		end
+	end)
+	local miniExpandDots = New("TextLabel", {
+		Name = "GripGlyph",
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, -1),
+		BackgroundTransparency = 1,
+		Text = "▾",
+		TextSize = 10,
+		TextColor3 = getWin11MiniInk(),
+		TextTransparency = 0.22,
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		Parent = Win11MiniExpandBtn,
+	})
+	table.insert(win11MiniGlyphs, { Inst = miniExpandDots, Prop = "TextColor3" })
+
+	local Win11MiniSep = New("Frame", {
+		Name = "Win11MiniSep",
+		Size = UDim2.fromOffset(1, 10),
+		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
+		BackgroundTransparency = 0.85,
+		BorderSizePixel = 0,
+		LayoutOrder = 2,
+		ZIndex = 6,
+	})
+
+	local Win11MiniHideBtn = makeWin11MiniBtn("Win11MiniHide", 22, 3, false, function()
+		if Window.LayoutMode == "NewForm" and Window.NavBar and Window.NavBar.Enabled and Window.SetLibraryHidden then
+			Window:SetLibraryHidden(true)
+		elseif Window.Close then
+			Window:Close()
+		end
+	end)
+	local miniMinBar = New("Frame", {
+		Name = "MinBar",
+		Size = UDim2.fromOffset(8, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 1),
+		BackgroundColor3 = getWin11MiniInk(),
+		BorderSizePixel = 0,
+		Parent = Win11MiniHideBtn,
+	})
+	table.insert(win11MiniGlyphs, { Inst = miniMinBar, Prop = "BackgroundColor3" })
+
+	local Win11MiniMaxBtn = makeWin11MiniBtn("Win11MiniMax", 22, 4, false, function()
+		if Window.ToggleFullscreen then
+			Window:ToggleFullscreen()
+		end
+	end)
+	local miniMaxStroke = New("UIStroke", {
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = getWin11MiniInk(),
+	})
+	local Win11MiniMaxSingle = New("Frame", {
+		Name = "MaxSingle",
+		Size = UDim2.fromOffset(7, 7),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Visible = not Window.IsFullscreen,
+		Parent = Win11MiniMaxBtn,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 1) }),
+		miniMaxStroke,
+	})
+	table.insert(win11MiniGlyphs, { Inst = miniMaxStroke, Prop = "Color" })
+
+	local miniRestoreStrokeA = New("UIStroke", {
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = getWin11MiniInk(),
+	})
+	local miniRestoreStrokeB = New("UIStroke", {
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = getWin11MiniInk(),
+	})
+	local Win11MiniRestoreFront = New("Frame", {
+		Name = "Front",
+		Size = UDim2.fromOffset(6, 6),
+		Position = UDim2.fromOffset(0, 2),
+		BackgroundColor3 = Color3.fromRGB(28, 30, 36),
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(0, 1) }),
+		miniRestoreStrokeB,
+	})
+	local Win11MiniMaxRestore = New("Frame", {
+		Name = "MaxRestore",
+		Size = UDim2.fromOffset(8, 8),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Visible = Window.IsFullscreen == true,
+		Parent = Win11MiniMaxBtn,
+	}, {
+		New("Frame", {
+			Name = "Back",
+			Size = UDim2.fromOffset(6, 6),
+			Position = UDim2.fromOffset(2, 0),
+			BackgroundTransparency = 1,
+			ZIndex = 1,
+		}, {
+			New("UICorner", { CornerRadius = UDim.new(0, 1) }),
+			miniRestoreStrokeA,
+		}),
+		Win11MiniRestoreFront,
+	})
+	table.insert(win11MiniGlyphs, { Inst = miniRestoreStrokeA, Prop = "Color" })
+	table.insert(win11MiniGlyphs, { Inst = miniRestoreStrokeB, Prop = "Color" })
+
+	local Win11MiniCloseBtn = makeWin11MiniBtn("Win11MiniClose", 22, 5, true, function()
+		if Window._RequestDestroy then
+			Window:_RequestDestroy()
+		else
+			Window:Destroy()
+		end
+	end)
+	for _, rot in ipairs({ 45, -45 }) do
+		local line = New("Frame", {
+			Name = "CloseX" .. tostring(rot),
+			Size = UDim2.fromOffset(9, 1.25),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Rotation = rot,
+			BackgroundColor3 = getWin11MiniInk(),
+			BorderSizePixel = 0,
+			Parent = Win11MiniCloseBtn,
+		})
+		table.insert(win11MiniCloseGlyphs, line)
+	end
+
+	local Win11CompactRow = New("Frame", {
+		Name = "Win11CompactRow",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = isWin11,
+		ZIndex = 6,
+	}, {
+		New("UIListLayout", {
+			FillDirection = "Horizontal",
+			VerticalAlignment = "Center",
+			HorizontalAlignment = "Center",
+			SortOrder = "LayoutOrder",
+			Padding = UDim.new(0, 2),
+		}),
+		Win11MiniExpandBtn,
+		Win11MiniSep,
+		Win11MiniHideBtn,
+		Win11MiniMaxBtn,
+		Win11MiniCloseBtn,
+	})
+
+	local initPillW, initPillH = getPillRestSize()
+	local initPillR = isWin11 and 6 or 99
+
+	-- Subtle floating shadow directly under the resting handle pill
 	local DotsShadow = New("ImageLabel", {
 		Name = "DotsShadow",
-		Size = UDim2.fromOffset(REST_PILL_W + 18, REST_PILL_H + 14),
+		Size = UDim2.fromOffset(initPillW + 18, initPillH + 14),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 2),
 		BackgroundTransparency = 1,
@@ -113,18 +387,21 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		ZIndex = 1,
 	})
 
-	-- Resting capsule: crisp frosted glass with 2-line Fresnel rim (1px gap via Inset=2)
+	local DotsCorner = New("UICorner", { CornerRadius = UDim.new(0, initPillR) })
+
+	-- Resting capsule: crisp Liquid Glass (MacOS) or Fluent Mica Pill (Windows 11)
 	local DotsPill = New("Frame", {
 		Name = "DotsPill",
-		Size = UDim2.fromOffset(REST_PILL_W, REST_PILL_H),
+		Size = UDim2.fromOffset(initPillW, initPillH),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundColor3 = Color3.fromRGB(24, 27, 34),
 		BackgroundTransparency = 0.42,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 2,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+		DotsCorner,
 		New("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
@@ -133,20 +410,11 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			}),
 		}),
 		DotsTopGlint,
-		New("Frame", {
-			Name = "DotsRow",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			ZIndex = 4,
-		}, {
-			DotsLayout,
-			makeDot(1),
-			makeDot(2),
-			makeDot(3),
-		}),
+		DotsRow,
+		Win11CompactRow,
 	})
 
-	local DotsDoubleStroke = FrostedGlass.ApplyDoubleStroke(DotsPill, 99, {
+	local DotsDoubleStroke = FrostedGlass.ApplyDoubleStroke(DotsPill, initPillR, {
 		Variant = "Handle",
 		InnerZIndex = 5,
 		Inset = 2,
@@ -154,7 +422,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 
 	local DotsHitArea = New("TextButton", {
 		Name = "DotsHitArea",
-		Size = UDim2.fromOffset(92, 26),
+		Size = UDim2.fromOffset(isWin11 and 116 or 92, isWin11 and 28 or 26),
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 5),
 		BackgroundTransparency = 1,
@@ -189,8 +457,10 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 	local TrayScale = New("UIScale", { Scale = 0.90 })
 
 	local trayIconImgs = {}
-	local function makeTrayIconBtn(name, iconName, iconPx, order, accentHex, onClick)
+	local trayBtnEntries = {}
+	local function makeTrayIconBtn(name, iconName, iconPx, order, accentHex, isClose, onClick)
 		local btnScale = New("UIScale", { Scale = 1 })
+		local btnCorner = New("UICorner", { CornerRadius = UDim.new(0, isWin11 and 5 or 99) })
 		local accentCol = Color3.fromHex(accentHex)
 		local iconObj = Creator.Image(
 			iconName,
@@ -209,7 +479,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		if iconImg then
 			iconImg.ImageColor3 = Color3.fromHex("#EBEBF0")
 			iconImg.ImageTransparency = 1
-			table.insert(trayIconImgs, { Name = name, Img = iconImg, Accent = accentCol })
+			table.insert(trayIconImgs, { Name = name, Img = iconImg, Accent = accentCol, IsClose = isClose })
 		end
 
 		local btn = New("TextButton", {
@@ -225,15 +495,36 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			ZIndex = 8,
 		}, {
 			btnScale,
-			New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			btnCorner,
 			iconObj,
 		})
 
 		Creator.AddSignal(btn.MouseEnter, function()
-			if iconImg then
-				Tween(iconImg, 0.12, { ImageColor3 = accentCol, ImageTransparency = 0 }):Play()
+			local light = FrostedGlass.IsLightTheme()
+			if currentStyle == "Windows11" then
+				if isClose then
+					btn.BackgroundColor3 = Color3.fromHex("#C42B1C")
+					Tween(btn, 0.11, { BackgroundTransparency = 0 }):Play()
+					if iconImg then
+						Tween(iconImg, 0.11, { ImageColor3 = Color3.fromHex("#FFFFFF"), ImageTransparency = 0 }):Play()
+					end
+				else
+					btn.BackgroundColor3 = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+					Tween(btn, 0.11, { BackgroundTransparency = light and 0.92 or 0.89 }):Play()
+					if iconImg then
+						Tween(iconImg, 0.11, {
+							ImageColor3 = light and Color3.fromHex("#0067C0") or Color3.fromHex("#60CDFF"),
+							ImageTransparency = 0,
+						}):Play()
+					end
+				end
+			else
+				btn.BackgroundColor3 = accentCol
+				if iconImg then
+					Tween(iconImg, 0.12, { ImageColor3 = accentCol, ImageTransparency = 0 }):Play()
+				end
+				Tween(btn, 0.12, { BackgroundTransparency = 0.82 }):Play()
 			end
-			Tween(btn, 0.12, { BackgroundTransparency = 0.82 }):Play()
 		end)
 		Creator.AddSignal(btn.MouseLeave, function()
 			local light = FrostedGlass.IsLightTheme()
@@ -258,13 +549,9 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			end
 		end)
 
+		table.insert(trayBtnEntries, { Btn = btn, Corner = btnCorner })
 		return btn, iconImg
 	end
-
-	local nfTrayExpanded = false
-	local nfTrayToken = 0
-	local collapseNewFormTray
-	local expandNewFormTray
 
 	local hideIconName = resolveHandleIcon("sfsymbols:eyeSlash", "eye-off")
 	local destroyIconName = resolveHandleIcon("sfsymbols:xmark", "x")
@@ -272,7 +559,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 	local fsCollapseIconName = resolveHandleIcon("sfsymbols:arrowDownRightAndArrowUpLeft", "minimize-2")
 	local keybindIconName = resolveHandleIcon("sfsymbols:command", "keyboard")
 
-	local DestroyTrayBtn = makeTrayIconBtn("DestroyBtn", destroyIconName, 12, 1, "#FF5F57", function()
+	local DestroyTrayBtn = makeTrayIconBtn("DestroyBtn", destroyIconName, 12, isWin11 and 5 or 1, "#FF5F57", true, function()
 		collapseNewFormTray(true)
 		if Window._RequestDestroy then
 			Window:_RequestDestroy()
@@ -281,7 +568,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		end
 	end)
 
-	local HideTrayBtn = makeTrayIconBtn("HideBtn", hideIconName, 13, 2, "#FEBC2E", function()
+	local HideTrayBtn = makeTrayIconBtn("HideBtn", hideIconName, 13, isWin11 and 3 or 2, "#FEBC2E", false, function()
 		collapseNewFormTray(true)
 		if Window.LayoutMode == "NewForm" and Window.NavBar and Window.NavBar.Enabled and Window.SetLibraryHidden then
 			Window:SetLibraryHidden(true)
@@ -290,12 +577,20 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		end
 	end)
 
-	local FullscreenTrayBtn, FullscreenTrayIconImg = makeTrayIconBtn("FullscreenBtn", fsExpandIconName, 12, 3, "#28C840", function()
-		collapseNewFormTray(true)
-		if Window.ToggleFullscreen then
-			Window:ToggleFullscreen()
+	local FullscreenTrayBtn, FullscreenTrayIconImg = makeTrayIconBtn(
+		"FullscreenBtn",
+		fsExpandIconName,
+		12,
+		isWin11 and 4 or 3,
+		"#28C840",
+		false,
+		function()
+			collapseNewFormTray(true)
+			if Window.ToggleFullscreen then
+				Window:ToggleFullscreen()
+			end
 		end
-	end)
+	)
 
 	local TrayDivider = New("Frame", {
 		Name = "ActionDivider",
@@ -303,11 +598,11 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		LayoutOrder = 4,
+		LayoutOrder = isWin11 and 2 or 4,
 		ZIndex = 8,
 	})
 
-	local KeybindTrayBtn = makeTrayIconBtn("KeybindBtn", keybindIconName, 12, 5, "#0A84FF", function()
+	local KeybindTrayBtn = makeTrayIconBtn("KeybindBtn", keybindIconName, 12, isWin11 and 1 or 5, "#0A84FF", false, function()
 		collapseNewFormTray(true)
 		if Window.ToggleKeybindMenu then
 			Window:ToggleKeybindMenu()
@@ -315,10 +610,13 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 	end)
 
 	local function syncFullscreenTrayIcon()
+		local isFs = Window.IsFullscreen == true
+		Win11MiniMaxSingle.Visible = not isFs
+		Win11MiniMaxRestore.Visible = isFs
 		if not FullscreenTrayIconImg then
 			return
 		end
-		local targetIcon = Creator.Icon(Window.IsFullscreen and fsCollapseIconName or fsExpandIconName)
+		local targetIcon = Creator.Icon(isFs and fsCollapseIconName or fsExpandIconName)
 		if targetIcon and targetIcon[1] then
 			FullscreenTrayIconImg.Image = targetIcon[1]
 			if targetIcon[2] then
@@ -352,7 +650,10 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		KeybindTrayBtn,
 	})
 
-	-- PURE NATIVE Frame (ZERO CanvasGroup!) with Clean Frosted Mirror Glass + 2-Line Bevel
+	local initTrayR = isWin11 and 8 or 99
+	local TrayCorner = New("UICorner", { CornerRadius = UDim.new(0, initTrayR) })
+
+	-- PURE NATIVE Frame (ZERO CanvasGroup!) with Clean Frosted Mirror Glass / Fluent Mica
 	local ControlTray = New("Frame", {
 		Name = "NewFormControlTray",
 		Size = UDim2.fromOffset(TRAY_W, TRAY_H),
@@ -368,11 +669,11 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		Parent = NewFormHandleRoot,
 	}, {
 		TrayScale,
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+		TrayCorner,
 		TrayActionsRow,
 	})
 
-	local TrayGlass = FrostedGlass.ApplyCondensationSurface(ControlTray, 99, {
+	local TrayGlass = FrostedGlass.ApplyCondensationSurface(ControlTray, initTrayR, {
 		Variant = "Handle",
 		LayerZIndex = 2,
 		InnerZIndex = 12,
@@ -386,29 +687,32 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 	local function setDotsVisual(engaged, duration)
 		local dur = duration or 0.16
 		local light = FrostedGlass.IsLightTheme()
-		local restDotCol = light and Color3.fromHex("#646B78") or Color3.fromHex("#CBD3E0")
-		local restBgT = light and 0.30 or 0.42
-		local activeBgT = light and 0.14 or 0.22
+		local rw, rh = getPillRestSize()
+		local hw, hh = getPillHoverSize()
+		local restBgT = currentStyle == "Windows11" and (light and 0.12 or 0.18) or (light and 0.30 or 0.42)
+		local activeBgT = currentStyle == "Windows11" and (light and 0.04 or 0.10) or (light and 0.14 or 0.22)
 
 		DotsDoubleStroke:SetHover(engaged and 0.95 or 0, dur)
 		Tween(DotsPill, dur, {
-			Size = engaged and UDim2.fromOffset(HOVER_PILL_W, HOVER_PILL_H) or UDim2.fromOffset(REST_PILL_W, REST_PILL_H),
+			Size = engaged and UDim2.fromOffset(hw, hh) or UDim2.fromOffset(rw, rh),
 			BackgroundTransparency = engaged and activeBgT or restBgT,
 		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
 		Tween(DotsShadow, dur, {
-			Size = engaged and UDim2.fromOffset(HOVER_PILL_W + 20, HOVER_PILL_H + 16) or UDim2.fromOffset(REST_PILL_W + 18, REST_PILL_H + 14),
+			Size = engaged and UDim2.fromOffset(hw + 20, hh + 16) or UDim2.fromOffset(rw + 18, rh + 14),
 			ImageTransparency = engaged and (light and 0.80 or 0.66) or (light and 0.88 or 0.78),
 		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-		DotsLayout.Padding = UDim.new(0, engaged and 8 or 6)
-
-		for i, dot in ipairs(nfDots) do
-			Tween(dot, dur, {
-				Size = engaged and UDim2.fromOffset(6, 6) or UDim2.fromOffset(5, 5),
-				BackgroundColor3 = engaged and TRAFFIC_COLORS[i] or restDotCol,
-				BackgroundTransparency = engaged and 0 or 0.14,
-			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		if currentStyle ~= "Windows11" then
+			local restDotCol = light and Color3.fromHex("#646B78") or Color3.fromHex("#CBD3E0")
+			DotsLayout.Padding = UDim.new(0, engaged and 8 or 6)
+			for i, dot in ipairs(nfDots) do
+				Tween(dot, dur, {
+					Size = engaged and UDim2.fromOffset(6, 6) or UDim2.fromOffset(5, 5),
+					BackgroundColor3 = engaged and TRAFFIC_COLORS[i] or restDotCol,
+					BackgroundTransparency = engaged and 0 or 0.14,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			end
 		end
 	end
 
@@ -417,15 +721,33 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			return
 		end
 		local light = FrostedGlass.IsLightTheme()
-		DotsPill.BackgroundColor3 = light and Color3.fromRGB(248, 250, 254) or Color3.fromRGB(24, 27, 34)
+		local win11 = currentStyle == "Windows11"
+
+		if win11 then
+			DotsPill.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
+		else
+			DotsPill.BackgroundColor3 = light and Color3.fromRGB(248, 250, 254) or Color3.fromRGB(24, 27, 34)
+		end
 		DotsTopGlint.BackgroundTransparency = light and 0.24 or 0.68
 		DotsDoubleStroke:ApplyTheme(false)
 		TrayGlass:ApplyTheme(false)
 		TrayDivider.BackgroundColor3 = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+		Win11MiniSep.BackgroundColor3 = light and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+		Win11MiniRestoreFront.BackgroundColor3 = light and Color3.fromHex("#F5F5F5") or Color3.fromHex("#242424")
+
+		local ink = getWin11MiniInk()
+		for _, item in ipairs(win11MiniGlyphs) do
+			item.Inst[item.Prop] = ink
+		end
+		if not win11MiniCloseHovered then
+			for _, g in ipairs(win11MiniCloseGlyphs) do
+				g.BackgroundColor3 = ink
+			end
+		end
 
 		if not nfHovered and not nfPulling then
 			local restDotCol = light and Color3.fromHex("#646B78") or Color3.fromHex("#CBD3E0")
-			DotsPill.BackgroundTransparency = light and 0.30 or 0.42
+			DotsPill.BackgroundTransparency = win11 and (light and 0.12 or 0.18) or (light and 0.30 or 0.42)
 			DotsShadow.ImageTransparency = light and 0.88 or 0.78
 			for _, d in ipairs(nfDots) do
 				d.BackgroundColor3 = restDotCol
@@ -447,6 +769,40 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 	applyNewFormHandleTheme()
 	if Creator.OnThemeChange then
 		Creator:OnThemeChange(applyNewFormHandleTheme)
+	end
+
+	local function applyStyle(style, animate)
+		local win11 = (style == "Windows11")
+		currentStyle = win11 and "Windows11" or "MacOS"
+
+		local pillR = win11 and 6 or 99
+		local trayR = win11 and 8 or 99
+		local btnR = win11 and 5 or 99
+
+		DotsRow.Visible = not win11
+		DotsTopGlint.Visible = not win11
+		Win11CompactRow.Visible = win11
+
+		DotsCorner.CornerRadius = UDim.new(0, pillR)
+		syncFrameCorners(DotsPill, pillR, { DotsRow = true, Win11CompactRow = true, TopGlint = true })
+		TrayCorner.CornerRadius = UDim.new(0, trayR)
+		syncFrameCorners(ControlTray, trayR, { ActionsRow = true })
+
+		for _, item in ipairs(trayBtnEntries) do
+			item.Corner.CornerRadius = UDim.new(0, btnR)
+		end
+
+		-- Authentic button order per OS (MacOS: Close/Hide/Full | Keybind, Windows11: Keybind | Hide/Full/Close)
+		DestroyTrayBtn.LayoutOrder = win11 and 5 or 1
+		HideTrayBtn.LayoutOrder = win11 and 3 or 2
+		FullscreenTrayBtn.LayoutOrder = win11 and 4 or 3
+		TrayDivider.LayoutOrder = win11 and 2 or 4
+		KeybindTrayBtn.LayoutOrder = win11 and 1 or 5
+
+		DotsHitArea.Size = UDim2.fromOffset(win11 and 116 or 92, win11 and 28 or 26)
+		applyNewFormHandleTheme()
+		syncFullscreenTrayIcon()
+		setDotsVisual(nfHovered or nfPulling, animate == false and 0 or 0.16)
 	end
 
 	expandNewFormTray = function(animate)
@@ -562,7 +918,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 		end
 	end
 
-	-- Pull-down drag gesture + tap toggle + hover Traffic-Light micro-dot bloom
+	-- Pull-down drag gesture + tap toggle + hover bloom
 	local nfPullInput = nil
 	local nfPullStartY = 0
 	local nfSuppressDotClickUntil = 0
@@ -723,6 +1079,9 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 				collapseNewFormTray(false)
 			end
 		end,
+		SetStyle = function(_, style, animate)
+			applyStyle(style, animate)
+		end,
 		SyncFullscreenLabel = function()
 			syncFullscreenTrayIcon()
 		end,
@@ -733,6 +1092,7 @@ function NewFormHandleModule.New(Window, NewFormDragBar)
 			DotsPill = DotsPill,
 			DotsDoubleStroke = DotsDoubleStroke,
 			Dots = nfDots,
+			Win11CompactRow = Win11CompactRow,
 			Tray = ControlTray,
 			TrayGlass = TrayGlass,
 			TrayShadow = TrayShadow,

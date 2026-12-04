@@ -129,6 +129,8 @@ local function buildAppearanceSection(tab, Window, WindUI, Options, registerRefr
 	local preferredOrder = {
 		"MacOS",
 		"MacOSLight",
+		"Windows11",
+		"Windows11Light",
 		"Midnight",
 		"Crimson",
 		"Emerald",
@@ -552,7 +554,7 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			}),
 		})
 
-		-- Classic Mode Topbar Preview
+		-- Classic Windows 11 Topbar Preview (right-aligned ─ □ ✕ captions)
 		local miniTopbar = New("Frame", {
 			Name = "MiniTopbar",
 			Size = UDim2.new(1, 0, 0, 14),
@@ -562,34 +564,48 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			Parent = miniWin,
 		}, {
 			New("Frame", {
-				Size = UDim2.fromOffset(4, 4),
+				Name = "WinHamburger",
+				Size = UDim2.fromOffset(7, 5),
 				Position = UDim2.new(0, 6, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5),
-				BackgroundColor3 = Color3.fromHex("#FF5F57"),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.50,
 				BorderSizePixel = 0,
-			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+			}, { New("UICorner", { CornerRadius = UDim.new(0, 1) }) }),
 			New("Frame", {
-				Size = UDim2.fromOffset(4, 4),
-				Position = UDim2.new(0, 12, 0.5, 0),
-				AnchorPoint = Vector2.new(0, 0.5),
-				BackgroundColor3 = Color3.fromHex("#FEBC2E"),
-				BorderSizePixel = 0,
-			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
-			New("Frame", {
-				Size = UDim2.fromOffset(4, 4),
+				Name = "WinTitleBar",
+				Size = UDim2.fromOffset(30, 3),
 				Position = UDim2.new(0, 18, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5),
-				BackgroundColor3 = Color3.fromHex("#28C840"),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 0.48,
 				BorderSizePixel = 0,
 			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
 			New("Frame", {
-				Size = UDim2.fromOffset(36, 3),
-				Position = UDim2.fromScale(0.5, 0.5),
-				AnchorPoint = Vector2.new(0.5, 0.5),
+				Name = "WinMin",
+				Size = UDim2.fromOffset(5, 1),
+				Position = UDim2.new(1, -24, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5),
 				BackgroundColor3 = Color3.new(1, 1, 1),
-				BackgroundTransparency = 0.55,
+				BackgroundTransparency = 0.35,
 				BorderSizePixel = 0,
-			}, { New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+			}),
+			New("Frame", {
+				Name = "WinMax",
+				Size = UDim2.fromOffset(5, 5),
+				Position = UDim2.new(1, -16, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+			}, { New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Transparency = 0.35 }) }),
+			New("Frame", {
+				Name = "WinClose",
+				Size = UDim2.fromOffset(6, 5),
+				Position = UDim2.new(1, -8, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5),
+				BackgroundColor3 = Color3.fromHex("#C42B1C"),
+				BorderSizePixel = 0,
+			}, { New("UICorner", { CornerRadius = UDim.new(0, 1) }) }),
 			New("Frame", {
 				Size = UDim2.new(1, 0, 0, 1),
 				Position = UDim2.new(0, 0, 1, -1),
@@ -867,28 +883,40 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 		local pal = getThemePalette(themes[WindUI:GetCurrentTheme()])
 		local mode = Window.LayoutMode or "Classic"
 		local isNF = mode == "NewForm"
-		local isTahoe = mode == "Tahoe"
-		local isClassic = (not isNF and not isTahoe)
+		local isWin11 = Window.IsWindows11 == true
+		local styleName = isWin11 and "Windows11" or "MacOS"
 		local navPos = (Window.GetNavBarPosition and Window:GetNavBarPosition()) or "Bottom"
 		local sideMode = (Window.GetSidebarMode and Window:GetSidebarMode()) or "Full"
 
 		previewRefs.Stage.BackgroundColor3 = pal.Light and pal.Bg:Lerp(Color3.fromHex("#DCE4F4"), 0.45)
 			or pal.Bg:Lerp(pal.Accent, 0.12):Lerp(Color3.fromHex("#090A0F"), 0.35)
 		previewRefs.MiniWin.BackgroundColor3 = pal.Bg
+		local winCorner = previewRefs.MiniWin:FindFirstChildOfClass("UICorner")
+		if winCorner then
+			winCorner.CornerRadius = UDim.new(0, isWin11 and 3 or 6)
+		end
 		previewRefs.MiniTopbar.BackgroundColor3 = pal.Sidebar
 		previewRefs.MiniSidebar.BackgroundColor3 = pal.Sidebar
 		local dockBg = pal.Light and Color3.fromHex("#EAECF0") or Color3.fromHex("#1F2026")
+		local dockR = isWin11 and UDim.new(0, 3) or UDim.new(1, 0)
+		for _, d in ipairs({ previewRefs.DockLeft, previewRefs.DockCenter, previewRefs.DockRight, previewRefs.DockLens }) do
+			local c = d:FindFirstChildOfClass("UICorner")
+			if c then
+				c.CornerRadius = dockR
+			end
+		end
 		previewRefs.DockLeft.BackgroundColor3 = dockBg
 		previewRefs.DockCenter.BackgroundColor3 = dockBg
 		previewRefs.DockRight.BackgroundColor3 = dockBg
-		previewRefs.DockLens.BackgroundColor3 = pal.Light and Color3.fromHex("#1D1D1F") or Color3.new(1, 1, 1)
+		previewRefs.DockLens.BackgroundColor3 = isWin11 and (pal.Light and Color3.fromHex("#0067C0") or Color3.fromHex("#60CDFF"))
+			or (pal.Light and Color3.fromHex("#1D1D1F") or Color3.new(1, 1, 1))
 
-		previewRefs.MiniTopbar.Visible = isClassic
-		previewRefs.MiniSidebar.Visible = isClassic
+		previewRefs.MiniTopbar.Visible = (not isNF) and isWin11
+		previewRefs.MiniSidebar.Visible = (not isNF) and isWin11
 		previewRefs.MiniDots.Visible = isNF
 		previewRefs.MiniDock.Visible = isNF
 		if previewRefs.MiniTahoeSidebar then
-			previewRefs.MiniTahoeSidebar.Visible = isTahoe
+			previewRefs.MiniTahoeSidebar.Visible = (not isNF) and (not isWin11)
 			previewRefs.MiniTahoeSidebar.BackgroundColor3 = pal.Sidebar
 		end
 
@@ -926,31 +954,49 @@ local function buildChromeSection(tab, Window, WindUI, Options, registerRefresh)
 			previewRefs.DockLens.Size = isVert and UDim2.fromOffset(12, 13) or UDim2.fromOffset(24, 12)
 			previewRefs.DockLens.AnchorPoint = isVert and Vector2.new(0.5, 0) or Vector2.new(0, 0.5)
 			previewRefs.DockLens.Position = isVert and UDim2.new(0.5, 0, 0, 3) or UDim2.new(0, 3, 0.5, 0)
-			previewRefs.StatusBadge.Text = "NewForm · " .. navPos
-		elseif isTahoe then
+			previewRefs.StatusBadge.Text = "NewForm · " .. styleName .. " · " .. navPos
+		elseif not isWin11 then
+			local sbW = (sideMode == "IconOnly") and 16 or 40
+			if previewRefs.MiniTahoeSidebar then
+				Tween(previewRefs.MiniTahoeSidebar, 0.20, { Size = UDim2.new(0, sbW, 1, -8) }):Play()
+			end
 			Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(166, 76) }):Play()
-			previewRefs.MiniBody.Size = UDim2.new(1, -54, 1, -16)
-			previewRefs.MiniBody.Position = UDim2.fromOffset(48, 12)
-			previewRefs.StatusBadge.Text = "Tahoe · Floating Sidebar"
+			previewRefs.MiniBody.Size = UDim2.new(1, -(sbW + 14), 1, -16)
+			previewRefs.MiniBody.Position = UDim2.fromOffset(sbW + 8, 12)
+			previewRefs.StatusBadge.Text = "Classic · MacOS · " .. sideMode
 		else
 			local sbW = (sideMode == "IconOnly") and 16 or 42
 			Tween(previewRefs.MiniSidebar, 0.20, { Size = UDim2.new(0, sbW, 1, -14) }):Play()
 			Tween(previewRefs.MiniWin, 0.22, { Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(166, 76) }):Play()
 			previewRefs.MiniBody.Size = UDim2.new(1, -(sbW + 10), 1, -20)
 			previewRefs.MiniBody.Position = UDim2.fromOffset(sbW + 5, 18)
-			previewRefs.StatusBadge.Text = "Classic · " .. sideMode
+			previewRefs.StatusBadge.Text = "Classic · Windows11 · " .. sideMode
 		end
 	end
 
 	refreshChromePreview()
 	registerRefresh("Chrome", refreshChromePreview)
 
+	if Window.SetStyle then
+		chromeSection:Segmented({
+			Title = "Window Style",
+			Desc = "Switch between MacOS Liquid Glass and Windows 11 Fluent Mica chrome",
+			Values = { "MacOS", "Windows11" },
+			Value = (Window.GetStyle and Window:GetStyle()) or "MacOS",
+			Flag = Options.WindowStyleFlag or "_WindUI_WindowStyle",
+			Callback = function(style)
+				Window:SetStyle(style, true)
+				refreshChromePreview()
+			end,
+		})
+	end
+
 	if Window.SetLayoutMode then
 		chromeSection:Segmented({
 			Title = "Layout Mode",
-			Desc = "Tahoe (floating sidebar), NewForm (floating dock), or Classic (attached sidebar)",
-			Values = { "Tahoe", "NewForm", "Classic" },
-			Value = Window.LayoutMode or "Classic",
+			Desc = "Classic (unified sidebar + header) or NewForm (floating Liquid Glass / Fluent dock)",
+			Values = { "Classic", "NewForm" },
+			Value = Window.LayoutMode == "NewForm" and "NewForm" or "Classic",
 			Flag = Options.LayoutModeFlag or "_WindUI_LayoutMode",
 			Callback = function(mode)
 				Window:SetLayoutMode(mode, true)
@@ -1963,9 +2009,10 @@ function SettingsTab.Create(Window, WindUI, Options)
 		})
 	end
 
-	-- Keep all live visual previews synchronized whenever Theme, LayoutMode, or Tab visibility changes!
+	-- Keep all live visual previews synchronized whenever Theme, LayoutMode, Style, or Tab visibility changes!
 	local unsubTheme = Creator.OnThemeChange and Creator:OnThemeChange(refreshAllPreviews)
 	local unsubLayout = Window.OnLayoutModeChanged and Window:OnLayoutModeChanged(refreshAllPreviews)
+	local unsubStyle = Window.OnStyleChanged and Window:OnStyleChanged(refreshAllPreviews)
 	if tab.UIElements and tab.UIElements.ContainerFrame then
 		Creator.AddSignal(tab.UIElements.ContainerFrame:GetPropertyChangedSignal("Visible"), function()
 			if tab.UIElements.ContainerFrame.Visible then
@@ -1980,6 +2027,9 @@ function SettingsTab.Create(Window, WindUI, Options)
 			end
 			if unsubLayout then
 				pcall(unsubLayout)
+			end
+			if unsubStyle then
+				pcall(unsubStyle)
 			end
 		end)
 	end

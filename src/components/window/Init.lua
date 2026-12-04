@@ -36,7 +36,23 @@ local Notified = false
 
 return function(Config)
 	local isTouchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	local isMacDefault = Config.MacOS ~= false and Config.Style ~= "Default"
+
+	local function normalizeWindowStyle(style)
+		if type(style) ~= "string" then
+			return "MacOS"
+		end
+		local s = string.lower((string.gsub(style, "[%s_%-]+", "")))
+		if s == "windows" or s == "windows11" or s == "win11" or s == "win" or s == "fluent" or s == "mica" then
+			return "Windows11"
+		end
+		return "MacOS"
+	end
+
+	local initialWindowStyle = normalizeWindowStyle(
+		Config.Style or Config.WindowStyle or (Config.Windows11 == true and "Windows11" or nil)
+	)
+	local isWin11Default = (initialWindowStyle == "Windows11")
+	local isMacDefault = (not isWin11Default) and (Config.MacOS ~= false)
 
 	local function normalizeNavBarPosition(pos)
 		if type(pos) ~= "string" then
@@ -53,6 +69,7 @@ return function(Config)
 		return "Bottom"
 	end
 
+	-- Tahoe Form is now merged directly into Classic (2 primary forms: "Classic" and "NewForm")
 	local function normalizeLayoutMode(mode)
 		if mode == true then
 			return "NewForm"
@@ -60,10 +77,8 @@ return function(Config)
 			return "Classic"
 		end
 		local s = string.lower((string.gsub(mode, "[%s_%-]+", "")))
-		if s == "newform" or s == "macosnewform" then
+		if s == "newform" or s == "macosnewform" or s == "dock" or s == "navbar" then
 			return "NewForm"
-		elseif s == "tahoe" or s == "capsule" or s == "pill" or s == "topbar" or s == "top" then
-			return "Tahoe"
 		end
 		return "Classic"
 	end
@@ -100,8 +115,10 @@ return function(Config)
 		ShadowTransparency = Config.ShadowTransparency or 0.56,
 		User = Config.User or {},
 		Footer = Config.Footer or {},
-		Style = Config.Style or (isMacDefault and "MacOS" or "Default"),
+		Style = initialWindowStyle,
+		WindowStyle = initialWindowStyle,
 		MacOS = isMacDefault,
+		IsWindows11 = isWin11Default,
 		Topbar = Config.Topbar,
 
 		Size = Config.Size,
@@ -113,12 +130,12 @@ return function(Config)
 
 		ToggleKey = Config.ToggleKey,
 		ElementsRadius = Config.ElementsRadius,
-		Radius = Config.Radius or (isMacDefault and 14 or 16),
-		Transparent = Config.Transparent ~= nil and Config.Transparent or (isMacDefault and true or false),
+		Radius = Config.Radius or (isWin11Default and 8 or 16),
+		Transparent = Config.Transparent ~= nil and Config.Transparent or true,
 		HideSearchBar = Config.HideSearchBar ~= false,
 		ScrollBarEnabled = Config.ScrollBarEnabled or false,
-		SideBarWidth = Config.SideBarWidth or (isMacDefault and 212 or 200),
-		SidebarIconWidth = Config.SidebarIconWidth or (isMacDefault and 76 or 58),
+		SideBarWidth = Config.SideBarWidth or 212,
+		SidebarIconWidth = Config.SidebarIconWidth or 76,
 		SidebarMode = (
 			Config.SidebarMode == "IconOnly"
 			or Config.SidebarIconOnly == true
@@ -140,17 +157,18 @@ return function(Config)
 		SidebarDividers = {},
 		_Tags = {},
 		_LayoutListeners = {},
+		_StyleListeners = {},
 		Acrylic = Config.Acrylic or false,
-		NewElements = (Config.NewElements == nil and isMacDefault) or (Config.NewElements == true),
+		NewElements = (Config.NewElements == nil) or (Config.NewElements == true),
 		IgnoreAlerts = Config.IgnoreAlerts or false,
-		HidePanelBackground = Config.HidePanelBackground ~= nil and Config.HidePanelBackground or isMacDefault,
+		HidePanelBackground = Config.HidePanelBackground ~= nil and Config.HidePanelBackground or true,
 		AutoScale = Config.AutoScale ~= false,
 		OpenButton = Config.OpenButton,
 		KeybindMenuConfig = Config.KeybindMenu,
 		DragFrameSize = 140,
 
 		Position = UDim2.new(0.5, 0, initialScaleY, 0),
-		UICorner = 14,
+		UICorner = isWin11Default and 8 or 16,
 		UIPadding = 14,
 		UIElements = {},
 		CanDropdown = true,
@@ -161,7 +179,7 @@ return function(Config)
 		IsFullscreen = false,
 		CanResize = Config.Resizable ~= false,
 		IsOpenButtonEnabled = true,
-		OpenButtonOnlyMobile = Config.OpenButtonOnlyMobile ~= nil and Config.OpenButtonOnlyMobile or (not isMacDefault),
+		OpenButtonOnlyMobile = Config.OpenButtonOnlyMobile ~= nil and Config.OpenButtonOnlyMobile or false,
 
 		CurrentConfig = nil,
 		ConfigManager = nil,
@@ -200,7 +218,8 @@ return function(Config)
 		Window.Topbar.ButtonsType = Window.Topbar.ButtonsType or (Window.MacOS and "Mac" or "Default")
 	end
 
-	Window.IsMacOS = Window.MacOS or Window.Topbar.ButtonsType == "Mac"
+	Window.IsMacOS = (Window.Style ~= "Windows11")
+	Window.IsWindows11 = (Window.Style == "Windows11")
 
 	local function resolveMacIcon(sfName, lucideFallback)
 		if Window.IsMacOS and Creator.Icon(sfName) then
@@ -215,7 +234,7 @@ return function(Config)
 
 	Window.ElementConfig = {
 		UIPadding = (Window.NewElements and 11 or 13),
-		UICorner = Window.ElementsRadius or (Window.NewElements and (Window.IsMacOS and 11 or 23) or 14),
+		UICorner = Window.ElementsRadius or (Window.IsWindows11 and 6 or 12),
 	}
 
 	local WindowSize = Window.Size or UDim2.new(0, 640, 0, 470)
@@ -319,8 +338,9 @@ return function(Config)
 
 	local initialSidebarW = (Window.LayoutMode == "NewForm" or Window.SidebarCollapsed) and 0
 		or (Window.SidebarMode == "IconOnly" and Window.SidebarIconWidth or Window.SideBarWidth)
-	local initIsTahoe = Window.LayoutMode == "Tahoe"
-	local initSideW = initIsTahoe and math.max(0, initialSidebarW - 10) or initialSidebarW
+	local initIsClassic = (Window.LayoutMode == "Classic")
+	local initIsFloatingMac = initIsClassic and (Window.Style ~= "Windows11")
+	local initSideW = initIsFloatingMac and math.max(0, initialSidebarW - 10) or initialSidebarW
 	local initSideInnerW = math.max(0, initSideW - (Window.ScrollBarEnabled and (3 + math.floor(Window.UIPadding / 2)) or 0))
 
 	Window.UIElements.SideBar = New("ScrollingFrame", {
@@ -377,10 +397,10 @@ return function(Config)
 			0,
 			initSideW,
 			1,
-			initIsTahoe and (Window.User.Enabled and -106 or -56)
-				or (Window.User.Enabled and -Window.Topbar.Height - 42 - (Window.UIPadding * 2) or -Window.Topbar.Height)
+			initIsFloatingMac and (Window.User.Enabled and -106 or -56)
+				or (Window.User.Enabled and -102 or -46)
 		),
-		Position = UDim2.new(0, initIsTahoe and 8 or 0, 0, initIsTahoe and 44 or Window.Topbar.Height),
+		Position = UDim2.new(0, initIsFloatingMac and 8 or 0, 0, 44),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Visible = initialSidebarW > 0,
@@ -411,7 +431,7 @@ return function(Config)
 			1,
 			-initialSidebarW,
 			1,
-			Window.LayoutMode == "NewForm" and -30 or (Window.LayoutMode == "Tahoe" and -48 or -Window.Topbar.Height)
+			Window.LayoutMode == "NewForm" and -30 or (Window.IsWindows11 and -44 or -48)
 		),
 		Position = UDim2.new(1, 0, 1, 0),
 		AnchorPoint = Vector2.new(1, 1),
@@ -652,37 +672,36 @@ return function(Config)
 	local MacSidebarFill
 	local MacTopbarBackdrop
 	local MacTopbarFill
-	local MacWindowBorder
-	local cornerOvershoot = math.max((Window.UICorner or 14) * 2, 28)
+	local MacWindowBorder, MacWindowBorderTable
+	local cornerOvershoot = math.max((Window.UICorner or 16) * 2, 28)
 
-	if Window.IsMacOS then
-		-- Horizontal hairline divider under the content toolbar (or full width when sidebar collapsed)
+	if true then
+		-- Legacy split backdrops kept hidden (Classic now uses unified TahoeHeader: Liquid Glass MacOS or Fluent Mica Windows11!)
 		Outline1 = New("Frame", {
 			Name = "MacTopbarDivider",
 			Size = UDim2.new(1, -initialSidebarW, 0, 1),
 			Position = UDim2.new(0, initialSidebarW, 1, 0),
 			AnchorPoint = Vector2.new(0, 1),
 			BorderSizePixel = 0,
+			Visible = false,
 			ZIndex = 99,
 			ThemeTag = {
 				BackgroundColor3 = "WindowDivider",
 				BackgroundTransparency = "WindowDividerTransparency",
 			},
 		})
-		-- Full-height vertical split-view hairline divider separating Sidebar and Content Pane
 		Outline2 = New("Frame", {
 			Name = "MacSidebarDivider",
 			Size = UDim2.new(0, 1, 1, 0),
 			Position = UDim2.new(0, initialSidebarW, 0, 0),
 			BorderSizePixel = 0,
-			Visible = initialSidebarW > 0 and Window.LayoutMode == "Classic",
+			Visible = false,
 			ZIndex = 98,
 			ThemeTag = {
 				BackgroundColor3 = "WindowDivider",
 				BackgroundTransparency = "WindowDividerTransparency",
 			},
 		})
-		-- Full-height macOS Sequoia vibrant sidebar background with individual TL+BL Squircle corners (right corners clipped straight)
 		MacSidebarFill = Creator.NewRoundFrame(Window.UICorner, "Squircle", {
 			Name = "Fill",
 			Size = UDim2.new(1, cornerOvershoot, 1, 0),
@@ -691,14 +710,6 @@ return function(Config)
 				ImageColor3 = "SidebarBackground",
 				ImageTransparency = "SidebarBackgroundTransparency",
 			},
-		}, {
-			New("UIGradient", {
-				Rotation = 90,
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(238, 240, 246)),
-				}),
-			}),
 		})
 		MacSidebarBackdrop = New("Frame", {
 			Name = "MacSidebarBackdrop",
@@ -707,12 +718,11 @@ return function(Config)
 			BackgroundTransparency = 1,
 			ClipsDescendants = true,
 			BorderSizePixel = 0,
-			Visible = initialSidebarW > 0 and Window.LayoutMode == "Classic",
+			Visible = false,
 			ZIndex = 1,
 		}, {
 			MacSidebarFill,
 		})
-		-- Unified macOS toolbar sheen with individual TR corner (or TL+TR when sidebar is collapsed) and flat bottom corners
 		local initLeftExtra = (initialSidebarW == 0) and 0 or cornerOvershoot
 		MacTopbarFill = Creator.NewRoundFrame(Window.UICorner, "Squircle-TL-TR", {
 			Name = "Fill",
@@ -730,11 +740,12 @@ return function(Config)
 			BackgroundTransparency = 1,
 			ClipsDescendants = true,
 			BorderSizePixel = 0,
+			Visible = false,
 			ZIndex = 2,
 		}, {
 			MacTopbarFill,
 		})
-		MacWindowBorder = Creator.NewRoundFrame(Window.UICorner, "Squircle-Outline", {
+		MacWindowBorder, MacWindowBorderTable = Creator.NewRoundFrame(Window.UICorner, "Squircle-Outline", {
 			Name = "MacWindowBorder",
 			Size = UDim2.new(1, 0, 1, 0),
 			Position = UDim2.new(0.5, 0, 0.5, 0),
@@ -754,7 +765,7 @@ return function(Config)
 					NumberSequenceKeypoint.new(1, 0.68),
 				}),
 			}),
-		})
+		}, nil, true)
 	end
 
 	local IsVideoBG = false
@@ -1028,6 +1039,25 @@ return function(Config)
 		Outline1.AnchorPoint = Vector2.new(0, 0)
 	end
 
+	local WindowBackgroundFrame, WindowBackgroundTable = Creator.NewRoundFrame(Window.UICorner, "Squircle", {
+		ImageTransparency = 1,
+		Size = UDim2.new(1, 0, 1, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Name = "Background",
+		ThemeTag = {
+			ImageColor3 = "WindowBackground",
+		},
+	}, {
+		BGImage,
+		BottomDragFrame,
+		ResizeHandle,
+	}, nil, true)
+
+	local MainInnerCorner = New("UICorner", {
+		CornerRadius = UDim.new(0, Window.UICorner),
+	})
+
 	Window.UIElements.Main = New("Frame", {
 		Size = UDim2.new(Window.Size.X.Scale, Window.Size.X.Offset, 0, 0),
 		Position = Window.Position,
@@ -1039,20 +1069,7 @@ return function(Config)
 		Config.WindUI.UIScaleObj,
 		Window.AcrylicPaint and Window.AcrylicPaint.Frame or nil,
 		Blur,
-		Creator.NewRoundFrame(Window.UICorner, "Squircle", {
-			ImageTransparency = 1,
-			Size = UDim2.new(1, 0, 1, 0),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 0),
-			Name = "Background",
-			ThemeTag = {
-				ImageColor3 = "WindowBackground",
-			},
-		}, {
-			BGImage,
-			BottomDragFrame,
-			ResizeHandle,
-		}),
+		WindowBackgroundFrame,
 		UICorner,
 		MacWindowBorder,
 		FullScreenIcon,
@@ -1061,13 +1078,11 @@ return function(Config)
 			Size = UDim2.new(1, 0, 1, 0),
 			BackgroundTransparency = 1,
 			Name = "Main",
-			ClipsDescendants = Window.IsMacOS,
+			ClipsDescendants = true,
 			Visible = false,
 			ZIndex = 97,
 		}, {
-			New("UICorner", {
-				CornerRadius = UDim.new(0, Window.UICorner),
-			}),
+			MainInnerCorner,
 			MacSidebarBackdrop,
 			MacTopbarBackdrop,
 			Window.UIElements.SideBarContainer,
@@ -1396,37 +1411,19 @@ return function(Config)
 			return 0
 		elseif Window.LayoutMode == "NewForm" then
 			return -30
-		elseif Window.LayoutMode == "Tahoe" then
-			return -48
 		end
-		return -Window.Topbar.Height
+		return Window.IsWindows11 and -44 or -48
 	end
 
 	local function isBottomDragAllowed()
-		return Window.LayoutMode == "Classic" and not Window.Closed and not Window.LibraryHidden and not Window.IsFullscreen
+		-- Classic now uses unified Tahoe/Win11 chrome; never show legacy bottom drag strip
+		return false
 	end
 
 	local function syncBottomDragVisibility(animate)
-		local allow = isBottomDragAllowed()
-		if not allow then
-			BottomDragFrame.Visible = false
-			BottomDragFrame.ImageTransparency = 1
-			BottomDragFrame.Size = UDim2.new(0, 0, 0, 4)
-		else
-			BottomDragFrame.Visible = true
-			if animate then
-				Tween(
-					BottomDragFrame,
-					0.28,
-					{ Size = UDim2.new(0, Window.DragFrameSize, 0, 4), ImageTransparency = 0.8 },
-					Enum.EasingStyle.Quint,
-					Enum.EasingDirection.Out
-				):Play()
-			else
-				BottomDragFrame.Size = UDim2.new(0, Window.DragFrameSize, 0, 4)
-				BottomDragFrame.ImageTransparency = 0.8
-			end
-		end
+		BottomDragFrame.Visible = false
+		BottomDragFrame.ImageTransparency = 1
+		BottomDragFrame.Size = UDim2.new(0, 0, 0, 4)
 	end
 
 	local function applyWelcomeChromeState(animate)
@@ -1436,34 +1433,32 @@ return function(Config)
 		local topbar = mainInner and mainInner:FindFirstChild("Topbar")
 		local targetW = getEffectiveSidebarWidth()
 		local isNewForm = Window.LayoutMode == "NewForm"
-		local isTahoe = Window.LayoutMode == "Tahoe"
-		local topbarRemoved = isNewForm or isTahoe
-		local topbarSuppressed = hidden or topbarRemoved
+		local isClassic = not isNewForm
 
-		-- In NewForm/Tahoe: Classic Topbar is removed cleanly; replaced by NewFormHandle or TahoeHeader + Floating SidebarCard.
-		-- In Classic: Welcome Tab hides Topbar chrome while keeping the 3 macOS traffic light buttons visible.
+		-- Legacy Topbar stays cleanly retired; Classic uses unified TahoeHeader (MacOS Liquid Glass & Windows 11 Mica),
+		-- and NewForm uses NewFormHandle + Floating Liquid Glass / Fluent NavBar.
 		if topbar then
-			topbar.Visible = not topbarRemoved
+			topbar.Visible = false
 			if topbar:FindFirstChild("Right") then
-				topbar.Right.Visible = not topbarRemoved
+				topbar.Right.Visible = false
 			end
 			if topbar:FindFirstChild("Left") then
-				topbar.Left.Visible = not topbarSuppressed
+				topbar.Left.Visible = false
 			end
 			local actionsFrame = topbar:FindFirstChild("Actions")
 			if actionsFrame then
-				actionsFrame.Visible = not topbarSuppressed
+				actionsFrame.Visible = false
 			end
 		end
 		syncBottomDragVisibility(animate)
 		if SidebarToggleBtn then
-			SidebarToggleBtn.Visible = not topbarSuppressed
+			SidebarToggleBtn.Visible = false
 		end
 		if MacTopbarBackdrop then
-			MacTopbarBackdrop.Visible = not topbarSuppressed
+			MacTopbarBackdrop.Visible = false
 		end
 		if Outline1 then
-			Outline1.Visible = not topbarSuppressed
+			Outline1.Visible = false
 		end
 
 		NewFormDragBar.Visible = isNewForm
@@ -1473,9 +1468,9 @@ return function(Config)
 		end
 		if Window.TahoeHeader and Window.TahoeHeader.SetVisible then
 			if Window.TahoeHeader.SetWelcomeMode then
-				Window.TahoeHeader:SetWelcomeMode(isTahoe and hidden)
+				Window.TahoeHeader:SetWelcomeMode(isClassic and hidden)
 			end
-			Window.TahoeHeader:SetVisible(isTahoe, dur > 0)
+			Window.TahoeHeader:SetVisible(isClassic, dur > 0)
 		end
 
 		local mainPad = Window.UIElements.MainBar:FindFirstChildOfClass("UIPadding")
@@ -1503,27 +1498,28 @@ return function(Config)
 	local function applySidebarLayout(animate)
 		local dur = animate and 0.22 or 0
 		local isNewForm = Window.LayoutMode == "NewForm"
-		local isTahoe = Window.LayoutMode == "Tahoe"
+		local isClassic = not isNewForm
+		local isWin11 = Window.IsWindows11 == true
+		local isFloatingMac = isClassic and not isWin11
 		local effectivelyCollapsed = Window.SidebarCollapsed or isNewForm
 		local wasCollapsed = lastSidebarCollapsed
 		lastSidebarCollapsed = effectivelyCollapsed
 
 		local targetW = getEffectiveSidebarWidth()
 		local isIconOnly = (Window.SidebarMode == "IconOnly") and not effectivelyCollapsed
-		local sideInsetX = isTahoe and 8 or 0
-		local sideTopY = isTahoe and 44 or Window.Topbar.Height
-		local sideW = isTahoe and math.max(0, targetW - 10) or targetW
-		local sideHOffset = isTahoe
+		local sideInsetX = isFloatingMac and 8 or 0
+		local sideTopY = 44
+		local sideW = isFloatingMac and math.max(0, targetW - 10) or targetW
+		local sideHOffset = isFloatingMac
 			and (Window.User.Enabled and -106 or -56)
-			or (Window.User.Enabled and (-Window.Topbar.Height - 58) or -Window.Topbar.Height)
+			or (Window.User.Enabled and -102 or -46)
 		local welcomeHidden = Window._WelcomeTopbarHidden == true
-		local topbarSuppressed = welcomeHidden or isNewForm or isTahoe
 
 		sidebarLayoutToken = sidebarLayoutToken + 1
 		local mySidebarToken = sidebarLayoutToken
 
 		if SidebarToggleBtn then
-			SidebarToggleBtn.Visible = not topbarSuppressed
+			SidebarToggleBtn.Visible = false
 		end
 
 		if SidebarEdgeHandle then
@@ -1561,10 +1557,10 @@ return function(Config)
 				end
 			end
 			if MacSidebarBackdrop then
-				MacSidebarBackdrop.Visible = (Window.LayoutMode == "Classic")
+				MacSidebarBackdrop.Visible = false
 			end
 			if Outline2 then
-				Outline2.Visible = (Window.LayoutMode == "Classic")
+				Outline2.Visible = false
 			end
 			if Window._SearchLabel then
 				Window._SearchLabel.Visible = true
@@ -1634,9 +1630,7 @@ return function(Config)
 		})
 		applyProps(Outline2, {
 			Position = UDim2.new(0, targetW, 0, 0),
-			BackgroundTransparency = (effectivelyCollapsed or isTahoe)
-					and 1
-				or (Creator.GetThemeProperty("WindowDividerTransparency", Creator.Theme) or 0.9),
+			BackgroundTransparency = 1,
 		})
 
 		if UserIcon and Window.User.Enabled then
@@ -1644,16 +1638,16 @@ return function(Config)
 			if not effectivelyCollapsed then
 				if isIconOnly then
 					local avatarBoxW = 44
-					local boxX = isTahoe and (8 + math.floor((math.max(44, targetW - 10) - avatarBoxW) * 0.5))
+					local boxX = isFloatingMac and (8 + math.floor((math.max(44, targetW - 10) - avatarBoxW) * 0.5))
 						or math.floor((Window.SidebarIconWidth - avatarBoxW) * 0.5)
 					applyProps(UserIcon, {
 						Size = UDim2.fromOffset(avatarBoxW, 44),
-						Position = UDim2.new(0, boxX, 1, isTahoe and -12 or -10),
+						Position = UDim2.new(0, boxX, 1, isFloatingMac and -12 or -10),
 					})
 				else
 					applyProps(UserIcon, {
-						Size = UDim2.new(0, math.max(80, (isTahoe and (targetW - 22) or (Window.SideBarWidth - 16))), 0, 48),
-						Position = UDim2.new(0, isTahoe and 14 or 8, 1, isTahoe and -12 or -8),
+						Size = UDim2.new(0, math.max(80, (isFloatingMac and (targetW - 22) or (Window.SideBarWidth - 16))), 0, 48),
+						Position = UDim2.new(0, isFloatingMac and 14 or 8, 1, isFloatingMac and -12 or -8),
 					})
 				end
 			end
@@ -1938,6 +1932,92 @@ return function(Config)
 
 	function Window:GetLayoutMode()
 		return Window.LayoutMode
+	end
+
+	local function applyWindowCornerRadius(r)
+		Window.UICorner = r
+		Window.Radius = r
+		if UICorner then
+			UICorner.CornerRadius = UDim.new(0, r)
+		end
+		if MainInnerCorner then
+			MainInnerCorner.CornerRadius = UDim.new(0, r)
+		end
+		if WindowBackgroundTable and WindowBackgroundTable.SetRadius then
+			WindowBackgroundTable:SetRadius(r)
+		end
+		if MacWindowBorderTable and MacWindowBorderTable.SetRadius then
+			MacWindowBorderTable:SetRadius(r)
+		end
+	end
+
+	function Window:SetStyle(style, animate)
+		local target = normalizeWindowStyle(style)
+		local isWin11 = (target == "Windows11")
+		local doAnim = animate ~= false
+
+		Window.Style = target
+		Window.WindowStyle = target
+		Window.IsWindows11 = isWin11
+		Window.IsMacOS = not isWin11
+		Window.MacOS = not isWin11
+		Window.ElementConfig.UICorner = Window.ElementsRadius or (isWin11 and 6 or 12)
+
+		applyWindowCornerRadius(isWin11 and 8 or 16)
+		applySidebarLayout(doAnim)
+		applyWelcomeChromeState(doAnim)
+
+		if Window.TahoeHeader and Window.TahoeHeader.SetStyle then
+			Window.TahoeHeader:SetStyle(target, doAnim)
+		end
+		if Window.NewFormHandle and Window.NewFormHandle.SetStyle then
+			Window.NewFormHandle:SetStyle(target, doAnim)
+		end
+		if Window.NavBar and Window.NavBar.SetStyle then
+			Window.NavBar:SetStyle(target, doAnim)
+		end
+		if Window.TabModule and Window.TabModule.RefreshStyle then
+			Window.TabModule:RefreshStyle(target)
+		end
+
+		if Window._StyleListeners then
+			for i = #Window._StyleListeners, 1, -1 do
+				local cb = Window._StyleListeners[i]
+				if typeof(cb) == "function" then
+					local ok = pcall(cb, target, isWin11)
+					if not ok then
+						table.remove(Window._StyleListeners, i)
+					end
+				else
+					table.remove(Window._StyleListeners, i)
+				end
+			end
+		end
+
+		if Window.UpdateScreenAdapt then
+			Window:UpdateScreenAdapt(not doAnim)
+		end
+		WorkspaceManager:Refresh()
+		return Window
+	end
+
+	function Window:GetStyle()
+		return Window.Style or "MacOS"
+	end
+
+	function Window:OnStyleChanged(callback)
+		if typeof(callback) ~= "function" then
+			return function() end
+		end
+		table.insert(Window._StyleListeners, callback)
+		return function()
+			for i = #Window._StyleListeners, 1, -1 do
+				if Window._StyleListeners[i] == callback then
+					table.remove(Window._StyleListeners, i)
+					break
+				end
+			end
+		end
 	end
 
 	function Window:ShowNavBar()
@@ -2543,6 +2623,9 @@ return function(Config)
 
 		if Window.NewFormHandle and Window.NewFormHandle.SyncFullscreenLabel then
 			Window.NewFormHandle:SyncFullscreenLabel()
+		end
+		if Window.TahoeHeader and Window.TahoeHeader.SyncFullscreenState then
+			Window.TahoeHeader:SyncFullscreenState()
 		end
 
 		SetSize(true)

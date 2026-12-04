@@ -5,14 +5,15 @@ WindUI:SetNotificationStyle("MacOS")
 
 local Window = WindUI:CreateWindow({
 	Title = "WindUI",
-	Author = "Tahoe",
+	Author = "MacOS & Windows 11",
 	Icon = "sfsymbols:sparkles",
-	Folder = "WindUI_Tahoe",
+	Folder = "WindUI_OS",
 	Theme = "MacOS",
+	Style = "MacOS", -- "MacOS" | "Windows11"
 	Size = UDim2.fromOffset(600, 410),
 	Transparent = true,
 	Welcome = false,
-	LayoutMode = "Tahoe",
+	LayoutMode = "Classic", -- "Classic" (unified Tahoe + Classic) | "NewForm" (Floating Liquid Glass / Fluent Dock)
 	ScreenAdapt = "Auto",
 	ToggleKey = Enum.KeyCode.RightShift,
 	OpenButton = {
@@ -49,7 +50,7 @@ QuickSection:ControlBar({
 			Type = "Toggle",
 			Title = "Switch",
 			Value = false,
-			Flag = "TahoeSwitch",
+			Flag = "QuickSwitch",
 			Callback = function(v)
 				WindUI:Notify({
 					Title = "Switch",
@@ -61,9 +62,9 @@ QuickSection:ControlBar({
 		{
 			Type = "Colorpicker",
 			Title = "Color",
-			Default = Color3.fromHex("#FFFFFF"),
+			Default = Color3.fromHex("#0A84FF"),
 			Transparency = 0,
-			Flag = "TahoeBarColor",
+			Flag = "QuickBarColor",
 		},
 		{
 			Type = "Slider",
@@ -71,13 +72,13 @@ QuickSection:ControlBar({
 			Max = 100,
 			Default = 64,
 			Step = 1,
-			Flag = "TahoeBarSlider",
+			Flag = "QuickBarSlider",
 		},
 	},
 })
 
 local ControlsSection = GeneralTab:Section({
-	Title = "Controls",
+	Title = "Linked Controls",
 	Opened = true,
 })
 
@@ -87,7 +88,7 @@ ControlsSection:Input({
 	InputIcon = "key-round",
 	Radius = 99,
 	Width = 148,
-	Flag = "TahoeInput",
+	Flag = "DemoInput",
 })
 
 ControlsSection:Dropdown({
@@ -98,7 +99,7 @@ ControlsSection:Dropdown({
 		{ Title = "Battery Saver", Badge = "LOW", Color = "#FF9F0A" },
 	},
 	Value = "Retina",
-	Flag = "TahoeQuality",
+	Flag = "DemoQuality",
 })
 
 ControlsSection:Dropdown({
@@ -116,14 +117,14 @@ ControlsSection:Dropdown({
 	Multi = true,
 	Value = { "Bloom" },
 	SearchBarEnabled = true,
-	Flag = "TahoeModules",
+	Flag = "DemoModules",
 })
 
 ControlsSection:Colorpicker({
 	Title = "Primary Tint",
 	Default = Color3.fromHex("#0A84FF"),
 	Transparency = 0.15,
-	Flag = "TahoeTint",
+	Flag = "DemoTint",
 })
 
 ControlsSection:Slider({
@@ -131,13 +132,13 @@ ControlsSection:Slider({
 	Value = { Min = 0, Max = 100, Default = 80 },
 	Step = 1,
 	Suffix = "%",
-	Flag = "TahoeOpacity",
+	Flag = "DemoOpacity",
 })
 
 ControlsSection:Toggle({
 	Title = "Compact Transitions",
 	Value = true,
-	Flag = "TahoeTransitions",
+	Flag = "DemoTransitions",
 })
 
 local KeySection = KeyTab:Section({
@@ -147,7 +148,7 @@ local KeySection = KeyTab:Section({
 
 KeySection:Button({
 	Title = "Classic Key System",
-	Desc = "macOS dialog sheet with key input",
+	Desc = "Dialog sheet with key input",
 	Icon = "sfsymbols:lock",
 	Callback = function()
 		WindUI:OpenKeySystem({
@@ -163,7 +164,7 @@ KeySection:Button({
 
 KeySection:Button({
 	Title = "Modern Key System",
-	Desc = "Full-screen macOS login card",
+	Desc = "Full-screen login card",
 	Icon = "sfsymbols:lockShieldFill",
 	Callback = function()
 		WindUI:OpenKeySystem({
@@ -177,23 +178,47 @@ KeySection:Button({
 })
 
 local WindowSection = AppearanceTab:Section({
-	Title = "Window",
+	Title = "OS Style & Window",
 	Opened = true,
 })
 
+local themeDropdown
+
 WindowSection:Segmented({
-	Title = "Theme",
-	Values = { "Dark", "Light" },
-	Value = WindUI:GetCurrentTheme() == "MacOSLight" and "Light" or "Dark",
-	Callback = function(v)
-		WindUI:SetTheme(v == "Light" and "MacOSLight" or "MacOS")
+	Title = "Window Style",
+	Desc = "Switch live between MacOS Liquid Glass and Windows 11 Mica",
+	Values = { "MacOS", "Windows11" },
+	Value = Window:GetStyle() or "MacOS",
+	Callback = function(style)
+		Window:SetStyle(style, true)
+		local curTheme = WindUI:GetCurrentTheme()
+		local isLight = curTheme == "MacOSLight" or curTheme == "Windows11Light" or curTheme == "Light"
+		local pairedTheme = style == "Windows11"
+			and (isLight and "Windows11Light" or "Windows11")
+			or (isLight and "MacOSLight" or "MacOS")
+		WindUI:SetTheme(pairedTheme)
+		if themeDropdown and themeDropdown.Select then
+			pcall(function()
+				themeDropdown:Select(pairedTheme, true)
+			end)
+		end
 	end,
 })
 
-WindowSection:Dropdown({
+themeDropdown = WindowSection:Dropdown({
+	Title = "Theme",
+	Values = { "MacOS", "MacOSLight", "Windows11", "Windows11Light" },
+	Value = WindUI:GetCurrentTheme() or "MacOS",
+	Callback = function(themeName)
+		WindUI:SetTheme(themeName)
+	end,
+})
+
+WindowSection:Segmented({
 	Title = "Layout Mode",
-	Values = { "Tahoe", "NewForm", "Classic" },
-	Value = Window:GetLayoutMode() or "Tahoe",
+	Desc = "Classic (unified sidebar) or NewForm (Liquid Glass / Fluent NavBar)",
+	Values = { "Classic", "NewForm" },
+	Value = Window:GetLayoutMode() or "Classic",
 	Callback = function(mode)
 		Window:SetLayoutMode(mode, true)
 	end,

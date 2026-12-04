@@ -1290,7 +1290,7 @@ function Creator:AddColor(base, add, weight)
 	end
 end
 
-function Creator:GetElementPosition(elements, targetIndex, isHStack, isTahoeMode)
+function Creator:GetElementPosition(elements, targetIndex, isHStack, _legacyModeFlag)
 	if type(targetIndex) ~= "number" or targetIndex ~= math.floor(targetIndex) then
 		return nil, 1
 	end
@@ -1325,16 +1325,25 @@ function Creator:GetElementPosition(elements, targetIndex, isHStack, isTahoeMode
 			return true
 		end
 		local t = el.__type
-		if t == "Divider" or t == "Space" or t == "Section" or t == "Group" or t == "HStack" or t == "VStack" then
+		if
+			t == "Divider"
+			or t == "Space"
+			or t == "Section"
+			or t == "Group"
+			or t == "HStack"
+			or t == "VStack"
+			or t == "ControlBar"
+		then
 			return true
 		end
-		if isTahoeMode then
-			local elLinked = el.Linked == true or (el._ParentTable ~= nil and el._ParentTable.Linked == true)
-			if not elLinked then
-				return true
-			end
+		if el.Linked == false then
+			return true
 		end
 		return false
+	end
+
+	if target and target.Linked == false then
+		return "Squircle"
 	end
 
 	if isDelimiter(target) then

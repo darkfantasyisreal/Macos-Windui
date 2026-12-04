@@ -88,6 +88,10 @@ function Element:New(Config)
 		DarkTransparency = 0.58,
 	})
 
+	local initWin11 = Config.Window and Config.Window.IsWindows11 == true
+	local CapsuleCorner = New("UICorner", { CornerRadius = UDim.new(0, initWin11 and 8 or 99) })
+	local BarFrameCorner = New("UICorner", { CornerRadius = UDim.new(0, initWin11 and 8 or 99) })
+
 	local CapsuleFill = New("Frame", {
 		Name = "BarCapsule",
 		Size = UDim2.fromScale(1, 1),
@@ -97,7 +101,7 @@ function Element:New(Config)
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+		CapsuleCorner,
 		BarStroke,
 		CapsuleGradient,
 	})
@@ -111,7 +115,7 @@ function Element:New(Config)
 		ZIndex = 1,
 		Parent = Config.Parent,
 	}, {
-		New("UICorner", { CornerRadius = UDim.new(0, 99) }),
+		BarFrameCorner,
 		BarGradient,
 		BarShadow,
 		CapsuleFill,
@@ -132,17 +136,30 @@ function Element:New(Config)
 			return
 		end
 		local l = isLightTheme()
-		CapsuleFill.BackgroundColor3 = l and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126")
-		CapsuleFill.BackgroundTransparency = l and 0.02 or 0.04
-		BarStroke.Color = l and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
-		BarStroke.Transparency = l and 0.42 or 0.92
+		local win11 = Config.Window and Config.Window.IsWindows11 == true
+		local barR = win11 and 8 or 99
+		CapsuleCorner.CornerRadius = UDim.new(0, barR)
+		BarFrameCorner.CornerRadius = UDim.new(0, barR)
+		BarShadow.Visible = not win11
+
+		if win11 then
+			CapsuleFill.BackgroundColor3 = l and Color3.fromHex("#FBFBFB") or Color3.fromHex("#282828")
+			CapsuleFill.BackgroundTransparency = l and 0.02 or 0.06
+			BarStroke.Color = l and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+			BarStroke.Transparency = l and 0.90 or 0.92
+		else
+			CapsuleFill.BackgroundColor3 = l and Color3.fromHex("#F3F4F8") or Color3.fromHex("#202126")
+			CapsuleFill.BackgroundTransparency = l and 0.02 or 0.04
+			BarStroke.Color = l and Color3.fromHex("#D6DAE4") or Color3.fromHex("#FFFFFF")
+			BarStroke.Transparency = l and 0.42 or 0.92
+		end
 
 		local hasLibGrad = (BarFrame:FindFirstChild("LibraryGradient") ~= nil) or (CapsuleFill:FindFirstChild("LibraryGradient") ~= nil)
 		local gradSeq = makeBarGradColor(l)
 		BarGradient.Color = gradSeq
-		BarGradient.Enabled = not hasLibGrad
+		BarGradient.Enabled = (not hasLibGrad) and (not win11)
 		CapsuleGradient.Color = gradSeq
-		CapsuleGradient.Enabled = not hasLibGrad
+		CapsuleGradient.Enabled = (not hasLibGrad) and (not win11)
 
 		for _, tp in ipairs(themedPills) do
 			if tp.Frame and tp.Frame.Parent then
@@ -156,6 +173,15 @@ function Element:New(Config)
 		end
 	end
 	syncTheme()
+	if Config.Window and Config.Window.OnStyleChanged then
+		local styleConn = Config.Window:OnStyleChanged(syncTheme)
+		BarFrame.Destroying:Once(function()
+			if styleConn then
+				pcall(styleConn)
+				styleConn = nil
+			end
+		end)
+	end
 	if Creator.OnThemeChange then
 		local themeConn = Creator:OnThemeChange(syncTheme)
 		BarFrame.Destroying:Once(function()

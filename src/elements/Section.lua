@@ -17,6 +17,7 @@ function Element:New(Config)
 		DescTextSize = Config.DescTextSize or (isMac and 13 or 16),
 		Box = Config.Box or false,
 		BoxBorder = Config.BoxBorder or false,
+		Linked = Config.Linked,
 		FontWeight = Config.FontWeight or Enum.FontWeight.SemiBold,
 		DescFontWeight = Config.DescFontWeight or (isMac and Enum.FontWeight.Regular or Enum.FontWeight.Medium),
 		TextTransparency = Config.TextTransparency or 0.05,
@@ -128,13 +129,17 @@ function Element:New(Config)
 		DescFrame = createTitle(Section.Desc, "Desc")
 	end
 
-	local function isNewFormMode()
-		return Config.Window and Config.Window.LayoutMode == "NewForm" and not Section.Box
+	local function isGroupedMode()
+		return (not Section.Box) and (Section.Linked ~= false)
+	end
+
+	local function isWin11Style()
+		return Config.Window and Config.Window.IsWindows11 == true
 	end
 
 	UpdateTitleSize = function()
-		local nf = isNewFormMode()
-		local iconSz = nf and 12 or Section.IconSize
+		local grouped = isGroupedMode()
+		local iconSz = grouped and 12 or Section.IconSize
 		local offset = 0
 		if Icon then
 			offset = offset - (iconSz + 8)
@@ -182,7 +187,17 @@ function Element:New(Config)
 	})
 
 	local ContentCorner = New("UICorner", {
-		CornerRadius = UDim.new(0, 11),
+		CornerRadius = UDim.new(0, isWin11Style() and 6 or 12),
+	})
+
+	local ContentGradient = New("UIGradient", {
+		Name = "CardSurfaceGradient",
+		Rotation = 90,
+		Enabled = not isWin11Style(),
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#EEF1F8")),
+		}),
 	})
 
 	local ContentList = New("UIListLayout", {
@@ -204,6 +219,7 @@ function Element:New(Config)
 	}, {
 		ContentCorner,
 		ContentStroke,
+		ContentGradient,
 		Section.Box and New("UIPadding", {
 			PaddingLeft = UDim.new(0, Config.Window.ElementConfig.UIPadding / 1.5),
 			PaddingRight = UDim.new(0, Config.Window.ElementConfig.UIPadding / 1.5),
@@ -278,7 +294,7 @@ function Element:New(Config)
 	Section.ElementFrame = Main
 
 	local function getContentGap()
-		return isNewFormMode() and 5 or 6
+		return isGroupedMode() and 5 or 6
 	end
 
 	local function getLiveScale()
@@ -290,8 +306,8 @@ function Element:New(Config)
 	end
 
 	local function getTopHeight()
-		local nf = isNewFormMode()
-		local minHeaderH = nf and 22 or 30
+		local grouped = isGroupedMode()
+		local minHeaderH = grouped and 24 or 30
 		local scale = getLiveScale()
 		local padObj = BoxTopPadding or TopPadding
 		local padY = padObj and (padObj.PaddingTop.Offset + padObj.PaddingBottom.Offset) or 0
@@ -299,7 +315,7 @@ function Element:New(Config)
 		local measuredTop = Main and Main:FindFirstChild("Outline") and Main.Outline:FindFirstChild("Top")
 				and (Main.Outline.Top.AbsoluteSize.Y / scale)
 			or 0
-		local iconH = (Icon or ChevronIconFrame.Visible) and (nf and 12 or Section.IconSize) or 0
+		local iconH = (Icon or ChevronIconFrame.Visible) and (grouped and 12 or Section.IconSize) or 0
 		local contentBased = titleH > 0 and (math.max(titleH, iconH) + padY) or 0
 		local best = math.max(measuredTop, contentBased)
 		if best <= 0 then
@@ -323,10 +339,10 @@ function Element:New(Config)
 		if not Main or not Main.Parent then
 			return
 		end
-		local nf = isNewFormMode()
+		local grouped = isGroupedMode()
 		local topH = getTopHeight()
 		local gap = getContentGap()
-		ContentFrame.Position = UDim2.new(0, nf and 1 or 0, 0, topH + gap)
+		ContentFrame.Position = UDim2.new(0, grouped and 1 or 0, 0, topH + gap)
 
 		if Section.Expandable then
 			if Section.Opened then
@@ -355,39 +371,44 @@ function Element:New(Config)
 		if not Main or not Main.Parent then
 			return
 		end
-		local nf = isNewFormMode()
-		local isTahoe = Config.Window and Config.Window.LayoutMode == "Tahoe" and not Section.Box
-		local useGroupedCard = nf and Section.Expandable and not hasOnlyControlBars()
-		-- Header typography & authentic macOS caption
-		TitleFrame.TextSize = (nf or isTahoe) and 12 or Section.TextSize
-		TitleFrame.TextTransparency = (nf or isTahoe) and 0.38 or Section.TextTransparency
+		local grouped = isGroupedMode()
+		local win11 = isWin11Style()
+		local onlyCB = hasOnlyControlBars()
+		local useGroupedCard = grouped and Section.Expandable and not onlyCB
+		local cardR = (Config.Window and Config.Window.ElementsRadius) or (win11 and 6 or 12)
+
+		-- Header typography (MacOS System Settings caption vs Windows 11 Fluent section heading)
+		TitleFrame.TextSize = grouped and (win11 and 12 or 12) or Section.TextSize
+		TitleFrame.TextTransparency = grouped and (win11 and 0.24 or 0.36) or Section.TextTransparency
 		if DescFrame then
-			DescFrame.TextSize = (nf or isTahoe) and 11 or Section.DescTextSize
-			DescFrame.TextTransparency = (nf or isTahoe) and 0.46 or Section.DescTextTransparency
+			DescFrame.TextSize = grouped and 11 or Section.DescTextSize
+			DescFrame.TextTransparency = grouped and 0.44 or Section.DescTextTransparency
 		end
 		if TopPadding then
-			TopPadding.PaddingTop = UDim.new(0, (nf or isTahoe) and 2 or 6)
-			TopPadding.PaddingBottom = UDim.new(0, (nf or isTahoe) and 3 or 6)
-			TopPadding.PaddingLeft = UDim.new(0, (nf and 8) or (isTahoe and 6) or 0)
-			TopPadding.PaddingRight = UDim.new(0, (nf or isTahoe) and 8 or 0)
+			TopPadding.PaddingTop = UDim.new(0, grouped and 8 or 6)
+			TopPadding.PaddingBottom = UDim.new(0, grouped and 3 or 6)
+			TopPadding.PaddingLeft = UDim.new(0, grouped and (win11 and 4 or 8) or 0)
+			TopPadding.PaddingRight = UDim.new(0, grouped and 8 or 0)
 		end
-		local chevSz = (nf or isTahoe) and 11 or Section.IconSize
+		local chevSz = grouped and 11 or Section.IconSize
 		ChevronIconFrame.Size = UDim2.fromOffset(chevSz, chevSz)
 		local chevImg = ChevronIconFrame:FindFirstChildOfClass("ImageLabel")
 		if chevImg then
 			local defT = Creator.GetThemeProperty and Creator.GetThemeProperty("SectionExpandIconTransparency", Creator.Theme)
-			chevImg.ImageTransparency = isTahoe and 0.56 or (defT ~= nil and defT or 0.4)
+			chevImg.ImageTransparency = defT ~= nil and defT or 0.42
 		end
 		Main.Outline.Top.Size = UDim2.new(1, 0, 0, 0)
 		Main.Outline.Top.AutomaticSize = "Y"
 
-		-- Unified macOS Grouped Inset Card for NewForm vs separated floating capsules in Tahoe (never double-wrap standalone ControlBar pills!)
+		-- Unified Linked Grouped Card in BOTH Classic & NewForm (never double-wrap standalone ControlBar pills!)
 		if not Section.Box then
+			ContentCorner.CornerRadius = UDim.new(0, cardR)
 			ContentStroke.Enabled = useGroupedCard
 			ContentStroke.Parent = useGroupedCard and ContentFrame or nil
 			ContentCorner.Parent = useGroupedCard and ContentFrame or nil
+			ContentGradient.Enabled = useGroupedCard and (not win11)
 			ContentFrame.ClipsDescendants = useGroupedCard
-			ContentList.Padding = UDim.new(0, useGroupedCard and 0 or (isTahoe and 6 or Config.Tab.Gap))
+			ContentList.Padding = UDim.new(0, useGroupedCard and 0 or (onlyCB and 8 or Config.Tab.Gap))
 			ContentFrame.Size = UDim2.new(1, useGroupedCard and -2 or 0, 0, 0)
 			if useGroupedCard then
 				local bgT = Creator.GetThemeProperty("ElementBackgroundTransparency", Creator.Theme)
@@ -450,6 +471,20 @@ function Element:New(Config)
 		end)
 	end
 
+	local disconnectStyle = nil
+	if Config.Window and Config.Window.OnStyleChanged then
+		disconnectStyle = Config.Window:OnStyleChanged(function()
+			applySectionMacStyle()
+		end)
+	end
+
+	local disconnectTheme = nil
+	if Creator.OnThemeChange then
+		disconnectTheme = Creator:OnThemeChange(function()
+			applySectionMacStyle()
+		end)
+	end
+
 	local tabVisConn = nil
 	local tabContainer = Config.Tab and ((Config.Tab.UIElements and Config.Tab.UIElements.ContainerFrame) or Config.Tab.ContainerFrame)
 	if tabContainer and tabContainer.GetPropertyChangedSignal then
@@ -488,6 +523,20 @@ function Element:New(Config)
 			disconnectLayout()
 			disconnectLayout = nil
 		end
+		if disconnectStyle then
+			disconnectStyle()
+			disconnectStyle = nil
+		end
+		if disconnectTheme then
+			if typeof(disconnectTheme) == "table" and disconnectTheme.Disconnect then
+				pcall(function()
+					disconnectTheme:Disconnect()
+				end)
+			elseif typeof(disconnectTheme) == "function" then
+				pcall(disconnectTheme)
+			end
+			disconnectTheme = nil
+		end
 		if tabVisConn then
 			pcall(function()
 				tabVisConn:Disconnect()
@@ -524,8 +573,8 @@ function Element:New(Config)
 			ContentFrame.Visible = true
 			local topH = getTopHeight()
 			local gap = getContentGap()
-			local extraPad = isNewFormMode() and 2 or 0
-			ContentFrame.Position = UDim2.new(0, isNewFormMode() and 1 or 0, 0, topH + gap)
+			local extraPad = isGroupedMode() and 4 or 0
+			ContentFrame.Position = UDim2.new(0, isGroupedMode() and 1 or 0, 0, topH + gap)
 			local targetH = topH + getContentHeight() + gap + extraPad
 			if IsNotAnim then
 				Main.Outline.ClipsDescendants = false

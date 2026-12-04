@@ -6,18 +6,18 @@
 
 > **Languages:** [English](#english) | [Tiếng Việt](#tiếng-việt)
 
-A macOS-styled fork of [WindUI](https://github.com/Footagesus/WindUI) for Roblox Luau scripts. Includes offline icon packs (SF Symbols, Lucide, Solar, Craft, Geist, Gravity), **Tahoe** floating inset sidebar layout, **NewForm** floating NavBar, and **Classic** attached Sidebar layouts, Classic (`"Old"`) & Modern (`"New"`) KeySystems, responsive **Screen Size UI Adapt**, multi-hub workspace switcher, macOS notifications and Dynamic Island, a keybind HUD, and search overlay.
+A dual-OS **macOS Liquid Glass & Windows 11 Fluent Mica** fork of [WindUI](https://github.com/Footagesus/WindUI) for Roblox Luau scripts. Includes offline icon packs (SF Symbols, Lucide, Solar, Craft, Geist, Gravity), unified **Classic** layout (Tahoe floating Liquid Glass sidebar in `MacOS` / integrated WinUI 3 Mica NavigationView in `Windows11`), **NewForm** floating Liquid Glass Navigate Bar / Windows 11 Fluent Taskbar, **Linked Grouped Elements**, live `MacOS` ↔ `Windows11` Window Style switching (`Window:SetStyle`), Classic (`"Old"`) & Modern (`"New"`) KeySystems, responsive **Screen Size UI Adapt**, multi-hub workspace switcher, macOS notifications & Dynamic Island, a keybind HUD, and search overlay.
 
 ## Quick Start
 
-### Run the demo (`example.luau`)
+### Run the showcase (`examples/pro_elements_example.luau`)
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/example.luau"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/examples/pro_elements_example.luau"))()
 ```
 
 ### Load the library (`main.luau`)
 ```lua
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"))()
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"))()
 ```
 
 ### Load from local workspace (`readfile`)
@@ -35,18 +35,19 @@ local WindUI = loadstring(readfile("main.luau"))()
 `WindUI:CreateWindow(config)` defaults to the dark `"MacOS"` theme with `AutoScale = true`.
 
 ```lua
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"))()
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"))()
 
 local Window = WindUI:CreateWindow({
     Title = "My Hub",
     Author = "v1.6.66",
     Icon = "folder",        -- Lucide name, "sfsymbols:<name>", "solar:<name>", or "rbxassetid://..."
     Folder = "MyHub",       -- Executor workspace folder for saved configs
-    Theme = "MacOS",        -- "MacOS" (dark) or "MacOSLight" (light)
+    Theme = "MacOS",        -- "MacOS" | "MacOSLight" | "Windows11" | "Windows11Light" (plus accent themes)
+    Style = "MacOS",        -- "MacOS" (Liquid Glass) | "Windows11" (Fluent Mica & Win11 captions)
     Size = UDim2.fromOffset(600, 420),
     Transparent = true,
     ScreenAdapt = "Auto",   -- "Auto" | "Compact" | "Standard" | "Large" | "Off" (also Window:SetScreenAdapt / GetScreenAdapt)
-    LayoutMode = "Tahoe",   -- "Tahoe" (floating sidebar) | "NewForm" (floating dock) | "Classic" (attached sidebar)
+    LayoutMode = "Classic", -- "Classic" (unified sidebar + header; "Tahoe" aliases to "Classic") | "NewForm" (floating dock)
     SidebarMode = "Full",   -- "Full" or "IconOnly" (defaults to "IconOnly" on touch-only mobile)
     ToggleKey = Enum.KeyCode.RightShift,
 
@@ -292,13 +293,17 @@ In `LayoutMode = "NewForm"`, WindUI renders a minimalist **iOS 26 / macOS 26 Liq
 - **Dedicated `LiquidBlurEngine` (`src/modules/LiquidBlurEngine.lua`)**:
   - **2D Golden-Angle Vogel Disk UI Mirror (`UIBlur = true`, default)**: Automatically scans visible UI behind `NavBar`, blocks raw sharp text bleed-through, ignores mobile system overlays (`TouchGui`), preserves neutral Light/pastel tones (zero blue vibrancy cast or dark text-stroke bleed), and stamps flat UI `Frame`s, `ImageLabel`s, and `TextLabel`s across a 5–7 tap Vogel disk (`1.05x` dock / `1.18x` convex lens magnification).
   - **Opt-In 3D Workspace Glass + Near-DoF (`WorkspaceBlur = false` by default)**: Disabled by default so zero 3D `Material.Glass` parts or `Lighting.DepthOfFieldEffect` appear on screen; pass `NavBar = { WorkspaceBlur = true }` to opt in.
-- **Tahoe Visual Polish & Surface Hierarchy**: Unlinked `Tahoe` elements render as clean isolated capsules without redundant 9-slice link frames or corner artifacts; subtle `UIGradient` sheen, `Creator.NewShadow` elevation shadows (`Dialog`, `Notification`, `TahoeSidebarCard`, `TahoeCard`, `ControlBar`), and individual outer-corner hover/header styling (`TL-TR` / `0` / `BL-BR`) apply cleanly across Dark and Light themes.
+- **Dual OS Window Styles (`MacOS` & `Windows11`)**:
+  - **`MacOS`**: `16px` window squircle, floating Liquid Glass sidebar card (`135°` Fresnel rim + dome sheen), glossy Traffic Lights with cluster-hover glyph reveal (`×` / `–` / `+`), circular Liquid Glass topbar buttons, Liquid Glass active tab capsules, and curved Liquid Glass Navigate Bar (zero flat horizontal meniscus overhangs).
+  - **`Windows11`**: `8px` Fluent corners, flush integrated WinUI 3 Mica NavigationView sidebar (`1px` separator), full-width `44px` Mica titlebar with left hamburger + right Fluent utility buttons + authentic `38×32` caption controls (`─`, `□`/`❐`, `✕` with `#C42B1C` red hover fill), WinUI 3 `3×16px` left vertical accent tab indicator, and Floating Fluent Acrylic Taskbar with `16×3px` bottom accent pill. Double-click the titlebar/header in either style to Maximize/Restore (`ToggleFullscreen`).
+- **Unified Linked Elements**: Contiguous elements inside non-Box `Section`s and `Tab`s link cleanly into grouped cards (`12px` MacOS / `6px` Windows 11) with inset dividers and individual outer-corner hover (`TL-TR` / `0` / `BL-BR`); pass `Linked = false` to isolate any element or section, while standalone `ControlBar`-only sections automatically omit outer card borders (zero double corners).
 
 ```lua
 Window:CreateSettingsTab({ Title = "Settings" })
 
-Window:SetLayoutMode("Tahoe")   -- "Tahoe" | "NewForm" | "Classic"
-Window:SetScreenAdapt("Auto")   -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
+Window:SetStyle("Windows11")       -- "MacOS" | "Windows11" (live switch + Window:GetStyle / OnStyleChanged)
+Window:SetLayoutMode("Classic")    -- "Classic" ("Tahoe" alias) | "NewForm"
+Window:SetScreenAdapt("Auto")      -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
 Window:SetNavBarPosition("Bottom") -- "Bottom" | "Top" | "Left" | "Right"
 
 -- Quick search (Ctrl+K / Cmd+K)
@@ -398,18 +403,19 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Mac
 ### 1. Nạp thư viện & tạo cửa sổ
 
 ```lua
-local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/beta/main.luau"))()
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/darkfantasyisreal/Macos-Windui/refs/heads/main/main.luau"))()
 
 local Window = WindUI:CreateWindow({
     Title = "Hub Của Bạn",
     Author = "v1.6.66",
     Icon = "folder",
     Folder = "MyHub",       -- Thư mục lưu config trong workspace executor
-    Theme = "MacOS",        -- "MacOS" (tối) hoặc "MacOSLight" (sáng)
+    Theme = "MacOS",        -- "MacOS" | "MacOSLight" | "Windows11" | "Windows11Light"
+    Style = "MacOS",        -- "MacOS" (Liquid Glass) | "Windows11" (Fluent Mica)
     Size = UDim2.fromOffset(600, 420),
     Transparent = true,
     ScreenAdapt = "Auto",   -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
-    LayoutMode = "Tahoe",   -- "Tahoe" (sidebar nổi) | "NewForm" (thanh điều hướng nổi) | "Classic" (sidebar gắn viền)
+    LayoutMode = "Classic", -- "Classic" (đã gộp Tahoe + Classic) | "NewForm" (thanh điều hướng nổi)
     SidebarMode = "Full",   -- "Full" hoặc "IconOnly" (tự dùng "IconOnly" trên mobile cảm ứng)
     ToggleKey = Enum.KeyCode.RightShift,
     OpenButton = {
@@ -520,15 +526,17 @@ FarmSection:Button({
 
 ```lua
 Window:CreateSettingsTab({ Title = "Cài đặt" })
-Window:SetLayoutMode("Tahoe")   -- "Tahoe" | "NewForm" | "Classic"
-Window:SetScreenAdapt("Auto")   -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
+Window:SetStyle("Windows11")       -- "MacOS" | "Windows11"
+Window:SetLayoutMode("Classic")    -- "Classic" (đã gộp Tahoe) | "NewForm"
+Window:SetScreenAdapt("Auto")      -- "Auto" | "Compact" | "Standard" | "Large" | "Off"
 Window:SetNavBarPosition("Bottom") -- "Bottom" | "Top" | "Left" | "Right"
 MainTab:Select()
 ```
 
 - Mở tìm kiếm nhanh bằng `Ctrl+K` / `Cmd+K` hoặc `Window:OpenSearch()`.
-- Chế độ `NewForm` trang bị **Liquid Glass Navigate Bar** tối giản chuẩn iOS 26 / macOS 26 (100% pure `Frame`, không `CanvasGroup`) với giọt kính lồi `50–52px` một viền sắc nét (đã loại bỏ hoàn toàn vệt hình thoi/ngôi sao, chồng chữ mid-glide và viền đen mờ chữ), tự động chừa khoảng an toàn cho cả Roblox TopBar và 4 cạnh NavBar, kèm **`LiquidBlurEngine`** blur UI 2D Vogel Disk mặc định (`WorkspaceBlur = false` mặc định để không xuất hiện chấm/thanh kính 3D thừa, có thể bật opt-in qua `NavBar = { WorkspaceBlur = true }`).
-- Chế độ `Tahoe` giữ các phần tử độc lập gọn gàng không sinh frame link/góc 9-slice dư thừa, áp dụng đồng bộ **UIShadow/elevation**, **UIGradient** tinh tế, và bo góc đơn lẻ (`TL-TR` / `0` / `BL-BR`) cho hover từng hàng và header Code.
+- Hỗ trợ 2 phong cách cửa sổ gốc **`MacOS` (Liquid Glass)** và **`Windows11` (Fluent Mica)** chuyển đổi mượt mà lúc đang chạy (`Window:SetStyle`), kèm bộ theme `MacOS`, `MacOSLight`, `Windows11`, `Windows11Light`, nút topbar tinh chỉnh (Traffic Lights hiện glyph khi hover trên macOS / cụm `─ □ ✕` đỏ `#C42B1C` chuẩn Windows 11, bấm đúp thanh tiêu đề để phóng to/thu nhỏ), và tab sidebar dạng **Liquid Glass** (macOS) hoặc thanh accent dọc `3×16px` (Windows 11).
+- Chế độ `NewForm` trang bị **Liquid Glass Navigate Bar** làm mới hoàn toàn (vòm kính cong Fresnel `135°`, không còn vạch ngang thừa ngoài bo góc, giọt kính lồi `50–52px` phóng đại `1.15x`, chuyển thành **Windows 11 Floating Acrylic Taskbar** kèm thanh accent `16×3px` khi chọn `Style = "Windows11"`).
+- Toàn bộ **Elements** được nâng cấp dạng **Linked Grouped Card** liên kết liền mạch trong cả `Classic` và `NewForm` (bo góc `12px` macOS / `6px` Windows 11, đường kẻ phân tách mảnh, hỗ trợ tách rời bằng `Linked = false`, `ControlBar` độc lập không bị bọc đôi viền).
 - Thanh `• • •` trên cùng trong chế độ `NewForm` là dạng Dynamic Glass Pill viền 2 line (hover hiện 3 chấm Traffic Light, kéo xuống/bấm mở khay kính ngưng tụ gồm Đóng / Ẩn / Toàn màn hình / Keybind HUD).
 - Bấm nút `⌘` để chuyển giữa nhiều script WindUI chạy cùng lúc (`Window:ToggleWorkspaceSwitcher()`, `Window:SwitchWorkspace(idOrTitle)`).
 - Đặt `Welcome = false` trong `CreateWindow` nếu muốn bỏ qua màn hình Welcome.

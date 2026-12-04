@@ -34,40 +34,193 @@ function TabModule.Init(WindowTable, WindUITable, ToolTipParent, TabHighlight)
 	return TabModule
 end
 
-local function syncTabGradient(tabObj)
+local function isThemeLight()
+	if Creator.IsThemeDark then
+		return not Creator.IsThemeDark(Creator.Theme)
+	end
+	local name = string.lower(tostring(Creator.Theme or ""))
+	return string.find(name, "light", 1, true) ~= nil
+end
+
+local function syncTabVisual(tabObj, animate)
 	local mainBtn = tabObj and tabObj.UIElements and tabObj.UIElements.Main
 	if not mainBtn then
 		return
 	end
-	local grad = mainBtn:FindFirstChild("ActivePillGradient")
-	if not grad then
-		return
-	end
+	local isWin11 = Window and Window.IsWindows11 == true
+	local light = isThemeLight()
 	local isActive = (tabObj.Selected == true)
-	local hasLibGrad = mainBtn:FindFirstChild("LibraryGradient") ~= nil
-	grad.Enabled = isActive and (not hasLibGrad)
-	if grad.Enabled then
-		local dark = if Creator.IsThemeDark then Creator.IsThemeDark(Creator.Theme) else true
-		if dark then
-			grad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(221, 232, 255)),
-			})
-			grad.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(1, 0.14),
-			})
+	local isHover = (tabObj._Hovered == true) and (not tabObj.Locked) and (not isActive)
+	local dur = animate and 0.16 or 0
+
+	-- Keep legacy squircle backdrop invisible; LiquidGlassTabFill renders crisp native glass / Fluent fill
+	mainBtn.ImageTransparency = 1
+
+	local glassFill = tabObj.UIElements.LiquidGlassFill
+	local glassCorner = tabObj.UIElements.LiquidGlassCorner
+	local glassStroke = tabObj.UIElements.LiquidGlassStroke
+	local glassStrokeGrad = tabObj.UIElements.LiquidGlassStrokeGrad
+	local glassGrad = tabObj.UIElements.LiquidGlassGrad
+	local glassSheen = tabObj.UIElements.LiquidGlassSheen
+	local glassSheenCorner = tabObj.UIElements.LiquidGlassSheenCorner
+	local win11Pill = tabObj.UIElements.Win11AccentIndicator
+
+	local targetR = isWin11 and 5 or (tabObj.IconOnly and 99 or 10)
+	if glassCorner then
+		glassCorner.CornerRadius = UDim.new(0, targetR)
+	end
+	if glassSheenCorner then
+		glassSheenCorner.CornerRadius = UDim.new(0, targetR)
+	end
+
+	local label = mainBtn:FindFirstChild("Frame") and mainBtn.Frame:FindFirstChild("TextLabel")
+	if label then
+		label.FontFace = Font.new(Creator.Font, isActive and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium)
+	end
+
+	if win11Pill then
+		win11Pill.BackgroundColor3 = light and Color3.fromHex("#0067C0") or Color3.fromHex("#60CDFF")
+		if isWin11 and isActive then
+			win11Pill.Visible = true
+			if dur > 0 then
+				win11Pill.Size = UDim2.fromOffset(3, 6)
+				Creator.Tween(win11Pill, 0.18, { Size = UDim2.fromOffset(3, 16) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			else
+				win11Pill.Size = UDim2.fromOffset(3, 16)
+			end
 		else
-			grad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(239, 244, 255)),
-			})
-			grad.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(1, 0.08),
-			})
+			win11Pill.Visible = false
 		end
 	end
+
+	if glassFill then
+		if isActive then
+			glassFill.Visible = true
+			if isWin11 then
+				if glassSheen then
+					glassSheen.Visible = false
+				end
+				if glassGrad then
+					glassGrad.Enabled = false
+				end
+				local bgCol = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+				local bgT = light and 0.955 or 0.93
+				local stT = light and 0.92 or 0.94
+				glassFill.BackgroundColor3 = bgCol
+				if glassStroke then
+					glassStroke.Color = bgCol
+					glassStroke.Thickness = 1
+				end
+				if dur > 0 then
+					Creator.Tween(glassFill, dur, { BackgroundTransparency = bgT }):Play()
+					if glassStroke then
+						Creator.Tween(glassStroke, dur, { Transparency = stT }):Play()
+					end
+				else
+					glassFill.BackgroundTransparency = bgT
+					if glassStroke then
+						glassStroke.Transparency = stT
+					end
+				end
+			else
+				-- macOS 26 Tahoe Liquid Glass Active Capsule (135° Fresnel specular rim + translucent dome sheen)
+				if glassSheen then
+					glassSheen.Visible = true
+				end
+				if glassGrad then
+					glassGrad.Enabled = true
+					glassGrad.Color = light
+						and ColorSequence.new({
+							ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
+							ColorSequenceKeypoint.new(0.6, Color3.fromHex("#F5F8FF")),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#E6EEFC")),
+						})
+						or ColorSequence.new({
+							ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
+							ColorSequenceKeypoint.new(0.55, Color3.fromHex("#DDE7FF")),
+							ColorSequenceKeypoint.new(1, Color3.fromHex("#B6C8F0")),
+						})
+				end
+				if glassStrokeGrad then
+					glassStrokeGrad.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, light and 0.04 or 0.06),
+						NumberSequenceKeypoint.new(0.32, light and 0.42 or 0.56),
+						NumberSequenceKeypoint.new(0.66, light and 0.50 or 0.68),
+						NumberSequenceKeypoint.new(1, light and 0.14 or 0.16),
+					})
+				end
+				local bgCol = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#3B445B")
+				local bgT = light and 0.14 or 0.28
+				local stCol = light and Color3.fromHex("#B8C6DE") or Color3.fromHex("#FFFFFF")
+				local stT = light and 0.18 or 0.48
+				glassFill.BackgroundColor3 = bgCol
+				if glassStroke then
+					glassStroke.Color = stCol
+					glassStroke.Thickness = 1.1
+				end
+				if dur > 0 then
+					Creator.Tween(glassFill, dur, { BackgroundTransparency = bgT }):Play()
+					if glassStroke then
+						Creator.Tween(glassStroke, dur, { Transparency = stT }):Play()
+					end
+				else
+					glassFill.BackgroundTransparency = bgT
+					if glassStroke then
+						glassStroke.Transparency = stT
+					end
+				end
+			end
+		elseif isHover then
+			glassFill.Visible = true
+			if glassSheen then
+				glassSheen.Visible = false
+			end
+			if glassGrad then
+				glassGrad.Enabled = false
+			end
+			local bgCol = light and Color3.fromHex("#000000") or Color3.fromHex("#FFFFFF")
+			local bgT = isWin11 and (light and 0.965 or 0.95) or (light and 0.94 or 0.90)
+			local stT = isWin11 and 1 or (light and 0.88 or 0.86)
+			glassFill.BackgroundColor3 = bgCol
+			if glassStroke then
+				glassStroke.Color = bgCol
+				glassStroke.Thickness = 1
+			end
+			if dur > 0 then
+				Creator.Tween(glassFill, 0.11, { BackgroundTransparency = bgT }):Play()
+				if glassStroke then
+					Creator.Tween(glassStroke, 0.11, { Transparency = stT }):Play()
+				end
+			else
+				glassFill.BackgroundTransparency = bgT
+				if glassStroke then
+					glassStroke.Transparency = stT
+				end
+			end
+		else
+			if glassSheen then
+				glassSheen.Visible = false
+			end
+			glassFill.BackgroundTransparency = 1
+			if glassStroke then
+				glassStroke.Transparency = 1
+			end
+			glassFill.Visible = false
+		end
+	end
+
+	-- Sync active icon accent color across MacOS & Windows 11
+	if isActive and tabObj.UIElements.Icon and not tabObj.IconColor then
+		local icoCol = isWin11 and (light and Color3.fromHex("#0067C0") or Color3.fromHex("#60CDFF"))
+			or (Creator.GetThemeProperty and Creator.GetThemeProperty("TabIconActive", Creator.Theme))
+		if icoCol and typeof(icoCol) == "Color3" then
+			tabObj.UIElements.Icon.ImageLabel.ImageColor3 = icoCol
+		end
+	end
+end
+
+local function syncTabGradient(tabObj)
+	syncTabVisual(tabObj, false)
 end
 
 function TabModule.New(Config, UIScale)
@@ -120,9 +273,96 @@ function TabModule.New(Config, UIScale)
 	local TabIndex = TabModule.TabCount
 	Tab.Index = TabIndex
 
+	local TabGlassCorner = New("UICorner", {
+		Name = "LiquidGlassCorner",
+		CornerRadius = UDim.new(0, Window and Window.IsWindows11 and 5 or 10),
+	})
+	local TabGlassStrokeGrad = New("UIGradient", {
+		Name = "LiquidGlassStrokeGrad",
+		Rotation = 135,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.06),
+			NumberSequenceKeypoint.new(0.32, 0.56),
+			NumberSequenceKeypoint.new(0.66, 0.68),
+			NumberSequenceKeypoint.new(1, 0.16),
+		}),
+	})
+	local TabGlassStroke = New("UIStroke", {
+		Name = "LiquidGlassStroke",
+		Thickness = 1.1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Color3.fromHex("#FFFFFF"),
+		Transparency = 1,
+	}, {
+		TabGlassStrokeGrad,
+	})
+	local TabGlassGrad = New("UIGradient", {
+		Name = "LiquidGlassGrad",
+		Rotation = 90,
+		Enabled = false,
+	})
+	local TabGlassSheenCorner = New("UICorner", {
+		CornerRadius = UDim.new(0, Window and Window.IsWindows11 and 5 or 10),
+	})
+	local TabGlassSheen = New("Frame", {
+		Name = "LiquidGlassSheen",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#FFFFFF"),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 2,
+	}, {
+		TabGlassSheenCorner,
+		New("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.80),
+				NumberSequenceKeypoint.new(0.38, 0.96),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}),
+	})
+	local LiquidGlassTabFill = New("Frame", {
+		Name = "LiquidGlassTabFill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#3B445B"),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Visible = false,
+		ZIndex = 1,
+	}, {
+		TabGlassCorner,
+		TabGlassStroke,
+		TabGlassGrad,
+		TabGlassSheen,
+	})
+	local Win11AccentIndicator = New("Frame", {
+		Name = "Win11AccentIndicator",
+		Size = UDim2.fromOffset(3, 16),
+		Position = UDim2.new(0, 2, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Color3.fromHex("#60CDFF"),
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 5,
+	}, {
+		New("UICorner", { CornerRadius = UDim.new(1, 0) }),
+	})
+
+	Tab.UIElements.LiquidGlassFill = LiquidGlassTabFill
+	Tab.UIElements.LiquidGlassCorner = TabGlassCorner
+	Tab.UIElements.LiquidGlassStroke = TabGlassStroke
+	Tab.UIElements.LiquidGlassStrokeGrad = TabGlassStrokeGrad
+	Tab.UIElements.LiquidGlassGrad = TabGlassGrad
+	Tab.UIElements.LiquidGlassSheen = TabGlassSheen
+	Tab.UIElements.LiquidGlassSheenCorner = TabGlassSheenCorner
+	Tab.UIElements.Win11AccentIndicator = Win11AccentIndicator
+
 	Tab.UIElements.Main = Creator.NewRoundFrame(Tab.UICorner, "Squircle", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, isMac and 0 or -7, 0, 32),
+		Size = UDim2.new(1, 0, 0, 32),
 		AutomaticSize = "None",
 		Parent = Config.Parent,
 		ThemeTag = {
@@ -130,6 +370,8 @@ function TabModule.New(Config, UIScale)
 		},
 		ImageTransparency = 1,
 	}, {
+		LiquidGlassTabFill,
+		Win11AccentIndicator,
 		New("UIGradient", {
 			Name = "ActivePillGradient",
 			Rotation = 90,
@@ -152,6 +394,7 @@ function TabModule.New(Config, UIScale)
 				ImageColor3 = "Text",
 			},
 			ImageTransparency = 1, -- .95
+			ZIndex = 3,
 			Name = "Frame",
 		}, {
 			New("UIListLayout", {
@@ -206,7 +449,7 @@ function TabModule.New(Config, UIScale)
 			h = math.max(minIcon, minText) + (Tab.TabPaddingY * 2)
 		end
 		local targetH = math.max(28, math.ceil(h))
-		Tab.UIElements.Main.Size = UDim2.new(1, isMac and 0 or -7, 0, targetH)
+		Tab.UIElements.Main.Size = UDim2.new(1, 0, 0, targetH)
 	end
 
 	Creator.AddSignal(Tab.UIElements.Main.Frame:GetPropertyChangedSignal("AbsoluteSize"), syncTabItemHeight)
@@ -331,24 +574,19 @@ function TabModule.New(Config, UIScale)
 	local function applyTabPaneLayout()
 		local mode = Window and Window.LayoutMode or "Classic"
 		if mode == "NewForm" then
-			-- MainBar already starts at Y = 30 below NewFormWindowHandle (• • •), so scrolled rows clip cleanly!
+			-- MainBar already starts at Y = 30 below NewFormWindowHandle, so scrolled rows clip cleanly
 			ContainerPadding.PaddingTop = UDim.new(0, Tab.ShowTabTitle and 4 or 8)
 			ContainerPadding.PaddingBottom = UDim.new(0, 24)
 			ContainerPadding.PaddingLeft = UDim.new(0, 16)
 			ContainerPadding.PaddingRight = UDim.new(0, 16)
-			ContainerListLayout.Padding = UDim.new(0, 12)
-		elseif mode == "Tahoe" then
+			ContainerListLayout.Padding = UDim.new(0, 3)
+		else
+			-- Unified Classic + Tahoe pane spacing (crisp 3px seam for direct linked elements, Section headers provide group breathing room)
 			ContainerPadding.PaddingTop = UDim.new(0, 10)
-			ContainerPadding.PaddingBottom = UDim.new(0, 16)
+			ContainerPadding.PaddingBottom = UDim.new(0, 18)
 			ContainerPadding.PaddingLeft = UDim.new(0, 16)
 			ContainerPadding.PaddingRight = UDim.new(0, 16)
-			ContainerListLayout.Padding = UDim.new(0, 8)
-		else
-			ContainerPadding.PaddingTop = UDim.new(0, containerPad)
-			ContainerPadding.PaddingBottom = UDim.new(0, containerPad)
-			ContainerPadding.PaddingLeft = UDim.new(0, containerPad)
-			ContainerPadding.PaddingRight = UDim.new(0, containerPad)
-			ContainerListLayout.Padding = UDim.new(0, Tab.Gap)
+			ContainerListLayout.Padding = UDim.new(0, 3)
 		end
 		local canvas = Tab.UIElements and Tab.UIElements.ContainerFrameCanvas
 		local tabTitleFrame = canvas and canvas:FindFirstChild("TabTitle")
@@ -507,14 +745,13 @@ function TabModule.New(Config, UIScale)
 
 	Creator.AddSignal(Tab.UIElements.Main.MouseEnter, function()
 		if not Tab.Locked and not Tab.Selected then
-			Creator.SetThemeTag(Tab.UIElements.Main.Frame, {
-				ImageTransparency = "TabBackgroundHoverTransparency",
-				ImageColor3 = "TabBackgroundHover",
-			}, 0.1)
+			Tab._Hovered = true
+			syncTabVisual(Tab, true)
 		end
 	end)
 	Creator.AddSignal(Tab.UIElements.Main.MouseLeave, function()
 		IsHovering = false
+		Tab._Hovered = false
 		if hoverTimer then
 			pcall(task.cancel, hoverTimer)
 			hoverTimer = nil
@@ -529,9 +766,7 @@ function TabModule.New(Config, UIScale)
 		end
 
 		if not Tab.Locked then
-			Creator.SetThemeTag(Tab.UIElements.Main.Frame, {
-				ImageTransparency = "TabBorderTransparency",
-			}, 0.1)
+			syncTabVisual(Tab, true)
 		end
 	end)
 
@@ -861,6 +1096,7 @@ function TabModule.New(Config, UIScale)
 			task.defer(syncTabItemHeight)
 		end
 
+		syncTabVisual(Tab, false)
 		return Tab
 	end
 
@@ -896,6 +1132,14 @@ function TabModule:SetIconOnly(iconOnly)
 	end
 end
 
+function TabModule:RefreshStyle(_style)
+	for _, TabObject in next, TabModule.Tabs do
+		if TabObject then
+			syncTabVisual(TabObject, false)
+		end
+	end
+end
+
 function TabModule:OnChange(func)
 	TabModule.OnChangeFunc = func
 end
@@ -907,9 +1151,7 @@ function TabModule:SelectTab(TabIndex)
 
 		for _, TabObject in next, TabModule.Tabs do
 			if not TabObject.Locked then
-				Creator.SetThemeTag(TabObject.UIElements.Main, {
-					ImageTransparency = "TabBorderTransparency",
-				}, 0.15)
+				TabObject.UIElements.Main.ImageTransparency = 1
 				if TabObject.Border then
 					Creator.SetThemeTag(TabObject.UIElements.Main.Outline, {
 						ImageTransparency = "TabBorderTransparency",
@@ -932,19 +1174,13 @@ function TabModule:SelectTab(TabIndex)
 					}, 0.15)
 				end
 				TabObject.Selected = false
-				syncTabGradient(TabObject)
+				TabObject._Hovered = false
+				syncTabVisual(TabObject, false)
 			end
 		end
 
-		-- Clear hover overlay on newly active tab
-		Creator.SetThemeTag(targetTab.UIElements.Main.Frame, {
-			ImageTransparency = "TabBorderTransparency",
-		}, 0.1)
-
-		Creator.SetThemeTag(targetTab.UIElements.Main, {
-			ImageColor3 = "TabBackgroundActive",
-			ImageTransparency = "TabBackgroundActiveTransparency",
-		}, 0.15)
+		-- Active tab uses LiquidGlassTabFill (MacOS Liquid Glass capsule) or Win11 Fluent fill + left accent pill
+		targetTab.UIElements.Main.ImageTransparency = 1
 		if targetTab.Border then
 			Creator.SetThemeTag(targetTab.UIElements.Main.Outline, {
 				ImageTransparency = "TabBorderTransparencyActive",
@@ -967,7 +1203,8 @@ function TabModule:SelectTab(TabIndex)
 			}, 0.15)
 		end
 		targetTab.Selected = true
-		syncTabGradient(targetTab)
+		targetTab._Hovered = false
+		syncTabVisual(targetTab, true)
 
 		task.spawn(function()
 			for _, ContainerObject in next, TabModule.Containers do

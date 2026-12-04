@@ -369,7 +369,25 @@ return function(Config)
 		MacFlatHoverFill,
 	})
 
-	-- Clean soft capsule backdrop card shown only in LayoutMode == "Tahoe" (matches Reference Images 1 & 2)
+	local function isWin11Style()
+		return Config.Window and Config.Window.IsWindows11 == true
+	end
+
+	local function getCardRadius()
+		return (Config.Window and Config.Window.ElementsRadius) or (isWin11Style() and 6 or 12)
+	end
+
+	local function isLinkedElement()
+		if Config.Linked == false or (Config.ParentConfig and Config.ParentConfig.Linked == false) then
+			return false
+		end
+		local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
+		if parentTbl and parentTbl.Linked == false then
+			return false
+		end
+		return true
+	end
+
 	local function isLightTahoe()
 		if Creator.IsThemeDark then
 			return not Creator.IsThemeDark(Creator.Theme)
@@ -378,14 +396,7 @@ return function(Config)
 		return string.find(name, "light", 1, true) ~= nil
 	end
 	local function isLinkedInCurrentMode()
-		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
-		if mode ~= "Tahoe" then
-			return true
-		end
-		local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
-		return Config.Linked == true
-			or (Config.ParentConfig ~= nil and Config.ParentConfig.Linked == true)
-			or (parentTbl ~= nil and parentTbl.Linked == true)
+		return isLinkedElement()
 	end
 
 	local tahoeLightInit = isLightTahoe()
@@ -500,19 +511,15 @@ return function(Config)
 		Config.ParentConfig
 		and Config.ParentConfig.ParentType == "Section"
 		and not (Config.ParentConfig.ParentTable and Config.ParentConfig.ParentTable.Box == true)
+		and not (Config.ParentConfig.ParentTable and Config.ParentConfig.ParentTable.Linked == false)
 	) == true
 
 	local function shouldUsePlainTahoeOverlay()
-		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
-		return mode == "Tahoe" and not isLinkedInCurrentMode() and not resolvedColor
+		return false
 	end
 
 	local function getOverlayRadius()
-		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
-		if mode == "NewForm" and inGroupedSection and not resolvedColor then
-			return 11
-		end
-		return Element.UICorner
+		return getCardRadius()
 	end
 
 	local function ensureLocked()
@@ -840,9 +847,7 @@ return function(Config)
 	})
 
 	local useElementThemeBg = Config.Window.NewElements or isMac
-	local initMode = (Config.Window and Config.Window.LayoutMode) or "Classic"
-	local usePlainMain = ((initMode == "Tahoe" and not isLinkedInCurrentMode()) or (initMode == "NewForm" and inGroupedSection))
-		and not resolvedColor
+	local usePlainMain = inGroupedSection and isLinkedElement() and not resolvedColor
 
 	if usePlainMain then
 		Main = New("ImageButton", {
@@ -1168,10 +1173,13 @@ return function(Config)
 		end
 		local firstInSec = isFirstInSection()
 		local isSubFirst = (rowShape == "Squircle" or rowShape == "Squircle-TL-TR")
+		local divInset = isWin11Style() and 12 or 14
+		RowDivider.Size = UDim2.new(1, -(divInset * 2), 0, 1)
+		RowDivider.Position = UDim2.new(0, divInset, 0, 0)
 		RowDivider.Visible = not (firstInSec or isSubFirst)
 
 		currentShapeType = rowShape or "Squircle"
-		applyFlatHoverShape(rowShape, 11)
+		applyFlatHoverShape(rowShape, getCardRadius())
 		if HoverTable then
 			HoverTable:SetType(currentShapeType)
 		end
@@ -1225,226 +1233,89 @@ return function(Config)
 		if not Main or not Main.Parent then
 			return
 		end
-		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
-		local nf = mode == "NewForm"
-		local isTahoe = mode == "Tahoe"
-		local groupedNF = nf and inGroupedSection and not resolvedColor
+		local win11 = isWin11Style()
+		local cardR = getCardRadius()
+		Element.UICorner = cardR
+		local groupedRow = inGroupedSection and isLinkedElement() and not resolvedColor
 
-		if isTahoe then
-			resetActiveHover(true)
-			-- macOS 26 Tahoe floating capsule pill row card (matches Reference Images 1 & 2)
-			local padY = 9 + (Element.Size == "Small" and -2 or Element.Size == "Large" and 2 or 0)
-			MainPadding.PaddingTop = UDim.new(0, padY)
-			MainPadding.PaddingBottom = UDim.new(0, padY)
-			MainPadding.PaddingLeft = UDim.new(0, 16)
-			MainPadding.PaddingRight = UDim.new(0, 14)
+		resetActiveHover(true)
+		TahoeCard.Visible = false
+		if TahoeCardShadow then
+			TahoeCardShadow.Visible = false
+		end
 
-			TitleInnerPadding.PaddingTop = UDim.new(0, 0)
-			TitleInnerPadding.PaddingBottom = UDim.new(0, 0)
-			TitleInnerPadding.PaddingLeft = UDim.new(0, 0)
-			TitleInnerPadding.PaddingRight = UDim.new(0, 0)
-			TitleListLayout.Padding = UDim.new(0, 2)
-			ContainerListLayout.Padding = UDim.new(0, 8)
+		-- Unified Linked Row & Card typography and rhythm (MacOS 12px squircle / Windows 11 6px Fluent card)
+		local padY = 10 + (Element.Size == "Small" and -2 or Element.Size == "Large" and 2 or 0)
+		local padX = 14
+		MainPadding.PaddingTop = UDim.new(0, padY)
+		MainPadding.PaddingBottom = UDim.new(0, padY)
+		MainPadding.PaddingLeft = UDim.new(0, padX)
+		MainPadding.PaddingRight = UDim.new(0, padX)
 
-			Title.TextSize = 14
-			Title.FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold)
-			Desc.TextSize = 11
-			Desc.TextTransparency = 0.42
+		TitleInnerPadding.PaddingTop = UDim.new(0, 0)
+		TitleInnerPadding.PaddingBottom = UDim.new(0, 0)
+		TitleInnerPadding.PaddingLeft = UDim.new(0, 0)
+		TitleInnerPadding.PaddingRight = UDim.new(0, 0)
+		TitleListLayout.Padding = UDim.new(0, 2)
+		ContainerListLayout.Padding = UDim.new(0, 8)
 
-			RowDivider.Visible = false
+		Title.TextSize = win11 and 13 or 13.5
+		Title.FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium)
+		Desc.TextSize = 11.5
+		Desc.TextTransparency = 0.42
+
+		if MainTable and MainTable.SetRadius then
+			MainTable:SetRadius(cardR)
+		end
+		if MacBorderTable and MacBorderTable.SetRadius then
+			MacBorderTable:SetRadius(cardR)
+		end
+
+		if groupedRow then
 			if MacBorder then
 				MacBorder.Visible = false
 			end
-			if isLinkedInCurrentMode() and not resolvedColor then
-				ensureMainShape()
-				TahoeCard.Visible = false
-				if TahoeCardShadow then
-					TahoeCardShadow.Visible = false
-				end
-				Creator.SetThemeTag(Main, {
-					ImageColor3 = "ElementBackground",
-					ImageTransparency = "ElementBackgroundTransparency",
-				}, 0)
-				local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
-				if parentTbl and parentTbl.Elements and Element.UpdateShape then
-					Element.UpdateShape(parentTbl)
-				else
-					applyFlatHoverShape(currentShapeType, Element.UICorner)
-				end
-			elseif not resolvedColor then
-				currentShapeType = "Squircle"
-				applyFlatHoverShape("Squircle", 22)
-				if HoverTable then
-					HoverTable:SetType("Squircle")
-				end
-				if HoverOutlineTable then
-					HoverOutlineTable:SetType("Squircle")
-				end
-				if Creator.Objects and Creator.Objects[Main] and Creator.Objects[Main].Properties then
-					Creator.Objects[Main].Properties.ImageTransparency = nil
-				end
-				Creator.SetThemeTag(Main, { ImageColor3 = "ElementBackground" }, 0)
-				Main.ImageTransparency = 1
-				TahoeCard.Visible = true
-				syncTahoeCardTheme()
-			else
-				TahoeCard.Visible = false
-				if TahoeCardShadow then
-					TahoeCardShadow.Visible = false
-				end
-				if hasInitializedStyle then
-					local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
-					if parentTbl and parentTbl.Elements and Element.UpdateShape then
-						Element.UpdateShape(parentTbl)
-					else
-						applyFlatHoverShape(currentShapeType, Element.UICorner)
-					end
-				else
-					applyFlatHoverShape(currentShapeType, Element.UICorner)
+			syncNewFormGroupedRow()
+			if Creator.Objects and Creator.Objects[Main] and Creator.Objects[Main].Properties then
+				Creator.Objects[Main].Properties.ImageTransparency = nil
+			end
+			Creator.SetThemeTag(Main, { ImageColor3 = "ElementBackground" }, 0)
+			Main.ImageTransparency = 1
+		elseif not resolvedColor then
+			if ensureMacBorder() then
+				MacBorder.Visible = true
+				if MacBorderTable and MacBorderTable.SetRadius then
+					MacBorderTable:SetRadius(cardR)
 				end
 			end
-		elseif nf then
-			resetActiveHover(true)
-			TahoeCard.Visible = false
-			if TahoeCardShadow then
-				TahoeCardShadow.Visible = false
+			RowDivider.Visible = false
+			ensureMainShape()
+			if MainTable and MainTable.SetRadius then
+				MainTable:SetRadius(cardR)
 			end
-			-- Authentic macOS Sequoia System Settings row rhythm & SF Pro hierarchy
-			local padY = 10 + (Element.Size == "Small" and -2 or Element.Size == "Large" and 2 or 0)
-			local padX = 14
-			MainPadding.PaddingTop = UDim.new(0, padY)
-			MainPadding.PaddingBottom = UDim.new(0, padY)
-			MainPadding.PaddingLeft = UDim.new(0, padX)
-			MainPadding.PaddingRight = UDim.new(0, padX)
-
-			TitleInnerPadding.PaddingTop = UDim.new(0, 0)
-			TitleInnerPadding.PaddingBottom = UDim.new(0, 0)
-			TitleInnerPadding.PaddingLeft = UDim.new(0, 0)
-			TitleInnerPadding.PaddingRight = UDim.new(0, 0)
-			TitleListLayout.Padding = UDim.new(0, 2)
-			ContainerListLayout.Padding = UDim.new(0, 8)
-
-			Title.TextSize = 13
-			Title.FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium)
-			Desc.TextSize = 11
-			Desc.TextTransparency = 0.42
-
-			if groupedNF then
-				if MacBorder then
-					MacBorder.Visible = false
-				end
-				syncNewFormGroupedRow()
-				if Creator.Objects and Creator.Objects[Main] and Creator.Objects[Main].Properties then
-					Creator.Objects[Main].Properties.ImageTransparency = nil
-				end
-				Creator.SetThemeTag(Main, { ImageColor3 = "ElementBackground" }, 0)
-				Main.ImageTransparency = 1
-			elseif not resolvedColor then
-				if ensureMacBorder() then
-					MacBorder.Visible = true
-				end
-				RowDivider.Visible = false
-				ensureMainShape()
-				Creator.SetThemeTag(Main, {
-					ImageColor3 = "ElementBackground",
-					ImageTransparency = "ElementBackgroundTransparency",
-				}, 0)
-				if hasInitializedStyle then
-					local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
-					if parentTbl and parentTbl.Elements and Element.UpdateShape then
-						Element.UpdateShape(parentTbl)
-					else
-						applyFlatHoverShape(currentShapeType, Element.UICorner)
-					end
-				else
-					applyFlatHoverShape(currentShapeType, Element.UICorner)
-				end
+			Creator.SetThemeTag(Main, {
+				ImageColor3 = "ElementBackground",
+				ImageTransparency = "ElementBackgroundTransparency",
+			}, 0)
+			local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
+			if parentTbl and parentTbl.Elements and Element.UpdateShape then
+				Element.UpdateShape(parentTbl)
 			else
-				if ensureMacBorder() then
-					MacBorder.Visible = true
-				end
-				RowDivider.Visible = false
-				if hasInitializedStyle then
-					local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
-					if parentTbl and parentTbl.Elements and Element.UpdateShape then
-						Element.UpdateShape(parentTbl)
-					else
-						applyFlatHoverShape(currentShapeType, Element.UICorner)
-					end
-				else
-					applyFlatHoverShape(currentShapeType, Element.UICorner)
-				end
+				applyFlatHoverShape(currentShapeType, cardR)
 			end
 		else
-			resetActiveHover(false)
-			TahoeCard.Visible = false
-			if TahoeCardShadow then
-				TahoeCardShadow.Visible = false
-			end
-			FlatHoverCorner.CornerRadius = UDim.new(0, 0)
-			MacFlatHoverFill.Size = UDim2.fromScale(1, 1)
-			MacFlatHoverFill.Position = UDim2.fromOffset(0, 0)
-			-- Classic macOS card style (WindUI Squircle + crisp macOS typography)
-			local classicPadY = isMac and 10 or Element.UIPadding
-			local classicPadX = isMac and 13 or Element.UIPadding
-			MainPadding.PaddingTop = UDim.new(0, classicPadY)
-			MainPadding.PaddingBottom = UDim.new(0, classicPadY)
-			MainPadding.PaddingLeft = UDim.new(0, classicPadX)
-			MainPadding.PaddingRight = UDim.new(0, classicPadX)
-
-			local baseInnerY = (Config.Window.NewElements and (isMac and 2 or (Element.UIPadding / 2)) or 0) + AddPaddingY
-			local baseInnerX = (Config.Window.NewElements and (isMac and 2 or (Element.UIPadding / 2)) or 0) + AddPaddingX
-			TitleInnerPadding.PaddingTop = UDim.new(0, math.max(0, baseInnerY))
-			TitleInnerPadding.PaddingBottom = UDim.new(0, math.max(0, baseInnerY))
-			TitleInnerPadding.PaddingLeft = UDim.new(0, math.max(0, baseInnerX))
-			TitleInnerPadding.PaddingRight = UDim.new(0, math.max(0, baseInnerX))
-			TitleListLayout.Padding = UDim.new(0, isMac and 3 or 6)
-			ContainerListLayout.Padding = UDim.new(0, isMac and 9 or Element.UIPadding)
-
-			Title.TextSize = isMac and 14 or 17
-			Title.FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold)
-			Desc.TextSize = isMac and 12 or 15
-			Desc.TextTransparency = 0.40
-
-			RowDivider.Visible = false
 			if ensureMacBorder() then
 				MacBorder.Visible = true
 			end
-			if not resolvedColor then
-				ensureMainShape()
-				if useElementThemeBg then
-					Creator.SetThemeTag(Main, {
-						ImageColor3 = "ElementBackground",
-						ImageTransparency = "ElementBackgroundTransparency",
-					}, 0)
-				else
-					if Creator.Objects and Creator.Objects[Main] and Creator.Objects[Main].Properties then
-						Creator.Objects[Main].Properties.ImageTransparency = nil
-					end
-					Creator.SetThemeTag(Main, {
-						ImageColor3 = "Text",
-					}, 0)
-					Main.ImageTransparency = 0.93
-				end
-			end
-			if hasInitializedStyle then
-				local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
-				if parentTbl and parentTbl.Elements and Element.UpdateShape then
-					Element.UpdateShape(parentTbl)
-				elseif not Config.Window.NewElements then
-					currentShapeType = "Squircle"
-					if MainTable then
-						MainTable:SetType("Squircle")
-					end
-					if HoverTable then
-						HoverTable:SetType("Squircle")
-					end
-					if HoverOutlineTable then
-						HoverOutlineTable:SetType("Squircle")
-					end
-				end
+			RowDivider.Visible = false
+			local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
+			if hasInitializedStyle and parentTbl and parentTbl.Elements and Element.UpdateShape then
+				Element.UpdateShape(parentTbl)
+			else
+				applyFlatHoverShape(currentShapeType, cardR)
 			end
 		end
+
 		syncLockedMode()
 		syncHighlightMode()
 		hasInitializedStyle = true
@@ -1457,6 +1328,10 @@ return function(Config)
 	if Config.Window and Config.Window.OnLayoutModeChanged then
 		disconnectLayout = Config.Window:OnLayoutModeChanged(applyElementMacStyle)
 	end
+	local disconnectStyle = nil
+	if Config.Window and Config.Window.OnStyleChanged then
+		disconnectStyle = Config.Window:OnStyleChanged(applyElementMacStyle)
+	end
 	local unsubTahoeTheme = nil
 	if Creator.OnThemeChange then
 		unsubTahoeTheme = Creator:OnThemeChange(syncTahoeCardTheme)
@@ -1466,6 +1341,10 @@ return function(Config)
 		if disconnectLayout then
 			disconnectLayout()
 			disconnectLayout = nil
+		end
+		if disconnectStyle then
+			disconnectStyle()
+			disconnectStyle = nil
 		end
 		if unsubTahoeTheme then
 			if typeof(unsubTahoeTheme) == "table" and unsubTahoeTheme.Disconnect then
@@ -1494,33 +1373,9 @@ return function(Config)
 			if CanHover then
 				Hovering = true
 				cancelHoverTweens()
-				local m = Config.Window and Config.Window.LayoutMode
-				if m == "NewForm" or m == "Tahoe" then
-					MacFlatHover.Visible = true
-					flatHoverTween = Tween(MacFlatHoverFill, 0.12, { BackgroundTransparency = 0.95 })
-					flatHoverTween:Play()
-				else
-					ensureClassicHover()
-					if Hover then
-						Hover.Visible = true
-						hoverTween = Tween(Hover, 0.12, { ImageTransparency = isMac and 0.93 or 0.9 })
-						hoverTween:Play()
-					end
-					if HoverOutline then
-						hoverOutlineTween = Tween(HoverOutline, 0.12, { ImageTransparency = 0.82 })
-						hoverOutlineTween:Play()
-					end
-				end
-			end
-		end)
-		Creator.AddSignal(Main.MouseMoved, function(x)
-			local m = Config.Window and Config.Window.LayoutMode
-			if Hovering and CanHover and Main.AbsoluteSize.X > 0 and m ~= "NewForm" and m ~= "Tahoe" then
-				if Hover and HoverOutline then
-					local offset = Vector2.new(((x - Main.AbsolutePosition.X) / Main.AbsoluteSize.X) - 0.5, 0)
-					Hover.HoverGradient.Offset = offset
-					HoverOutline.HoverGradient.Offset = offset
-				end
+				MacFlatHover.Visible = true
+				flatHoverTween = Tween(MacFlatHoverFill, 0.12, { BackgroundTransparency = 0.95 })
+				flatHoverTween:Play()
 			end
 		end)
 		Creator.AddSignal(Main.MouseLeave, function()
@@ -1702,8 +1557,7 @@ return function(Config)
 
 	function Element:Lock(newtitle)
 		CanHover = false
-		local m = Config.Window and Config.Window.LayoutMode
-		resetActiveHover(m == "NewForm" or m == "Tahoe")
+		resetActiveHover(true)
 		ensureLocked()
 		if Locked then
 			Locked.Active = true
@@ -1805,85 +1659,49 @@ return function(Config)
 	end
 
 	function Element.UpdateShape(Tab)
-		local mode = (Config.Window and Config.Window.LayoutMode) or "Classic"
 		local parentTbl = Config.ParentConfig and Config.ParentConfig.ParentTable
 		if parentTbl and parentTbl ~= Tab then
 			return
 		end
 
-		if mode == "Tahoe" and not isLinkedInCurrentMode() then
-			currentShapeType = "Squircle"
-			if not resolvedColor then
-				TahoeCard.Visible = true
-				syncTahoeCardTheme()
-				if Main then
-					Main.ImageTransparency = 1
-				end
-				applyFlatHoverShape("Squircle", 22)
-			elseif Main then
-				ensureMainShape()
-				if MainTable then
-					MainTable:SetType("Squircle")
-				end
-			end
-			syncLockedMode()
-			syncHighlightMode()
-			if HoverTable then
-				HoverTable:SetType("Squircle")
-			end
-			if HoverOutlineTable then
-				HoverOutlineTable:SetType("Squircle")
-			end
-			return
-		end
+		local cardR = getCardRadius()
+		Element.UICorner = cardR
 
-		if mode == "NewForm" and inGroupedSection and not resolvedColor then
+		if inGroupedSection and isLinkedElement() and not resolvedColor then
 			syncNewFormGroupedRow()
 			return
 		end
 
-		if Config.Window.NewElements or mode == "NewForm" or (mode == "Tahoe" and isLinkedInCurrentMode()) then
-			syncCurrentIndex(Tab)
-			local newShape = Creator:GetElementPosition(
-				Tab.Elements,
-				Element.Index,
-				parentTbl and (parentTbl.__type == "HStack" or parentTbl.__type == "Group") or false,
-				mode == "Tahoe"
-			)
+		syncCurrentIndex(Tab)
+		local newShape = Creator:GetElementPosition(
+			Tab.Elements,
+			Element.Index,
+			parentTbl and (parentTbl.__type == "HStack" or parentTbl.__type == "Group") or false
+		)
 
-			if newShape and Main then
-				currentShapeType = newShape
-				ensureMainShape()
-				if MainTable then
-					MainTable:SetType(newShape)
+		if newShape and Main then
+			currentShapeType = newShape
+			ensureMainShape()
+			if MainTable then
+				if MainTable.SetRadius then
+					MainTable:SetRadius(cardR)
 				end
-				if mode == "Tahoe" or mode == "NewForm" then
-					applyFlatHoverShape(newShape, Element.UICorner)
-				end
-				syncLockedMode()
-				syncHighlightMode()
-				if HoverTable then
-					HoverTable:SetType(newShape)
-				end
-				if HoverOutlineTable then
-					HoverOutlineTable:SetType(newShape)
-				end
+				MainTable:SetType(newShape)
 			end
-		else
-			currentShapeType = "Squircle"
-			if Main then
-				ensureMainShape()
-				if MainTable then
-					MainTable:SetType("Squircle")
+			if MacBorderTable then
+				if MacBorderTable.SetRadius then
+					MacBorderTable:SetRadius(cardR)
 				end
+				MacBorderTable:SetType(newShape .. "-Outline")
 			end
+			applyFlatHoverShape(newShape, cardR)
 			syncLockedMode()
 			syncHighlightMode()
 			if HoverTable then
-				HoverTable:SetType("Squircle")
+				HoverTable:SetType(newShape)
 			end
 			if HoverOutlineTable then
-				HoverOutlineTable:SetType("Squircle")
+				HoverOutlineTable:SetType(newShape)
 			end
 		end
 	end
